@@ -33,6 +33,37 @@
    ]
   },
   {
+   "id": "day",
+   "name": "My Day",
+   "does": "Where next, ring, text, directions",
+   "url": "day.html",
+   "field": true,
+   "status": "Working",
+   "todo": [
+    "Try on the phone: Maps and Phone handoff"
+   ]
+  },
+  {
+   "id": "hours",
+   "name": "Hours",
+   "does": "Start, finish, time off, time in lieu",
+   "url": "hours.html",
+   "field": true,
+   "status": "Working",
+   "todo": [
+    "Retry outbox if a save fails with no signal"
+   ]
+  },
+  {
+   "id": "review",
+   "name": "Review us",
+   "does": "QR for Google reviews",
+   "url": "review.html",
+   "field": true,
+   "status": "Working",
+   "todo": []
+  },
+  {
    "id": "week",
    "name": "Week Book",
    "does": "Free times and pencil in",

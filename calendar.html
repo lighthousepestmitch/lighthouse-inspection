@@ -566,6 +566,26 @@ html.bar-edit .bar #f-name-list{max-height:min(200px,max(90px,calc(var(--vvh,100
 .qnew{margin:4px 0 6px}
 .svro{margin:2px 0 0;padding-left:20px;font-size:17px;font-weight:600;line-height:1.5}      /* a worker's read-only list of the services on the job */      /* a new client's phone, address (Google lookup) and email, straight under the name */
 .bar .qsum .linkbtn{min-height:34px}
+.lv{position:absolute;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;border-left:3px solid #9AA6A1;background:repeating-linear-gradient(135deg,#D5DBD7 0 8px,#E8ECE9 8px 16px);color:#4B5B57;font-size:11px;font-weight:700}
+.lv span{position:sticky;top:3px;display:block;padding:3px 5px;line-height:1.2}
+.lv.requested{border-left-color:#E2C35B;background:repeating-linear-gradient(135deg,#F3E6C0 0 8px,#FAF2DA 8px 16px);color:#8C6314}
+.lv.holiday{border-left-color:#7E8D88}
+.hrc{display:inline-block;margin-left:6px;padding:0 7px;min-height:22px;border-radius:99px;border:1px solid var(--line2);background:#fff;color:var(--ink2);font-size:10.5px;font-weight:700;cursor:pointer;vertical-align:middle}
+.hrc.wait{background:var(--soonBg);border-color:var(--noteLine);color:var(--soon)}
+#hrs-shade{position:fixed;inset:0;background:rgba(20,32,30,.45);z-index:60}
+#hrs-sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:88dvh;overflow:auto;background:#fff;border-radius:16px;padding:14px 16px 16px;z-index:61;box-shadow:0 10px 40px rgba(20,32,30,.3)}
+#hrs-sheet h3{margin:0 0 6px;font-size:1.1rem;display:flex;align-items:center}#hrs-sheet h3 span{flex:1}
+#hrs-sheet .hx{min-width:44px;min-height:44px;font-size:1.5rem;color:var(--ink2);cursor:pointer}
+#hrs-sheet .hrow{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--lineq);font-size:.92rem}#hrs-sheet .hrow:last-child{border-bottom:0}
+#hrs-sheet .hrow b{width:64px;flex:none}#hrs-sheet .hrow i{flex:1;font-style:normal;color:var(--ink2)}#hrs-sheet .hrow em{font-style:normal;font-weight:700}
+#hrs-sheet .hbig{font-size:1.35rem;font-weight:800}
+#hrs-sheet .hbtn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--deep);background:#fff;color:var(--deep);font-weight:700;cursor:pointer;font:inherit}
+#hrs-sheet .hbtn.pri{background:var(--deep);color:#fff}
+.pnote{margin:0 0 8px;padding:8px 10px;border:1.5px solid var(--noteLine);background:var(--noteBg);color:var(--noteInk);border-radius:10px}
+.pnote .pnh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.85rem}
+.pnote textarea{width:100%;margin:4px 0 6px;min-height:64px;font-size:16px;background:#fff;color:var(--ink);resize:vertical}
+.pnote .pnb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.8rem}
+.pnote .pnb button{min-height:40px;padding:0 12px;border:1.5px solid var(--noteLine);background:#fff;color:var(--deep);border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
 .bar .qsum{flex-wrap:nowrap}
 .bar .qsum .qsl{flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}      /* the client summary stays on one line: the address is cut short, not wrapped */
 .bar .sitelbl{display:none}
@@ -684,6 +704,7 @@ body.isdrag .tray.barok,body.isresize .tray.barok{outline:none}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="lpc-config.js?v=2"></script>   <!-- bump the v= number whenever lpc-config.js changes, or phones keep the old copy -->
+<script src="lpc-hours.js?v=1"></script>   <!-- the hours maths shared with hours.html (Andrew's Hours) -->
 <script src="lpc-sw-banner.js?v=1" defer></script>   <!-- offline opening + the "new version is ready" banner (sw.js); see tools/offline-notes.md -->
 <!-- Pinned on purpose (2.117.2, the build the old @2 tag gave on 5 Oct 2026). To upgrade: change the version, re-hash with
      curl -s <url> | openssl dgst -sha384 -binary | openssl base64 -A, then test log in, week view, new/edit job, log out. -->
@@ -705,12 +726,12 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-11-25a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-03a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
 // read and write and the page carries on without them (no add-on column = every add-on counts as blank, so a service adds its full time).
-function clientCols(){return CLIENT_COLS+(S.noNotesCol?"":",notes");}
+function clientCols(){return CLIENT_COLS+(S.noNotesCol?"":",notes")+(S.noContactCol?"":",contact_name");}      // contact_name = 53_contact_name.sql (a company's contact person)
 function jobCols(){return "*, client:clients("+clientCols()+")";}
 // PRICES live in their own master-only tables (08_hide_prices.sql): job_prices (a job's total and a price per service) and service_prices (a service's usual price).
 // A worker (role "tech") has no right to read them, so this page never asks for them when a worker is logged in, and the old places (jobs.price, a "price" inside
@@ -844,6 +865,7 @@ function missingCol(e,col){
 // Looks at a failed answer: if it says clients.notes, service_types.default_minutes or service_types.addon_minutes isn't there, remember that and return true (ask again without it).
 function noteMissing(e){
   if(!S.noAccessCol&&missingCol(e,"access_notes")){S.noAccessCol=true;return true;}      // 51_site_access_notes.sql
+  if(!S.noContactCol&&missingCol(e,"contact_name")){S.noContactCol=true;return true;}      // 53_contact_name.sql
   if(!S.noNotesCol&&missingCol(e,"notes")){S.noNotesCol=true;return true;}
   if(!S.noLenCol&&missingCol(e,"default_minutes")){S.noLenCol=true;return true;}
   if(!S.noAddonCol&&missingCol(e,"addon_minutes")){S.noAddonCol=true;return true;}
@@ -1314,6 +1336,7 @@ function draftServices(F){
 function fillSheet(F,o){
   const vals={"f-name":F.name,"f-phone":F.phone,"f-email":F.email,"f-street":F.street,"f-suburb":F.suburb,"f-state":F.state,"f-postcode":F.postcode,
     "f-addr":F.address,"f-notes":F.notes};
+  if(F.contact!=null)vals["f-contact"]=F.contact;
   if(F.cnotes!=null){vals["f-cnotes"]=F.cnotes;SH.cnTouched=true;}      // a typed (or kept) client note; without one the box just mirrors the client's saved notes
   if(S.isMaster){vals["f-date"]=F.date;vals["f-time"]=F.time;vals["f-staff"]=F.staff;}
   Object.keys(vals).forEach(function(id){if(byId(id))setVal(id,vals[id]);});
@@ -1394,9 +1417,37 @@ function prefillFromPencil(p){
   setVal("f-name",trim(p.name));setVal("f-phone",trim(p.phone));setVal("f-email",trim(p.email));setVal("f-notes",trim(p.notes));
   if(trim(p.name))onNameInput();
   if(trim(p.address)){SH.autoPick=true;setVal("f-addr",trim(p.address));onAddrInput();}      // (onAddrInput runs the lookup; renderAddrList takes the first Google suggestion)
+  const raw=trim(p.raw);
+  if(raw&&!trim(p.phone)){const m=/(?:\+?61|0)4(?:[\s-]?\d){8}/.exec(raw);if(m){setVal("f-phone",m[0].replace(/[^\d+]/g,"").replace(/^\+?61/,"0").replace(/^(\d{4})(\d{3})(\d{3})$/,"$1 $2 $3"));}}      // (an obvious mobile number in the note is not a guess)
+  showPencilNote(raw);
   quickSync();
   SH.baseline=snap();      // (what came from the note is not an unsaved change: closing the bar asks nothing, and the note stays open)
   barHint("From your pencilled note. Check it, then Book.");
+}
+// The pencilled note's own words, kept in view at the top of the booking bar (Mitch, 2026-12-03) so an address or a name can be picked out of it:
+// highlight the words, tap where they go. Nothing is guessed: with nothing highlighted only "Notes" uses the whole note.
+function showPencilNote(raw){
+  const el=byId("q-pnote");if(!el||!SH)return;
+  if(!raw){el.innerHTML="";return;}
+  el.innerHTML='<div class="pnote" role="group" aria-label="Your pencilled note"><div class="pnh"><b>Your note</b><button type="button" class="linkbtn" data-sh="pnhide">Hide</button></div>'+
+    '<textarea class="inp" id="pn-t" readonly rows="3" aria-label="Your note (highlight words in it)">'+esc(raw)+'</textarea>'+
+    '<div class="pnb"><span>Highlight words, then tap:</span>'+
+    '<button type="button" data-sh="pnto" data-v="addr">Address</button><button type="button" data-sh="pnto" data-v="name">Name</button>'+
+    '<button type="button" data-sh="pnto" data-v="contact">Contact</button><button type="button" data-sh="pnto" data-v="phone">Phone</button>'+
+    '<button type="button" data-sh="pnto" data-v="notes">Notes</button></div></div>';
+}
+function pencilSend(where){
+  const t=byId("pn-t");if(!t||!SH||!SH.quick)return;
+  let txt=trim(t.value.slice(t.selectionStart,t.selectionEnd));
+  if(!txt&&where==="notes")txt=trim(t.value);
+  if(!txt){barHint("Highlight the words in your note first.");return;}
+  if(where==="addr"){SH.autoPick=true;setVal("f-addr",txt);onAddrInput();}
+  else if(where==="name"){setVal("f-name",txt);onNameInput();}
+  else if(where==="contact"){setVal("f-contact",txt);}
+  else if(where==="phone"){setVal("f-phone",txt.replace(/[^\d+ ]/g,"").trim());}
+  else if(where==="notes"){const n=trim(val("f-notes"));setVal("f-notes",n&&n.indexOf(txt)<0?n+"\n"+txt:(n||txt));}
+  quickSync();
+  barHint("Added to "+({addr:"the address",name:"the name",contact:"the contact",phone:"the phone",notes:"the notes"})[where]+".");
 }
 async function startApp(){
   if(S.starting)return;
@@ -1555,8 +1606,8 @@ async function fetchJobs(silent){
     if(r.error)throw r.error;
     const rows=r.data||[];
     // Master only: the prices of these jobs (and, on a refresh, the usual prices) come from their own tables and are merged into the jobs in memory. A worker never asks.
-    if(S.isMaster){await Promise.all([attachPrices(rows),silent?loadUsualPrices():null,loadPlanNotes(range),loadSiteRows(rows)]);if(seq!==S.fetchSeq)return;}
-    else{await loadSiteRows(rows);if(seq!==S.fetchSeq)return;}      // (both need the access notes for the addresses on screen)
+    if(S.isMaster){await Promise.all([attachPrices(rows),silent?loadUsualPrices():null,loadPlanNotes(range),loadSiteRows(rows),loadHours()]);if(seq!==S.fetchSeq)return;}
+    else{await Promise.all([loadSiteRows(rows),loadHours()]);if(seq!==S.fetchSeq)return;}      // (both need the access notes for the addresses on screen)
     setJobs(rows);S.range=range;S.loaded=true;S.loadErr="";
     offSave(rows,range);
     checkPropCols(rows);syncSheetProps();
@@ -1679,9 +1730,11 @@ function menuHtml(){
     '<div class="menu" id="menu" role="menu" hidden>'+
     (M?'<button type="button" class="mi" role="menuitemcheckbox" data-act="togglecanc" aria-checked="'+(S.showCancelled?"true":"false")+'"><span class="mck" aria-hidden="true">'+IC.tick+'</span>Show cancelled</button>'+
       '<button type="button" class="mi" role="menuitem" data-act="weekbook">Week Book</button>'+
+      '<button type="button" class="mi" role="menuitem" data-act="hours">'+hoursMenuText()+'</button>'+
       '<button type="button" class="mi" role="menuitem" data-act="svcpanel">Services</button>'+
       '<button type="button" class="mi" role="menuitem" id="mi-props" data-act="proplist"'+(S.noPropCols?" hidden":"")+'>Proposals to do</button>'+
       '<div class="mi mlive" role="presentation"><span class="live"></span></div>':"")+
+    (M?"":'<button type="button" class="mi" role="menuitem" data-act="myhours">My hours</button>')+
     '<button type="button" class="mi" role="menuitem" data-act="signout">Log out</button>'+
     '<div class="mbuild" role="presentation">Build '+esc(BUILD)+'</div></div></div>';
 }
@@ -1908,7 +1961,7 @@ function miniHtml(j,tag,extra){
 }
 // what a screen reader says and a mouse hover shows for a job: the lot (the full address, the client, the services, the time, and a proposal to do)
 function jobTip(j){
-  const s=tmToMin(j.start_time),a=trim(j.address),c=clientNameOf(j),sv=svcNames(j).join(" + ");
+  const s=tmToMin(j.start_time),a=trim(j.address),c=clientNameOf(j)+(trim(j.client&&j.client.contact_name)?" (contact "+trim(j.client.contact_name)+")":""),sv=svcLabel(j,200);      // (svcLabel shows "Other: bird spikes", not just "Other")
   const who=[a,c].filter(Boolean);if(!who.length)who.push(isTodo(j)&&todoTitle(j,200)?todoTitle(j,200):"No address or client name");
   const when=s==null?"No start time":fmtMin(s)+" to "+fmtMin(s+j.duration_min);
   return who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).filter(Boolean).join(". ")+(hasProp(j)?". Proposal to do: "+propText(j):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
@@ -2080,6 +2133,91 @@ function maybeHtml(d){
   const t=(S.notes&&S.notes[d])||"";
   return '<button type="button" class="mnote'+(t?" has":"")+'" data-act="dnote" data-date="'+esc(d)+'" title="'+esc(t||"Jobs that might happen this day")+'">'+(t?esc(t):'<span class="mplus">+ maybe</span>')+'</button>';
 }
+/* ---------- Andrew's hours on the calendar (hours.html, 54_hours_and_time_off.sql, lpc-hours.js) ----------
+   Approved time off, requests waiting and NSW public holidays are drawn over a technician's lane (grey hatched = off, yellow hatched = requested), so Mitch can see when
+   Andrew is away and book around it. The blocks do not stop a booking (a heads-up only, nothing is blocked). A small chip in the day view's name header says how many hours
+   he did that day or that a request is waiting, and the menu opens a sheet with his week, the time in lieu bank and OK / No for requests.
+   Works without the tables: until SQL 54 is run it just shows nothing. */
+async function loadHours(force){
+  if(S.noHoursTbl||!window.LPCHours)return;
+  if(!force&&S.hrsAt&&Date.now()-S.hrsAt<60000)return;
+  try{
+    const from=addDays(window.LPCHours.mondayOf(window.LPCHours.BANK_START),-14);
+    const r=await Promise.all([S.sb.from("timesheets").select("*").gte("work_date",from),S.sb.from("time_off").select("*").gte("date_to",from),S.sb.from("public_holidays").select("holiday_date,name")]);
+    for(let i=0;i<r.length;i++)if(r[i].error){if(missingTable(r[i].error)){S.noHoursTbl=true;S.hrs=null;return;}throw r[i].error;}
+    S.hrs={sheets:r[0].data||[],off:r[1].data||[],hols:r[2].data||[]};S.hrsAt=Date.now();
+    const mi=document.querySelector('#menu [data-act="hours"]');if(mi)mi.innerHTML=hoursMenuText();      // (the menu may have been drawn before this answered)
+  }catch(e){console.warn("Hours didn't load.",e);}
+}
+function hoursTech(){const t=S.staff.filter(function(c){return c.active&&c.role==="tech";});return t[0]||null;}
+function hoursWaiting(){return S.hrs?S.hrs.off.filter(function(o){return o.status==="requested";}).length:0;}
+function hoursMenuText(){const n=hoursWaiting(),t=hoursTech();return esc((t?t.name.split(" ")[0]+"'s hours":"Hours")+(n?" ("+n+(n===1?" request":" requests")+")":""));}
+// the blocks drawn over one lane on one day (technicians only: the owner's own lane is never blanked)
+function leaveColHtml(d,sid,g){
+  if(!S.hrs||!window.LPCHours)return "";
+  const st=S.staffById[sid];if(!st||st.role!=="tech")return "";
+  return window.LPCHours.leaveBlocks(S.hrs,sid,d).map(function(b){
+    const s=b.allDay?g.gs:Math.max(b.s,g.gs),e=b.allDay?g.ge:Math.min(b.e,g.ge);
+    if(e<=s)return "";
+    return '<div class="lv '+esc(b.status)+'" style="top:'+((s-g.gs)*g.ppm)+'px;height:'+Math.max((e-s)*g.ppm-1,12)+'px" title="'+esc(b.label)+'"><span>'+esc(b.label)+'</span></div>';
+  }).join("");
+}
+function hoursChip(c,d){
+  if(!S.hrs||!window.LPCHours||!c||c.role!=="tech")return "";
+  const H=window.LPCHours,wait=S.hrs.off.filter(function(o){return o.staff_id===c.id&&o.status==="requested";}).length;
+  const ds=H.daySummary(S.hrs,c.id,d,todayYmd());
+  let t="",cls="hrc";
+  if(wait){t=wait+(wait===1?" request":" requests");cls+=" wait";}
+  else if(ds.holiday&&ds.weekday)t="Public holiday";
+  else if(ds.fullLeave)t="Off";
+  else if(ds.worked!=null)t=H.fmtH(ds.worked);
+  else if(ds.open)t="On the clock";
+  if(!t)return "";
+  return '<button type="button" class="'+cls+'" data-act="hours" title="Open '+esc(c.name)+'\'s hours">'+esc(t)+'</button>';
+}
+function openHoursSheet(){
+  const t=hoursTech();
+  if(!window.LPCHours||!S.hrs||!t){toast(S.noHoursTbl?"The hours tables are not set up yet (SQL 54).":"Hours aren't loaded yet. Try again in a moment.",true);return;}
+  closeHoursSheet();
+  const H=window.LPCHours,td=todayYmd(),mon=H.mondayOf(S.date||td),ws=H.weekSummary(S.hrs,t.id,mon,td),bk=H.bank(S.hrs,t.id,td);
+  const waiting=S.hrs.off.filter(function(o){return o.status==="requested";}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
+  const up=S.hrs.off.filter(function(o){return o.status==="approved"&&String(o.date_to)>=td;}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));}).slice(0,6);
+  function otext(o){const a=tmToMin(o.start_time),b=tmToMin(o.end_time),f=String(o.date_from).slice(0,10),e=String(o.date_to).slice(0,10),k=(H.KINDS[o.kind]||H.KINDS.other).label;
+    return k+", "+(a!=null&&b!=null?niceDate(f)+" "+hm(a)+" to "+hm(b):(f===e?niceDate(f):niceDate(f)+" to "+niceDate(e)));}
+  let h='<h3><span>'+esc(t.name)+'\'s hours</span><button type="button" class="hx" data-hact="close" aria-label="Close">&times;</button></h3>';
+  if(waiting.length)h+='<div style="margin:6px 0 10px"><b>Waiting for your OK</b>'+waiting.map(function(o){const who=S.staffById[o.staff_id];return '<div style="padding:8px 0;border-bottom:1px solid var(--lineq)"><div>'+esc((who?who.name.split(" ")[0]+": ":"")+otext(o))+'</div>'+(String(o.note||"").trim()?'<div style="color:var(--ink2);font-size:.85rem">'+esc(o.note)+'</div>':"")+
+    '<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="hbtn" data-hact="no" data-id="'+esc(o.id)+'">No</button><button type="button" class="hbtn pri" data-hact="ok" data-id="'+esc(o.id)+'">OK</button></div></div>';}).join("")+'</div>';
+  h+='<div class="hbig">'+esc(H.fmtH(ws.total))+' <span style="font-size:.9rem;font-weight:500;color:var(--ink2)">of '+esc(H.fmtH(ws.target))+' · week of '+esc(niceDate(mon))+'</span></div>';
+  h+=ws.days.map(function(d){
+    const wk=d.weekday,txt=d.holiday&&wk?"Public holiday: "+d.holiday.name:d.worked!=null?hm(tmToMin(d.sheet.start_time))+" to "+hm(tmToMin(d.sheet.finish_time))+(+d.sheet.break_min?", "+(+d.sheet.break_min)+" min break":""):d.open?"On the clock":d.approved.length?d.approved.map(function(o){return (H.KINDS[o.kind]||H.KINDS.other).label;}).join(", "):d.pending.length?"Requested":d.missing?"No hours entered":"";
+    const hrs=d.holiday&&wk?H.fmtH(H.DAY_H):d.worked!=null?H.fmtH(d.worked):d.paid?H.fmtH(d.paid):"";
+    if(!wk&&!txt)return "";
+    return '<div class="hrow"><b>'+esc(DOW[parseYmd(d.date).getDay()]+" "+parseYmd(d.date).getDate())+'</b><i>'+esc(txt)+'</i><em>'+esc(hrs)+'</em></div>';
+  }).join("");
+  h+='<div style="margin-top:10px"><b>Time in lieu bank:</b> '+esc(H.fmtSigned(bk.hours))+' <span style="color:var(--ink2);font-size:.85rem">('+bk.weeks+(bk.weeks===1?" finished week":" finished weeks")+' from '+esc(niceDate(H.BANK_START))+')</span></div>';
+  if(up.length)h+='<div style="margin-top:10px"><b>Coming up</b>'+up.map(function(o){return '<div style="font-size:.92rem;color:var(--ink2)">'+esc(otext(o))+'</div>';}).join("")+'</div>';
+  h+='<div style="margin-top:12px;display:flex;gap:8px"><a class="hbtn pri" href="hours.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:1">Open the Hours page</a></div>';
+  const sh=document.createElement("div");sh.id="hrs-shade";sh.setAttribute("data-hact","close");
+  const sd=document.createElement("div");sd.id="hrs-sheet";sd.setAttribute("role","dialog");sd.setAttribute("aria-modal","true");sd.innerHTML=h;
+  document.body.appendChild(sh);document.body.appendChild(sd);
+}
+function closeHoursSheet(){const a=byId("hrs-shade"),b=byId("hrs-sheet");if(a)a.remove();if(b)b.remove();}
+async function hoursDecide(id,status){
+  try{
+    const r=await S.sb.from("time_off").update({status:status}).eq("id",id).select("*").single();if(r.error)throw r.error;
+    S.hrs.off=S.hrs.off.map(function(o){return o.id===id?r.data:o;});
+    toast(status==="approved"?"OK'd. His lane is blanked for it.":"Declined.");
+    openHoursSheet();renderBody();
+  }catch(e){toast("Didn't save: "+String(e&&e.message||e).slice(0,120),true);}
+}
+document.addEventListener("click",function(e){
+  const a=e.target&&e.target.closest&&e.target.closest("[data-hact]");if(!a)return;
+  const k=a.getAttribute("data-hact");
+  if(k==="close")closeHoursSheet();
+  else if(k==="ok")hoursDecide(a.getAttribute("data-id"),"approved");
+  else if(k==="no")hoursDecide(a.getAttribute("data-id"),"declined");
+});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&byId("hrs-sheet"))closeHoursSheet();});
 async function loadPlanNotes(range){
   if(!S.isMaster)return;
   if(!S.noPlanTbl){
@@ -2192,11 +2330,11 @@ function dayHtml(){
   }
   cols.forEach(function(c){
     const mine=onGrid.filter(function(j){return j.staff_id===c.id;});
-    head+='<div class="ch"><span class="dot" style="background:'+safeColour(c.colour)+'"></span><span class="nm">'+esc(c.name)+'</span>'+totHtml(mine,short,c.name)+'</div>';
+    head+='<div class="ch"><span class="dot" style="background:'+safeColour(c.colour)+'"></span><span class="nm">'+esc(c.name)+'</span>'+totHtml(mine,short,c.name)+hoursChip(c,S.date)+'</div>';
     const noTime=mine.filter(function(j){return !isTimed(j);}).sort(byTime);
     nt+='<div class="ntc" data-drop="notime" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'">'+
       (noTime.length?noTime.map(function(j){return chipHtml(j,"","",fitChars(colW-12));}).join(""):'<button type="button" class="ntadd" data-act="qadd" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'">+ Add</button>')+'</div>';
-    body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(S.date,g)+laneCardsHtml(mine,g,colW,penLane(S.date,c.id))+'</div>';
+    body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(S.date,g)+leaveColHtml(S.date,c.id,g)+laneCardsHtml(mine,g,colW,penLane(S.date,c.id))+'</div>';
   });
   return '<div class="dayline"><div class="gridwrap" id="gw"><div class="grid" style="--n:'+(cols.length+(plan?1:0))+'">'+
     '<div class="gtop"><div class="grow">'+head+'</div>'+(maybe?'<div class="grow dnrow"><div class="gut" title="Jobs that might happen this day. Tap to add a note.">Maybe</div><div class="wnc" style="grid-column:2/-1">'+maybeHtml(S.date)+'</div></div>':"")+'<div class="grow ntrow'+(ntCount?"":" thin")+'">'+nt+'</div></div>'+
@@ -2255,7 +2393,7 @@ function weekHtml(){
       strip+='<div class="wlh" data-drop="notime" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="--sc:'+col+'" title="'+esc(c.name+(t.n?": "+totTxt(t,false):""))+'">'+
         (many?'<div class="lt">'+esc(firstWord(c.name)+(t.n?" "+totTxt(t,true):""))+'</div>':"")+
         lane.filter(function(j){return !isTimed(j);}).sort(byTime).map(function(j){return chipHtml(j,"",laneW<90?mainTight(j,laneW<44):"",fitChars(laneW-10));}).join("")+'</div>';
-      body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(d,g)+laneCardsHtml(lane,g,laneW,penLane(d,c.id))+'</div>';
+      body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(d,g)+leaveColHtml(d,c.id,g)+laneCardsHtml(lane,g,laneW,penLane(d,c.id))+'</div>';
     });
     strip+='</div>';body+='</div>';
   });
@@ -2295,6 +2433,7 @@ function techCard(j){
   const s=tmToMin(j.start_time),c=j.client||{};
   const jaddr=trim(j.address),cname=clientNameOf(j),caddr=composeAddr(c.street,c.suburb,c.state,c.postcode);
   const addr=jaddr||caddr;      // (what Maps is given)
+  const ctn=trim(c.contact_name)?firstWord(trim(c.contact_name)):"";      // a company's contact person: the Ring and Text buttons say who to ask for
   const main=jaddr||cname||(isTodo(j)&&todoTitle(j,80))||"No client",second=jaddr?cname:caddr;
   const num=String(c.phone||"").replace(/[^\d+]/g,"");
   const pr=propOf(j);
@@ -2303,6 +2442,7 @@ function techCard(j){
     '<div class="ttime">'+(s==null?"No time set":esc(fmtMin(s)+" to "+fmtMin(s+j.duration_min)))+(j.status==="done"?" "+IC.tick:"")+'</div>'+
     '<div class="tname">'+esc(main)+'</div>'+
     (second?'<div class="taddr">'+esc(second)+'</div>':"")+
+    (trim(c.contact_name)?'<div class="taddr">Ask for '+esc(trim(c.contact_name))+'</div>':"")+
     (svcLabel(j,80)?'<div class="tsvc">'+esc(svcLabel(j,80))+'</div>':"")+
     (hasProp(j)?'<div class="tprop">'+(pr.b?'<span class="ptag big">Barrier proposal</span>':"")+(pr.t?'<span class="ptag big">Baiting proposal</span>':"")+'</div>':"")+
     (accessOf(j)?'<div class="tcn" role="note"><span class="cn" aria-hidden="true">!</span><span class="cntxt"><b>This address:</b> '+esc(accessOf(j))+'</span></div>':"")+
@@ -2310,8 +2450,8 @@ function techCard(j){
     (j.notes?'<div class="tnote">'+esc(j.notes)+'</div>':"")+
     (docN(j)?'<div class="tdocs">'+docN(j)+' document'+(docN(j)===1?'':'s')+' attached. Tap the job to open '+(docN(j)===1?'it':'them')+'.</div>':"")+
     '<span class="stl '+esc(j.status)+'">'+esc(stLabel(j.status))+'</span></div><div class="tacts">';
-  if(num.length>=3)h+='<a class="btn" href="tel:'+esc(num)+'">'+IC.phone+' Ring</a><a class="btn" href="sms:'+esc(num)+'">'+IC.msg+' Text</a>';
-  if(addr)h+='<a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?q='+esc(encodeURIComponent(addr))+'">'+IC.pin+' Maps</a>';
+  if(num.length>=3)h+='<a class="btn" href="tel:'+esc(num)+'">'+IC.phone+' Ring'+(ctn?' '+esc(ctn):'')+'</a><a class="btn" href="sms:'+esc(num)+'">'+IC.msg+' Text'+(ctn?' '+esc(ctn):'')+'</a>';
+  if(addr)h+='<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+esc(encodeURIComponent(addr))+'">'+IC.pin+' Maps</a>';
   return h+'</div></div>';
 }
 
@@ -3027,7 +3167,7 @@ function openSheet(job,defaults){
   if(SH||SV)return;
   const isNew=!job,c=job&&job.client?job.client:null;
   const init={
-    name:c?c.name:"",phone:c?c.phone||"":"",email:c?c.email||"":"",street:c?c.street||"":"",suburb:c?c.suburb||"":"",
+    name:c?c.name:"",contact:c?c.contact_name||"":"",phone:c?c.phone||"":"",email:c?c.email||"":"",street:c?c.street||"":"",suburb:c?c.suburb||"":"",
     state:c?c.state||"":"",postcode:c?c.postcode||"":"",
     address:job?(job.address||""):"",notes:job?(job.notes||""):"",cnotes:c?(c.notes||""):"",
     date:job?job.job_date:defaults.date,
@@ -3177,17 +3317,12 @@ function newSvcEntry(name){
   if(!SH.svc.length&&SH.legacyPrice!=null&&!SH.legacyHeld&&(!m||trim(m.price)==="")){e.price=String(SH.legacyPrice);SH.legacyHeld=name;}
   return e;
 }
-// "Other" asks what the job is (it becomes the invoice wording). Cancel or a blank answer = not ticked. Asked before newSvcEntry so a cancelled tick never takes the old price.
-function askOther(){
-  const m=SH.svcMemo.Other,t=trim(window.prompt("What's the Other job? This is what goes on the invoice.",m&&m.description?m.description:"")||"");
-  return t||null;
-}
+// "Other" (Mitch, 2026-12-03: type what it is, in case it is not listed): ticking it adds the service with no wording, and what is typed in the box (the booking bar's own box, or "What goes on the invoice" on the full sheet) becomes the invoice wording. A blank one will not save (see validate).
 function onSvcTick(cb){
   const name=cb.getAttribute("data-svc"),i=SH.svc.findIndex(function(e){return e.type===name;});
   if(cb.checked&&i<0){
-    let d=null;
-    if(name==="Other"){d=askOther();if(d==null){cb.checked=false;return;}}
-    const ne=newSvcEntry(name);if(d!=null)ne.description=d;
+    const ne=newSvcEntry(name);
+    if(name==="Other"){const m=SH.svcMemo.Other;ne.description=m&&m.description?m.description:"";}
     SH.svc.push(ne);
   }
   else if(!cb.checked&&i>=0){
@@ -3201,6 +3336,7 @@ function onSvcTick(cb){
   SH.svcTouched=true;
   renderSvcDetails();updateLinks();renderRecs();
   autoLen();
+  if(name==="Other"&&cb.checked){const k=SH.svc.findIndex(function(x){return x.type==="Other";}),d=byId("sv-d-"+k);if(d){try{d.focus();}catch(e){}}}      // (straight into "What goes on the invoice")
 }
 function onSvcField(el){
   const e=SH.svc[+el.getAttribute("data-i")];if(!e)return;
@@ -3264,7 +3400,9 @@ function sheetHtml(){
     h+='<div class="fld"><label class="fl" for="f-name">Client name</label>'+
       '<input class="inp" id="f-name" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" value="'+esc(I.name)+'" placeholder="Start typing a name or phone number">'+
       '<div class="aclist" id="f-name-list" role="listbox" hidden></div></div>'+
-      '<div class="hint" id="f-name-hint"></div>';
+      '<div class="hint" id="f-name-hint"></div>'+
+      '<div class="fld"><label class="fl" for="f-contact">Contact name <span class="fl2">(if the client is a company, optional)</span></label>'+
+      '<input class="inp" id="f-contact" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" value="'+esc(I.contact)+'" placeholder="Who to ask for"></div>';
   }else if(SH.clientId){
     // A worker can fix a name that came in short ("Kate", "Sam"): it is saved on the client, with no search or client swap like the master's box (its id is f-tname, not f-name).
     h+='<div class="fld"><label class="fl" for="f-tname">Client name</label>'+
@@ -3524,6 +3662,7 @@ function readForm(){
   const I=SH.init,M=S.isMaster;
   const f={
     name:M?trim(val("f-name")):(byId("f-tname")&&trim(val("f-tname"))?trim(val("f-tname")):(SH.client?SH.client.name:"")),      // (a worker's name box is f-tname; blank keeps the saved name)
+    contact:byId("f-contact")?trim(val("f-contact")):null,      // null = no contact box on this sheet (a worker's): leave the saved one alone
     phone:trim(val("f-phone")),email:trim(val("f-email")),street:trim(val("f-street")),suburb:trim(val("f-suburb")),
     state:trim(val("f-state")),postcode:trim(val("f-postcode")),address:trim(val("f-addr")),
     services:SH.svc.map(function(e){return {type:e.type,description:e.description,price:trim(e.price),discount:M?trim(e.discount):"",qty:M&&trim(e.qty)?trim(e.qty):"1"};}),
@@ -3562,7 +3701,7 @@ function updateLinks(){
   setLink("ln-text",num.length>=3?"sms:"+num:"");
   setLink("ln-mail",looksEmail(f.email)?"mailto:"+f.email:"");
   const addr=f.address||composeAddr(f.street,f.suburb,f.state,f.postcode);
-  setLink("ln-map",addr?"https://maps.apple.com/?q="+encodeURIComponent(addr):"");
+  setLink("ln-map",addr?"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(addr):"");
   const id=SH.jobId,e=encodeURIComponent;
   const upl=SH.uploading||S.uploads>0;      // S.uploads also counts a batch still running from a sheet that was closed
   // Service record button: on EVERY job (a job with no service yet still gets it: the client and address fill in and the worker picks the treatment).
@@ -3723,7 +3862,7 @@ function applyClient(c,blankOnly,prefer){
   }else{SH.cnTouched=false;SH.cnOpen=false;}
   const set=function(id,v){const e=byId(id);if(!e)return;if(blankOnly&&trim(e.value))return;e.value=v==null?"":v;};
   if(S.isMaster)setVal("f-name",c.name);
-  set("f-phone",c.phone);set("f-email",c.email);set("f-street",c.street);set("f-suburb",c.suburb);set("f-state",c.state);set("f-postcode",c.postcode);
+  set("f-contact",c.contact_name);set("f-phone",c.phone);set("f-email",c.email);set("f-street",c.street);set("f-suburb",c.suburb);set("f-state",c.state);set("f-postcode",c.postcode);
   SH.preferAddr=prefer||"";
   SH.sites=[];SH.siteRaw=[];SH.sitesFor=null;SH.sitesOk=false;renderSites();      // the last client's sites don't belong to this one
   hideNameList();updateClientHint();updateLinks();
@@ -3733,7 +3872,7 @@ function applyClient(c,blankOnly,prefer){
 // "Same client, just fixing the spelling" can put them back.
 function unlinkClient(){
   const old=SH.client||{};
-  const map={"f-phone":"phone","f-email":"email","f-street":"street","f-suburb":"suburb","f-state":"state","f-postcode":"postcode","f-cnotes":"notes"};
+  const map={"f-contact":"contact_name","f-phone":"phone","f-email":"email","f-street":"street","f-suburb":"suburb","f-state":"state","f-postcode":"postcode","f-cnotes":"notes"};
   const vals={};
   Object.keys(map).forEach(function(id){if(trim(val(id))===trim(old[map[id]])){vals[id]=val(id);setVal(id,"");}});
   // the job address stays, unless it was only ever filled in from this client's details and nobody has touched it
@@ -4643,7 +4782,7 @@ function validate(f){
     if(todo&&SH.isNew&&!trim(f.notes))return "Type what the to do is in the notes.";
     if(!todo&&!SH.clientId&&!f.name&&!f.address&&SH.isNew)return "Type the job address or the client's name.";
     if(SH.isNew&&!f.services.length)return "Tick at least one service.";
-    if(f.services.some(function(e){return e.type==="Other"&&!trim(e.description);}))return "Type what the Other job is (in What goes on the invoice).";
+    if(f.services.some(function(e){return e.type==="Other"&&!trim(e.description);}))return "Type what the Other job is (it goes on the invoice).";
   }
   // a client-less job can't keep a phone or email, so say so instead of saving "Saved" and quietly dropping them
   if(!SH.clientId&&!f.name&&hasContact(f)){
@@ -4702,7 +4841,8 @@ async function createClientRow(f){
     while(taken[id]){n++;id=base+"-"+n;}
     const row={id:id,name:f.name,phone:nn(f.phone),email:nn(f.email),street:nn(f.street),suburb:nn(f.suburb),state:nn(f.state),postcode:nn(f.postcode),source:"calendar"};
     if(!S.noNotesCol&&nn(f.cnotes))row.notes=nn(f.cnotes);
-    const ins=await colRetry(function(){if(S.noNotesCol)delete row.notes;return S.sb.from("clients").insert(row);});
+    if(!S.noContactCol&&nn(f.contact))row.contact_name=nn(f.contact);
+    const ins=await colRetry(function(){if(S.noNotesCol)delete row.notes;if(S.noContactCol)delete row.contact_name;return S.sb.from("clients").insert(row);});
     if(!ins.error)return row;
     if(ins.error.code==="23505"){taken[id]=1;continue;}
     throw ins.error;
@@ -4718,9 +4858,11 @@ async function updateClientRow(sh,f,rename){
     if(nv!==nn(base[k]))p[k]=nv;
   });
   if(!S.noNotesCol&&f.cnotes!=null){const nv=nn(f.cnotes);if(nv!==nn(base.notes))p.notes=nv;}      // the client's notes go to the client, not the job
+  if(!S.noContactCol&&f.contact!=null){const nv=nn(f.contact);if(nv!==nn(base.contact_name))p.contact_name=nv;}      // a company's contact person (master only: a worker has no box)
   if(!Object.keys(p).length)return;
   const r=await colRetry(function(){
     if(S.noNotesCol)delete p.notes;      // the database has no clients.notes yet: leave it out
+    if(S.noContactCol)delete p.contact_name;
     if(!Object.keys(p).length)return Promise.resolve({data:[{id:sh.clientId}],error:null});
     return S.sb.from("clients").update(p).eq("id",sh.clientId).select("id");
   });
@@ -5536,18 +5678,21 @@ function quickHtml(){
     '<button type="button" class="linkbtn" id="q-moretog" data-sh="qmoretog" aria-expanded="false" aria-controls="q-more">More</button>'+
     '<button type="button" class="x" data-sh="close" aria-label="Close the booking bar">'+IC.x+'</button></div>'+
     '<div class="barbody" id="q-body"><div id="q-inner">'+
+    '<div id="q-pnote"></div>'+
     '<div class="hint" id="f-addr-hint" role="status"></div>'+
     '<div class="sites" id="f-addr-sites" hidden></div>'+
     '<div class="fld qname"><label class="vh" for="f-name">Client name or phone</label>'+
       '<input class="inp" id="f-name" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Client name or phone (can come later)">'+
       '<div class="aclist" id="f-name-list" role="listbox" hidden></div></div>'+
+    '<div class="fld qcontact"><label class="vh" for="f-contact">Contact name</label>'+
+      '<input class="inp" id="f-contact" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Contact name (if it\'s a company, optional)"></div>'+
     '<div id="q-sum" role="status"></div>'+
     '<div id="q-new" class="qnew">'+
       '<div class="g2"><div class="fld"><label class="vh" for="f-phone">Phone</label><input class="inp" id="f-phone" type="tel" autocomplete="off" inputmode="tel" placeholder="Phone"></div>'+
       '<div class="fld"><label class="vh" for="f-email">Email</label>'+
         '<input class="inp" id="f-email" type="email" autocomplete="off" inputmode="email" autocapitalize="none" placeholder="Email (optional)"></div></div>'+
     '</div>'+
-    '<div class="qsv" id="q-svc" role="group" aria-label="Services"></div>'+
+    '<div class="qsv" id="q-svc" role="group" aria-label="Services"></div><div id="q-other"></div>'+
     '<div class="barwho"><span class="lbl" id="q-wholbl">Who</span><div class="seg" id="q-who" role="group" aria-labelledby="q-wholbl">';
   activeStaff().forEach(function(s){h+='<button type="button" class="segb" data-sh="qwho" data-v="'+esc(s.id)+'" aria-pressed="false">'+esc(s.name)+'</button>';});
   h+='<button type="button" class="segb" data-sh="qwho" data-v="later" aria-pressed="false" title="Nobody yet. It goes in the Unassigned list.">Later</button></div>'+
@@ -5602,10 +5747,21 @@ function quickRenderSvc(){
   const chip=function(n){return '<button type="button" class="chip'+(on[n]?" on":"")+'" data-sh="qsvc" data-v="'+esc(n)+'" aria-pressed="'+(on[n]?"true":"false")+'">'+esc(n)+'</button>';};
   let h=hasTodo?chip(TODO):"";      // To do is always first on the front row, and does not count towards the QUICK_SVC chips
   names.forEach(function(n,i){
-    if(!(SH.svcMore||i<QUICK_SVC||on[n]))return;
+    if(!(SH.svcMore||i<QUICK_SVC||on[n]||n==="Other"))return;      // Other always sits on the front row
     h+=chip(n);
   });
   el.innerHTML=h;
+  const ob=byId("q-other"),oe=SH.svc.find(function(x){return x.type==="Other";});
+  if(ob){
+    if(oe){
+      if(!byId("f-other")){
+        ob.innerHTML='<div class="fld"><label class="fl" for="f-other">What\'s the Other job? <span class="fl2">(this goes on the invoice)</span></label>'+
+          '<input class="inp" id="f-other" type="text" autocomplete="off" autocapitalize="sentences" placeholder="e.g. Bird spike install"></div>';
+      }
+      const fo=byId("f-other");if(fo&&fo.value!==oe.description&&document.activeElement!==fo)fo.value=oe.description||"";
+      if(SH.focusOther){SH.focusOther=false;try{if(fo)fo.focus();}catch(e){}}
+    }else ob.innerHTML="";
+  }
   const mb=byId("q-svcmore");
   if(mb){mb.hidden=names.length<=QUICK_SVC;mb.textContent=SH.svcMore?"Fewer services":"More services";mb.setAttribute("aria-expanded",SH.svcMore?"true":"false");}
   quickSync();
@@ -5670,21 +5826,21 @@ function quickSet(k,a){
 function quickToggleSvc(name){
   const i=SH.svc.findIndex(function(e){return e.type===name;});
   if(i<0){      // same as ticking it in the full sheet: its default price (only if one is set) and invoice wording
-    let d=null;
-    if(name==="Other"){d=askOther();if(d==null)return;}
-    const ne=newSvcEntry(name);if(d!=null)ne.description=d;
+    const ne=newSvcEntry(name);
+    if(name==="Other"){const m=SH.svcMemo.Other;ne.description=m&&m.description?m.description:"";SH.focusOther=true;}
     SH.svc.push(ne);
   }
   else{SH.svcMemo[name]=SH.svc[i];SH.svc.splice(i,1);}
   SH.svcTouched=true;
   autoLen();
-  quickSync();
+  if(name==="Other")quickRenderSvc();      // draws or clears the "What's the Other job?" box (quickRenderSvc ends with quickSync)
+  else quickSync();
 }
 // "Change client", or typing in the name box after picking one: back to a blank client. (The full sheet has Rename here; the bar doesn't.)
 // The job address stays: it is the first box and it is where the job is, whoever it is for (unlinkClient clears it only if it was filled in from that client's own details).
 function quickUnlink(){
   unlinkClient();SH.unlinked=null;
-  ["f-phone","f-email","f-street","f-suburb","f-state","f-postcode"].forEach(function(id){setVal(id,"");});
+  ["f-contact","f-phone","f-email","f-street","f-suburb","f-state","f-postcode"].forEach(function(id){setVal(id,"");});
   SH.qEdit=false;
   renderSites();
 }
@@ -5751,7 +5907,7 @@ function quickReset(old){
   const day=barDayDefault(old);      // the same rule as the first booking: the day on screen (or today), unless a day is picked by hand
   SH=quickState(quickInit({date:day,time:"",staff:who}),old.prevFocus);
   SH.bmore=old.bmore;SH.dayAuto=old.dayAuto;
-  ["f-name","f-phone","f-email","f-street","f-suburb","f-state","f-postcode","f-addr","f-time","f-notes","f-cnotes","f-access"].forEach(function(id){setVal(id,"");});
+  ["f-name","f-contact","f-phone","f-email","f-street","f-suburb","f-state","f-postcode","f-addr","f-time","f-notes","f-cnotes","f-access"].forEach(function(id){setVal(id,"");});
   setVal("f-staff",who);setVal("f-date",SH.init.date);setVal("f-dur",String(SH.init.dur));      // the last booking's automatic length must not carry over to the next one
   hideNameList();hideAddrList();renderSites();
   quickRenderSvc();      // (this also clears the status line and takes the green spots off)
@@ -6083,6 +6239,8 @@ function handleSheetAction(a,e){
   else if(k==="qwho"||k==="qday"||k==="qtime"){quickSet(k,a);}
   else if(k==="qsvc"){quickToggleSvc(a.getAttribute("data-v"));}
   else if(k==="qsvcmore"){SH.svcMore=!SH.svcMore;quickRenderSvc();}
+  else if(k==="pnto"){pencilSend(a.getAttribute("data-v"));}
+  else if(k==="pnhide"){const pn=byId("q-pnote");if(pn)pn.innerHTML="";}
   else if(k==="qmoretog"){
     SH.bmore=!SH.bmore;quickSync();
     if(SH.bmore){const body=byId("q-body"),mp=byId("q-more");if(body&&mp)body.scrollTop=Math.max(0,mp.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop-4);}      // bring what opened to the top of the bar
@@ -6106,6 +6264,8 @@ function handleAct(k,el){
   else if(k==="togglecanc"){S.showCancelled=!S.showCancelled;savePrefs();const mi=$('#menu [data-act="togglecanc"]');if(mi)mi.setAttribute("aria-checked",S.showCancelled?"true":"false");renderBody();}
   else if(k==="svcpanel")openSvcPanel();
   else if(k==="weekbook"){location.href="week.html";}
+  else if(k==="hours"){openHoursSheet();}
+  else if(k==="myhours"){location.href="hours.html";}
   else if(k==="proplist")openPropList();
   else if(k==="search")openSearch();
   else if(k==="restart"){S.starting=false;if(S.userId)startApp();else renderLogin("","");}
@@ -6210,6 +6370,7 @@ function onInput(e){
     if(id==="f-name")onNameInput();
     else if(id==="f-addr")onAddrInput();
     else if(id==="f-cnotes")SH.cnTouched=true;
+    else if(id==="f-other"){const o=SH.svc.find(function(x){return x.type==="Other";});if(o)o.description=e.target.value;}      // the booking bar's box for what an Other job is
     else if(id==="f-access")onAccessInput();
     updateLinks();
     return;

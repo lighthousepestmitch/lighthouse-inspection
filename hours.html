@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E4F54"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hours">
+<title>Lighthouse Hours</title>
+<link rel="icon" type="image/png" sizes="32x32" href="logo/icon-32.png">
+<link rel="apple-touch-icon" href="logo/icon-hours-180.png">
+<style>
+/* Look is a placeholder (same palette as the other tools). Mitch brings the design later. */
+:root{--bg:#F6F7F5;--surface:#fff;--ink:#14201E;--ink2:#4B5B57;--ink3:#7E8D88;--line:#DCE1DD;--deep:#0E4F54;--ok:#276B59;--okBg:#E2EFE9;--soon:#8C6314;--soonBg:#F8F0DC;--over:#A23C29;--overBg:#F8E8E3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 "Public Sans",system-ui,-apple-system,sans-serif;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.wrap{max-width:640px;margin:0 auto;padding:0 12px}
+.top{position:sticky;top:0;z-index:5;background:var(--deep);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.top .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.top img{width:34px;height:34px;border-radius:6px;display:block;flex:none}
+.top .sp{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:flex;border:1px solid rgba(255,255,255,.55);border-radius:10px;overflow:hidden;flex:none}
+.seg button{min-height:40px;padding:0 10px;color:#fff;font-weight:600;font-size:.85rem}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--deep)}
+h2{margin:18px 2px 6px;font-size:1.05rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 1px 2px rgba(20,32,30,.06);margin:0 0 10px}
+.bn{margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--soonBg);color:var(--soon);font-size:.9rem}
+.bn.bad{background:var(--overBg);color:var(--over)}
+.big{font-size:1.5rem;font-weight:800}
+.sub{color:var(--ink2);font-size:.9rem}
+.bar{height:10px;border-radius:99px;background:#E7EBE8;overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--deep)}
+.bar.over i{background:var(--ok)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;min-height:52px;padding:0 10px;border:1.5px solid var(--deep);border-radius:12px;font-weight:700;color:var(--deep);background:#fff;text-align:center}
+.btn.pri{background:var(--deep);color:#fff}.btn.bad{border-color:var(--over);color:var(--over)}.btn:disabled{opacity:.5}
+.wk{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);background:#fff}
+.wk:last-child{border-bottom:0}
+.wk .d{width:74px;font-weight:700;flex:none}.wk .t{flex:1;min-width:0;font-size:.92rem;color:var(--ink2)}.wk .h{font-weight:700;flex:none}
+.wk.today .d{color:var(--deep)}.wk.we{background:#FAFBFA}.wk.miss .t{color:var(--soon);font-weight:600}
+.list{padding:0;overflow:hidden}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.75rem;font-weight:700;background:#EDF0EC;color:var(--ink2)}
+.tag.ok{background:var(--okBg);color:var(--ok)}.tag.wait{background:var(--soonBg);color:var(--soon)}.tag.no{background:var(--overBg);color:var(--over)}
+.row{padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.row b{display:block}
+#shade{position:fixed;inset:0;background:rgba(20,32,30,.45);display:none;z-index:20}#shade.on{display:block}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:92dvh;overflow:auto;background:var(--surface);border-radius:18px 18px 0 0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));z-index:21;display:none}
+#sheet.on{display:block}
+@media(min-width:700px){#sheet{left:50%;right:auto;width:560px;transform:translateX(-50%)}}
+.sh-h{display:flex;align-items:center;gap:8px}.sh-h b{flex:1;font-size:1.05rem}.sh-h .x{min-width:48px;min-height:48px;font-size:1.6rem;color:var(--ink2)}
+.lbl{margin:12px 0 4px;font-weight:700;font-size:.85rem;color:var(--ink2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:99px;font-weight:600;background:#fff}
+.chip[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:#fff}
+.in1{width:100%;min-height:50px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
+textarea.in1{padding:10px 12px;min-height:70px}
+.fr{display:flex;gap:8px;align-items:center}.fr .in1{flex:1}.fr .btn{flex:none;min-height:50px;min-width:74px}
+#msg{margin-top:10px;font-size:.92rem;color:var(--over);min-height:1px}#msg.ok{color:var(--ok)}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;display:none;font-size:.95rem}
+#toast.on{display:block}
+.lg{max-width:420px;margin:40px auto;padding:0 16px}
+.lg h1{margin:0 0 6px;font-size:1.3rem}.lg p{color:var(--ink2);margin:0 0 14px}
+.lg input{width:100%;min-height:50px;margin:0 0 10px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px}
+.foot{margin:18px 0 0;text-align:center;color:var(--ink2);font-size:.75rem}.foot button{text-decoration:underline;color:inherit}
+</style></head><body>
+<div id="app"><div class="wrap"><p style="padding:30px 0;color:#4B5B57">Opening hours...</p></div></div>
+<div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
+<script src="lpc-config.js?v=2"></script>
+<script src="lpc-sw-banner.js?v=1" defer></script>
+<script src="lpc-hours.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
+<script>
+/* Hours (Mitch, 2026-12-03). Start, finish and break for each day, the week against 38 hours, the time in lieu bank, and time off requests.
+   Andrew types his own hours and asks for time off; Mitch sees and fixes everything and taps OK on requests. The rules and the maths are in lpc-hours.js.
+   Tables: timesheets, time_off, public_holidays (SQL 54). Nothing here sends a message to anyone. */
+(function(){
+"use strict";
+var H=window.LPCHours,BUILD="2026-12-03a";
+var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var S={sb:null,me:null,staff:[],who:"",sheets:[],off:[],hols:[],pending:[],week:"",loaded:false,starting:false,err:"",needSql:false};
+var SH=null,toastT=0;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function trim(s){return String(s==null?"":s).trim();}
+function pad(n){return (n<10?"0":"")+n;}
+function today(){return H.ymd(new Date());}
+function nowHM(){var d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes());}
+function suf(m){return Math.floor(m/60)%24>=12?"pm":"am";}
+function fmtT(hm){var m=H.tm(hm);if(m==null)return "";var h=Math.floor(m/60)%24;return (h%12||12)+":"+pad(m%60)+suf(m);}
+function dayLbl(s){var d=H.parseYmd(s);return DOW[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()];}
+function firstWord(s){return trim(s).split(/\s+/)[0]||"";}
+function isMaster(){return !!(S.me&&S.me.role==="master");}
+function friendly(e){var m=String((e&&e.message)||e||"");if(navigator.onLine===false||/fetch|network|load failed|timeout/i.test(m))return "No signal right now.";return m.length>160?m.slice(0,160):m;}
+function staffById(id){return S.staff.filter(function(s){return s.id===id;})[0]||null;}
+function techs(){return S.staff.filter(function(s){return s.active&&s.role==="tech";});}
+function data(){return {sheets:S.sheets,off:S.off,hols:S.hols};}
+function kindLabel(k){return (H.KINDS[k]||H.KINDS.other).label;}
+function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){e.classList.remove("on");},3500);}
+
+/* ---------- loading ---------- */
+async function load(){
+  var from=H.addDays(H.mondayOf(H.BANK_START),-14);
+  var q=[S.sb.from("timesheets").select("*").gte("work_date",from).order("work_date"),
+         S.sb.from("time_off").select("*").gte("date_to",from).order("date_from"),
+         S.sb.from("public_holidays").select("holiday_date,name")];
+  var r=await Promise.all(q);
+  for(var i=0;i<r.length;i++)if(r[i].error){var m=String(r[i].error.message||"");if(r[i].error.code==="PGRST205"||r[i].error.code==="42P01"||/could not find the table|does not exist/i.test(m)){S.needSql=true;S.sheets=[];S.off=[];S.hols=[];return;}throw r[i].error;}
+  S.needSql=false;S.sheets=r[0].data||[];S.off=r[1].data||[];S.hols=r[2].data||[];
+}
+async function reload(){try{await load();S.err="";}catch(e){S.err=friendly(e);}render();}
+
+/* ---------- screens ---------- */
+function showLogin(msg){
+  $("app").innerHTML='<div class="lg"><h1>Hours</h1><p>Log in with your email and password. Your phone can remember them for you.</p>'+
+    '<form id="lgf"><label class="vh" for="lg-e">Your email</label><input id="lg-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="Your email">'+
+    '<label class="vh" for="lg-p">Password</label><input id="lg-p" type="password" autocomplete="current-password" placeholder="Password">'+
+    '<button class="btn pri" type="submit" style="width:100%">Log in</button><div id="lg-m" style="color:#A23C29;margin-top:10px">'+esc(msg||"")+'</div></form></div>';
+  $("lgf").addEventListener("submit",async function(ev){
+    ev.preventDefault();var e=trim($("lg-e").value),p=$("lg-p").value;if(!e||!p){$("lg-m").textContent="Type your email and password.";return;}
+    $("lg-m").textContent="Logging in...";
+    var r;try{r=await S.sb.auth.signInWithPassword({email:e,password:p});}catch(x){r={error:x};}
+    if(r.error){$("lg-m").textContent=/invalid/i.test(r.error.message||"")?"That email or password isn't right.":friendly(r.error);return;}
+    onSession(r.data&&r.data.session);
+  });
+}
+async function onSession(session){
+  if(!session){showLogin();return;}
+  if(S.starting||S.loaded)return;
+  S.starting=true;
+  try{
+    var me=await S.sb.from("staff").select("id,name,role,colour,active").eq("id",session.user.id).maybeSingle();
+    if(me.error)throw me.error;
+    if(!me.data||!me.data.active){$("app").innerHTML='<div class="lg"><h1>Not set up</h1><p>This login is not on the staff list yet. Ask Mitch.</p></div>';S.starting=false;return;}
+    S.me=me.data;
+    try{localStorage.setItem("lpc_role",me.data.role);}catch(e){}
+    var st=await S.sb.from("staff").select("id,name,role,colour,active");if(st.error)throw st.error;
+    S.staff=st.data||[];
+    if(isMaster()){var t=techs();var w="";try{w=localStorage.getItem("lpc_hours_who")||"";}catch(e){}S.who=(w&&staffById(w))?w:(t[0]?t[0].id:"");}
+    else S.who=S.me.id;
+    S.week=H.mondayOf(today());S.loaded=true;
+    await reload();
+  }catch(e){S.loaded=false;$("app").innerHTML='<div class="lg"><h1>Hours</h1><p>'+esc(friendly(e))+' Can\'t open your hours right now.</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';}
+  S.starting=false;
+}
+
+/* ---------- the page ---------- */
+function ago(){return today();}
+function render(){
+  if(!S.me)return;
+  var t=today(),who=S.who,p=staffById(who),h='';
+  h+='<div class="top"><div class="in"><a href="home.html" aria-label="Back to Home"><img src="logo/lpc-badge.png" alt="LPC"></a><span class="sp">'+esc(isMaster()?"Hours":"My hours")+'</span>';
+  if(isMaster()&&techs().length>1){h+='<div class="seg" role="group" aria-label="Whose hours">'+techs().map(function(s){return '<button type="button" data-a="who" data-v="'+esc(s.id)+'" aria-pressed="'+(S.who===s.id?"true":"false")+'">'+esc(firstWord(s.name))+'</button>';}).join("")+'</div>';}
+  else if(isMaster()&&p)h+='<span class="sub" style="color:#fff;flex:none">'+esc(firstWord(p.name))+'</span>';
+  h+='</div></div><div class="wrap">';
+  if(S.err)h+='<div class="bn bad">'+esc(S.err)+' <button type="button" data-a="retry" style="text-decoration:underline">Try again</button></div>';
+  if(S.needSql){h+='<div class="bn bad">The hours tables are not set up yet (SQL 54 has not been run). Ask Claude to run it.</div></div>';$("app").innerHTML=h;return;}
+  if(!p){h+='<div class="card">No technician to show hours for yet.</div></div>';$("app").innerHTML=h;return;}
+  // waiting requests (Mitch)
+  if(isMaster()){
+    var wait=S.off.filter(function(o){return o.status==="requested";}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
+    if(wait.length){h+='<h2>Waiting for your OK</h2><div class="card">'+wait.map(function(o){var s=staffById(o.staff_id);return '<div class="row"><b>'+esc(s?firstWord(s.name):"")+': '+esc(offText(o))+'</b><div class="sub">'+esc(trim(o.note))+'</div><div class="btns"><button type="button" class="btn bad" data-a="decline" data-id="'+esc(o.id)+'">No</button><button type="button" class="btn pri" data-a="approve" data-id="'+esc(o.id)+'">OK</button></div></div>';}).join("")+'</div>';}
+  }
+  // today
+  var ds=H.daySummary(data(),who,t,t),sh=ds.sheet;
+  h+='<h2>'+(isMaster()?esc(firstWord(p.name))+' today':'Today')+' · '+esc(dayLbl(t))+'</h2><div class="card">';
+  if(ds.holiday&&ds.weekday)h+='<div class="big">Public holiday</div><div class="sub">'+esc(ds.holiday.name)+'</div>';
+  else if(ds.fullLeave)h+='<div class="big">Day off</div><div class="sub">'+esc(ds.approved.map(function(o){return kindLabel(o.kind);}).join(", "))+'</div>';
+  else if(!sh||!sh.start_time)h+='<div class="sub">Not started yet.</div><div class="btns"><button type="button" class="btn pri" data-a="startnow">Start now</button><button type="button" class="btn" data-a="edit" data-d="'+t+'">Type times</button></div>';
+  else if(!sh.finish_time)h+='<div class="big">Started '+esc(fmtT(sh.start_time))+'</div><div class="sub">On the clock</div><div class="btns"><button type="button" class="btn pri" data-a="finishnow">Finish now</button><button type="button" class="btn" data-a="edit" data-d="'+t+'">Edit</button></div>';
+  else h+='<div class="big">'+esc(H.fmtH(ds.worked))+'</div><div class="sub">'+esc(fmtT(sh.start_time))+' to '+esc(fmtT(sh.finish_time))+(+sh.break_min?', '+(+sh.break_min)+' min break':', no break')+'</div><div class="btns"><button type="button" class="btn" data-a="edit" data-d="'+t+'">Edit</button></div>';
+  h+='</div>';
+  // week
+  var ws=H.weekSummary(data(),who,S.week,t),pct=Math.min(100,Math.round(ws.total/ws.target*100))||0;
+  h+='<h2>Week</h2><div class="card"><div class="two" style="align-items:center"><div class="fr" style="gap:4px"><button type="button" class="btn" data-a="wprev" aria-label="Previous week" style="min-width:48px;flex:none">&lsaquo;</button><button type="button" class="btn" data-a="wnext" aria-label="Next week" style="min-width:48px;flex:none">&rsaquo;</button><button type="button" class="btn" data-a="wnow" style="flex:none;min-width:70px">Today</button></div><div style="text-align:right"><b>'+esc(dayLbl(S.week))+' to '+esc(dayLbl(H.addDays(S.week,6)))+'</b></div></div>'+
+    '<div class="big" style="margin-top:8px">'+esc(H.fmtH(ws.total))+' <span class="sub">of '+esc(H.fmtH(ws.target))+'</span></div><div class="bar'+(ws.total>ws.target?" over":"")+'"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="sub">'+(ws.finished?(ws.change>0.0001?'Over by '+esc(H.fmtH(ws.change))+', into the time in lieu bank':ws.change<-0.0001?'Short by '+esc(H.fmtH(-ws.change))+', out of the time in lieu bank':'Right on 38'):ws.total>=ws.target?'Over so far':'So far this week')+(ws.paid?' · includes '+esc(H.fmtH(ws.paid))+' leave':'')+'</div></div>';
+  h+='<div class="card list">'+ws.days.map(function(d){return dayRow(d,t);}).join("")+'</div>';
+  // bank
+  var bk=H.bank(data(),who,t);
+  h+='<div class="card"><b>Time in lieu bank</b><div class="big">'+esc(H.fmtSigned(bk.hours))+'</div><div class="sub">'+(bk.weeks?'From '+esc(dayLbl(H.BANK_START))+', '+bk.weeks+(bk.weeks===1?' finished week':' finished weeks')+'. ':'Counts finished weeks from '+esc(dayLbl(H.BANK_START))+'. ')+(bk.hours>0.0001?'Hours owed to '+esc(firstWord(p.name))+'.':bk.hours<-0.0001?'Hours owed back to the business.':'')+'</div></div>';
+  // time off
+  var mine=S.off.filter(function(o){return o.staff_id===who&&String(o.date_to)>=H.addDays(t,-14);}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
+  h+='<h2>Time off</h2><div class="card"><div class="btns" style="margin-top:0"><button type="button" class="btn pri" data-a="book">'+(isMaster()?'Add time off':'Book time off')+'</button></div>';
+  if(mine.length)h+=mine.map(function(o){
+    return '<div class="row"><b>'+esc(offText(o))+' <span class="tag '+(o.status==="approved"?"ok":o.status==="declined"?"no":"wait")+'">'+(o.status==="requested"?"Waiting for Mitch":o.status==="approved"?"Approved":"Declined")+'</span></b>'+(trim(o.note)?'<div class="sub">'+esc(o.note)+'</div>':'')+
+      ((o.status==="requested"||isMaster())?'<div class="btns" style="margin-top:6px"><button type="button" class="btn bad" data-a="deloff" data-id="'+esc(o.id)+'" style="min-height:44px">'+(o.status==="requested"?"Cancel it":"Delete")+'</button></div>':'')+'</div>';}).join("");
+  else h+='<div class="sub" style="margin-top:8px">Nothing booked.</div>';
+  h+='</div><p class="foot">Build '+esc(BUILD)+' · <button type="button" data-a="logout">Log out</button></p></div>';
+  $("app").innerHTML=h;
+}
+function offText(o){
+  var a=H.tm(o.start_time),b=H.tm(o.end_time),f=String(o.date_from).slice(0,10),t=String(o.date_to).slice(0,10);
+  if(a!=null&&b!=null)return kindLabel(o.kind)+', '+dayLbl(f)+', '+fmtT(o.start_time)+' to '+fmtT(o.end_time);
+  return kindLabel(o.kind)+', '+(f===t?dayLbl(f):dayLbl(f)+' to '+dayLbl(t));
+}
+function dayRow(d,t){
+  var cls="wk"+(d.date===t?" today":"")+(d.weekday?"":" we")+(d.missing?" miss":""),txt="",hrs="";
+  if(d.holiday&&d.weekday){txt='Public holiday: '+d.holiday.name;hrs=H.fmtH(H.DAY_H);}
+  else if(d.worked!=null){txt=fmtT(d.sheet.start_time)+' to '+fmtT(d.sheet.finish_time)+(+d.sheet.break_min?', '+(+d.sheet.break_min)+' min break':'');hrs=H.fmtH(d.worked);}
+  else if(d.open){txt='Started '+fmtT(d.sheet.start_time)+', no finish yet';}
+  if(d.approved.length&&!(d.holiday&&d.weekday)){txt=(txt?txt+' · ':'')+d.approved.map(function(o){return kindLabel(o.kind)+(o.start_time?' (part day)':'');}).join(', ');if(d.worked==null&&(d.paid||d.unpaid||d.lieu))hrs=H.fmtH(d.paid||0);}
+  if(d.pending.length)txt=(txt?txt+' · ':'')+'Requested: '+d.pending.map(function(o){return kindLabel(o.kind);}).join(', ');
+  if(!txt)txt=d.missing?'No hours entered':(d.weekday?'':'');
+  return '<button type="button" class="'+cls+'" data-a="edit" data-d="'+d.date+'"><span class="d">'+esc(dayLbl(d.date).replace(/ \d+ \w+$/,"")+" "+H.parseYmd(d.date).getDate())+'</span><span class="t">'+esc(txt)+'</span><span class="h">'+esc(hrs)+'</span></button>';
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html){$("sheet").innerHTML=html;$("sheet").classList.add("on");$("shade").classList.add("on");document.documentElement.style.overflow="hidden";}
+function closeSheet(){SH=null;$("sheet").classList.remove("on");$("shade").classList.remove("on");$("sheet").innerHTML="";document.documentElement.style.overflow="";}
+function msg(t,ok){var m=$("msg");if(m){m.textContent=t||"";m.className=ok?"ok":"";}}
+function lock(on){if(SH)SH.busy=on;Array.prototype.forEach.call(document.querySelectorAll("#sheet .btn"),function(b){b.disabled=on;});}
+function canEdit(date){return isMaster()||(date>=H.addDays(today(),-14)&&date<=today());}
+
+function editHtml(date,sh){
+  var ro=!canEdit(date);
+  return '<div class="sh-h"><b>'+esc(dayLbl(date))+(isMaster()&&staffById(S.who)?' · '+esc(firstWord(staffById(S.who).name)):'')+'</b><button type="button" class="x" data-a="close" aria-label="Close">&times;</button></div>'+
+    (ro?'<p class="sub">This day is more than 2 weeks back. Ask Mitch to change it.</p>':'')+
+    '<div class="lbl">Start</div><div class="fr"><input class="in1" id="e-s" type="time" step="60" value="'+esc(sh&&sh.start_time?String(sh.start_time).slice(0,5):"")+'"'+(ro?' disabled':'')+'><button type="button" class="btn" data-a="nowfill" data-v="e-s"'+(ro?' disabled':'')+'>Now</button></div>'+
+    '<div class="lbl">Finish</div><div class="fr"><input class="in1" id="e-f" type="time" step="60" value="'+esc(sh&&sh.finish_time?String(sh.finish_time).slice(0,5):"")+'"'+(ro?' disabled':'')+'><button type="button" class="btn" data-a="nowfill" data-v="e-f"'+(ro?' disabled':'')+'>Now</button></div>'+
+    '<div class="lbl">Break (minutes)</div><input class="in1" id="e-b" type="number" inputmode="numeric" min="0" max="600" step="5" placeholder="e.g. 30" value="'+(sh&&sh.break_min!=null?esc(sh.break_min):"")+'"'+(ro?' disabled':'')+'>'+
+    '<div class="lbl">Note (optional)</div><textarea class="in1" id="e-n"'+(ro?' disabled':'')+'>'+esc(sh?sh.note:"")+'</textarea>'+
+    '<div id="msg" role="alert"></div><div class="btns">'+(sh&&!ro?'<button type="button" class="btn bad" data-a="delsheet">Clear day</button>':'')+(ro?'':'<button type="button" class="btn pri" data-a="savesheet">Save</button>')+'</div>';
+}
+function openEdit(date,finishNow){
+  var sh=H.sheetFor(data(),S.who,date);
+  SH={kind:"edit",date:date,busy:false};
+  openSheet(editHtml(date,sh));
+  if(finishNow){$("e-f").value=nowHM();try{$("e-b").focus();}catch(e){}}
+}
+async function saveSheet(){
+  if(!SH||SH.busy)return;
+  var s=trim($("e-s").value),f=trim($("e-f").value),b=trim($("e-b").value);
+  if(!s&&!f){msg("Type a start time.");return;}
+  if(s&&f&&H.tm(f)<=H.tm(s)){msg("Finish has to be after start.");return;}
+  if(f&&!s){msg("Type the start time too.");return;}
+  if(f&&b===""){msg("Type your break in minutes (0 if none).");return;}
+  var row={start_time:s||null,finish_time:f||null,break_min:b===""?0:Math.max(0,Math.round(+b||0)),note:trim($("e-n").value)||null};
+  var cur=H.sheetFor(data(),S.who,SH.date);lock(true);msg("Saving...",true);
+  try{
+    var r;
+    if(cur)r=await S.sb.from("timesheets").update(row).eq("id",cur.id).select("*").single();
+    else r=await S.sb.from("timesheets").insert(Object.assign({staff_id:S.who,work_date:SH.date},row)).select("*").single();
+    if(r.error)throw r.error;
+    S.sheets=S.sheets.filter(function(x){return !(x.staff_id===S.who&&String(x.work_date).slice(0,10)===SH.date);}).concat([r.data]);
+    closeSheet();render();toast("Saved");
+  }catch(e){lock(false);msg("Not saved: "+friendly(e)+" What you typed is kept. Tap Save again.");}
+}
+async function delSheet(){
+  if(!SH||SH.busy)return;var cur=H.sheetFor(data(),S.who,SH.date);if(!cur)return;
+  lock(true);msg("Clearing...",true);
+  try{var r=await S.sb.from("timesheets").delete().eq("id",cur.id).select("id");if(r.error)throw r.error;
+    S.sheets=S.sheets.filter(function(x){return x.id!==cur.id;});closeSheet();render();toast("Day cleared");
+  }catch(e){lock(false);msg("Not cleared: "+friendly(e));}
+}
+async function startNow(){
+  var t=today(),cur=H.sheetFor(data(),S.who,t);
+  try{
+    var r=cur?await S.sb.from("timesheets").update({start_time:nowHM()}).eq("id",cur.id).select("*").single():await S.sb.from("timesheets").insert({staff_id:S.who,work_date:t,start_time:nowHM(),break_min:0}).select("*").single();
+    if(r.error)throw r.error;
+    S.sheets=S.sheets.filter(function(x){return !(x.staff_id===S.who&&String(x.work_date).slice(0,10)===t);}).concat([r.data]);render();toast("Started "+fmtT(r.data.start_time));
+  }catch(e){toast("Not saved: "+friendly(e)+" Tap Start now again.");}
+}
+
+function bookHtml(){
+  var d=today(),kinds=H.KIND_ORDER;
+  return '<div class="sh-h"><b>'+(isMaster()?'Add time off':'Book time off')+'</b><button type="button" class="x" data-a="close" aria-label="Close">&times;</button></div>'+
+    '<div class="lbl">What for</div><div class="chips" id="b-k">'+kinds.map(function(k){return '<button type="button" class="chip" data-a="bk" data-v="'+k+'" aria-pressed="'+(SH.kind2===k?"true":"false")+'">'+esc(kindLabel(k))+'</button>';}).join("")+'</div>'+
+    '<div class="lbl">From</div><input class="in1" id="b-f" type="date" value="'+d+'"><div class="lbl">To (same day for part of a day)</div><input class="in1" id="b-t" type="date" value="'+d+'">'+
+    '<div class="lbl">How much of the day</div><div class="chips" id="b-p">'+[["all","All day"],["am","Morning"],["pm","Afternoon"],["hrs","Some hours"]].map(function(x){return '<button type="button" class="chip" data-a="bp" data-v="'+x[0]+'" aria-pressed="'+(SH.part===x[0]?"true":"false")+'">'+x[1]+'</button>';}).join("")+'</div>'+
+    '<div id="b-times" hidden><div class="lbl">Off from</div><input class="in1" id="b-s" type="time" step="300" value="07:00"><div class="lbl">Back at</div><input class="in1" id="b-e" type="time" step="300" value="11:00"></div>'+
+    '<div class="lbl">Note (optional)</div><textarea class="in1" id="b-n" placeholder="e.g. dentist, family trip"></textarea><div id="msg" role="alert"></div>'+
+    '<div class="btns"><button type="button" class="btn pri" data-a="submitoff">'+(isMaster()?'Add (approved)':'Ask Mitch')+'</button></div>';
+}
+function openBook(){SH={kind:"book",kind2:"holiday",part:"all",busy:false};openSheet(bookHtml());}
+function setPart(v){
+  SH.part=v;var tb=$("b-times"),s=$("b-s"),e=$("b-e");
+  tb.hidden=v==="all";
+  if(v==="am"){s.value="07:00";e.value="11:00";}else if(v==="pm"){s.value="11:30";e.value="15:30";}
+  if(v!=="all")$("b-t").value=$("b-f").value;
+  Array.prototype.forEach.call($("b-p").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});
+}
+async function submitOff(){
+  if(!SH||SH.busy)return;
+  var f=$("b-f").value,t=$("b-t").value;
+  if(!f||!t){msg("Pick the days.");return;}
+  if(t<f){msg("The last day can't be before the first day.");return;}
+  var row={staff_id:S.who,kind:SH.kind2,date_from:f,date_to:t,start_time:null,end_time:null,note:trim($("b-n").value)||null,status:isMaster()?"approved":"requested"};
+  if(SH.part!=="all"){
+    var a=$("b-s").value,b=$("b-e").value;
+    if(!a||!b||H.tm(b)<=H.tm(a)){msg("Back-at time has to be after the off-from time.");return;}
+    if(f!==t){msg("Part of a day has to be one day. Make the dates the same.");return;}
+    row.start_time=a;row.end_time=b;
+  }
+  lock(true);msg("Saving...",true);
+  try{
+    var r=await S.sb.from("time_off").insert(row).select("*").single();if(r.error)throw r.error;
+    S.off.push(r.data);closeSheet();render();toast(isMaster()?"Added":"Sent to Mitch. It shows as waiting until he OKs it.");
+  }catch(e){lock(false);msg("Not saved: "+friendly(e)+" What you typed is kept. Tap the button again.");}
+}
+async function decide(id,status){
+  try{var r=await S.sb.from("time_off").update({status:status}).eq("id",id).select("*").single();if(r.error)throw r.error;
+    S.off=S.off.map(function(o){return o.id===id?r.data:o;});render();toast(status==="approved"?"OK'd":"Declined");
+  }catch(e){toast("Didn't save: "+friendly(e));}
+}
+async function delOff(id){
+  try{var r=await S.sb.from("time_off").delete().eq("id",id).select("id");if(r.error)throw r.error;
+    S.off=S.off.filter(function(o){return o.id!==id;});render();toast("Removed");
+  }catch(e){toast("Didn't remove: "+friendly(e));}
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",function(ev){
+  var a=ev.target.closest&&ev.target.closest("[data-a]");if(!a)return;
+  var k=a.getAttribute("data-a"),v=a.getAttribute("data-v");
+  if(k==="who"){S.who=v;try{localStorage.setItem("lpc_hours_who",v);}catch(e){}render();}
+  else if(k==="wprev"){S.week=H.addDays(S.week,-7);render();}
+  else if(k==="wnext"){S.week=H.addDays(S.week,7);render();}
+  else if(k==="wnow"){S.week=H.mondayOf(today());render();}
+  else if(k==="startnow")startNow();
+  else if(k==="finishnow")openEdit(today(),true);
+  else if(k==="edit")openEdit(a.getAttribute("data-d"));
+  else if(k==="nowfill"){var i=$(v);if(i)i.value=nowHM();}
+  else if(k==="savesheet")saveSheet();
+  else if(k==="delsheet")delSheet();
+  else if(k==="book")openBook();
+  else if(k==="bk"&&SH){SH.kind2=v;Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});}
+  else if(k==="bp"&&SH)setPart(v);
+  else if(k==="submitoff")submitOff();
+  else if(k==="approve")decide(a.getAttribute("data-id"),"approved");
+  else if(k==="decline")decide(a.getAttribute("data-id"),"declined");
+  else if(k==="deloff")delOff(a.getAttribute("data-id"));
+  else if(k==="close")closeSheet();
+  else if(k==="retry"){if(S.me)reload();else{S.starting=false;S.loaded=false;S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);});}}
+  else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;showLogin();});}
+});
+document.addEventListener("change",function(ev){if(SH&&SH.kind==="book"&&ev.target.id==="b-f"&&SH.part!=="all")$("b-t").value=ev.target.value;});
+$("shade").addEventListener("click",closeSheet);
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&SH)closeSheet();});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&S.me&&!SH)reload();});
+window.lpcHoursPage={S:S};
+function boot(){
+  var cfg=window.LPC_SUPABASE;
+  if(!cfg||!cfg.url||!window.supabase||!window.supabase.createClient||!window.LPCHours){$("app").innerHTML='<div class="lg"><h1>Hours</h1><p>Couldn\'t load the login tools. Check you\'re online, then reload.</p></div>';return;}
+  S.sb=window.supabase.createClient(cfg.url,cfg.anonKey);
+  S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);}).catch(function(e){$("app").innerHTML='<div class="lg"><h1>Hours</h1><p>'+esc(friendly(e))+'</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';});
+}
+boot();
+})();
+</script>
+</body></html>

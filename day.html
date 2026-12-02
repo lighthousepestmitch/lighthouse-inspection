@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E4F54"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Day">
+<title>Lighthouse My Day</title>
+<link rel="icon" type="image/png" sizes="32x32" href="logo/icon-32.png">
+<link rel="apple-touch-icon" href="logo/icon-day-180.png">
+<style>
+/* Look is a placeholder (same palette as Home, the Week Book and the Job Calendar). Mitch brings the design later. */
+:root{--bg:#F6F7F5;--surface:#fff;--ink:#14201E;--ink2:#4B5B57;--ink3:#7E8D88;--line:#DCE1DD;--deep:#0E4F54;--ok:#276B59;--okBg:#E2EFE9;--soon:#8C6314;--soonBg:#F8F0DC;--over:#A23C29;--overBg:#F8E8E3;--noteBg:#FFF3C2;--noteInk:#5E4400;--noteLine:#E2C35B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 "Public Sans",system-ui,-apple-system,sans-serif;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.wrap{max-width:640px;margin:0 auto;padding:0 12px}
+.top{position:sticky;top:0;z-index:5;background:var(--deep);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.top .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.top img{width:34px;height:34px;border-radius:6px;display:block;flex:none}
+.top .sp{flex:1;font-size:.8rem;opacity:.9;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:flex;border:1px solid rgba(255,255,255,.55);border-radius:10px;overflow:hidden;flex:none}
+.seg button{min-height:40px;padding:0 10px;color:#fff;font-weight:600;font-size:.85rem}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--deep)}
+.rf{min-height:40px;min-width:40px;color:#fff;font-size:1.3rem;font-weight:700;flex:none}
+.bn{margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--soonBg);color:var(--soon);font-size:.9rem}
+.bn.bad{background:var(--overBg);color:var(--over)}
+.dh{margin:16px 2px 6px;display:flex;align-items:baseline;gap:8px}.dh b{font-size:1.05rem}.dh small{color:var(--ink2)}
+.dh.today b{color:var(--deep)}
+.job{position:relative;margin:0 0 10px;padding:12px 12px 12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(20,32,30,.06)}
+.job::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:0 4px 4px 0;background:var(--sc,#7E8D88)}
+.job.next{border:2px solid var(--deep)}
+.job.done{opacity:.55}
+.job.pen{border-style:dashed;background:#FBFCFB}
+.jt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.jt b{font-size:1.05rem}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.75rem;font-weight:700;background:#EDF0EC;color:var(--ink2)}
+.tag.nx{background:var(--deep);color:#fff}.tag.dn{background:var(--okBg);color:var(--ok)}
+.jn{margin-top:2px;font-size:1.05rem;font-weight:600}.jn i{font-style:normal;font-weight:500;color:var(--ink2);font-size:.9rem;margin-left:4px}
+.ja{display:block;margin-top:2px;color:var(--deep);font-weight:600;text-decoration:none;word-break:break-word}
+.js{margin-top:2px;color:var(--ink2);font-size:.92rem}
+.nt{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--noteBg);color:var(--noteInk);border:1px solid var(--noteLine);font-size:.92rem;white-space:pre-wrap;word-break:break-word}
+.nt b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.03em}
+.nt.plain{background:#F1F4F1;color:var(--ink2);border-color:var(--line)}
+.jb{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.jb a,.jb span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700;font-size:.92rem;text-decoration:none;line-height:1.15}
+.jb a.pri{background:var(--deep);color:#fff;border-color:var(--deep)}
+.jb span{color:var(--ink3);background:#F1F4F1;font-weight:600}
+.empty{padding:22px 4px;color:var(--ink2)}
+.foot{margin:18px 0 0;text-align:center;color:var(--ink2);font-size:.75rem}.foot button{text-decoration:underline;color:inherit}
+.lg{max-width:420px;margin:40px auto;padding:0 16px}
+.lg h1{margin:0 0 6px;font-size:1.3rem}.lg p{color:var(--ink2);margin:0 0 14px}
+.lg input{width:100%;min-height:50px;margin:0 0 10px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px}
+.btn{min-height:50px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:700}
+.btn.pri{background:var(--deep);color:#fff;border-color:var(--deep)}
+</style></head><body>
+<div id="app"><div class="wrap"><p style="padding:30px 0;color:#4B5B57">Opening your day...</p></div></div>
+<script src="lpc-config.js?v=2"></script>
+<script src="lpc-hours.js?v=1"></script>
+<script src="lpc-sw-banner.js?v=1" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
+<script>
+/* My Day (Mitch, 2026-12-03). A phone page that opens from its own Home Screen icon: today and the next week for both of us, the next job marked,
+   and one tap to ring, text or open Google Maps directions. READ ONLY: it never changes a job and never sends anything. Master only.
+   Offline: the last good list is kept on this phone and shown (with the time it is as at) when there is no signal. */
+(function(){
+"use strict";
+var BUILD="2026-12-03a";
+var DAYS_AHEAD=7,LS_WHO="lpc_day_who",LS_CACHE="lpc_day_cache";
+var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var S={sb:null,me:null,staff:[],jobs:[],pen:[],props:[],hrs:null,who:"both",at:0,cached:false,err:"",noContact:false,starting:false,loaded:false,last:0};
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function trim(s){return String(s==null?"":s).trim();}
+function pad(n){return (n<10?"0":"")+n;}
+function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function parseYmd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2],12,0,0);}
+function addDays(s,n){var d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d);}
+function today(){return ymd(new Date());}
+function tm(s){if(s==null||s==="")return null;var m=/^(\d{1,2}):(\d{2})/.exec(String(s));return m?(+m[1])*60+(+m[2]):null;}
+function suf(m){return Math.floor(m/60)%24>=12?"pm":"am";}
+function hm(m){var h=Math.floor(m/60)%24;return (h%12||12)+":"+pad(m%60);}
+function fmtT(m){return hm(m)+suf(m);}
+function fmtRange(a,b){return suf(a)===suf(b)?hm(a)+"–"+hm(b)+suf(b):fmtT(a)+"–"+fmtT(b);}
+function firstWord(s){return trim(s).split(/\s+/)[0]||"";}
+function safeColour(c){return /^#[0-9a-fA-F]{3,8}$/.test(String(c||""))?c:"#7E8D88";}
+function dayLbl(s){var d=parseYmd(s),t=today();var n=s===t?"Today":s===addDays(t,1)?"Tomorrow":DOW[d.getDay()];return n+" "+DOW[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()];}
+function friendly(e){var m=String((e&&e.message)||e||"");if(navigator.onLine===false||/fetch|network|load failed|timeout/i.test(m))return "No signal right now.";return m.length>140?m.slice(0,140):m;}
+function staffById(id){return S.staff.filter(function(s){return s.id===id;})[0]||null;}
+function activeStaff(){return S.staff.filter(function(s){return s.active;}).sort(function(a,b){return (a.role==="master"?0:1)-(b.role==="master"?0:1)||String(a.name).localeCompare(b.name);});}
+function mapsUrl(a){return "https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(a);}
+function phoneNum(p){var n=String(p||"").replace(/[^\d+]/g,"");return n.replace(/\D/g,"").length>=3?n:"";}
+function siteLine(r){return composeAddr(r.address,r.suburb,r.state,r.postcode);}
+function composeAddr(street,suburb,state,pc){var tail=[suburb,state,pc].map(trim).filter(Boolean).join(" ");return [trim(street),tail].filter(Boolean).join(", ");}
+/* SITE-MATCH-START (a copy of the block in calendar.html and index.html: change all three together)
+   Matching a job's address to a saved address, for the access notes. Strict on purpose: a code shown on the wrong property is worse than no code. The same place written
+   two ways ("3 Sample Street, Exampleton NSW 2000" and "3 sample st") matches; a different number, unit, street name, street type or suburb does not. */
+const STREET_WORDS={street:"st",st:"st",road:"rd",rd:"rd",drive:"dr",drv:"dr",dr:"dr",avenue:"av",ave:"av",av:"av",court:"ct",crt:"ct",ct:"ct",close:"cl",cl:"cl",place:"pl",pl:"pl",lane:"ln",ln:"ln",
+  crescent:"cres",cres:"cres",cr:"cres",parade:"pde",pde:"pde",terrace:"tce",tce:"tce",highway:"hwy",hwy:"hwy",circuit:"cct",cct:"cct",circle:"cir",cir:"cir",boulevard:"bvd",blvd:"bvd",bvd:"bvd",
+  esplanade:"esp",esp:"esp",grove:"gr",gr:"gr",way:"way"};
+// {street, suburb} in one spelling, or null when the line has no number in it (so it isn't one property)
+function siteKey(line){
+  let t=String(line==null?"":line).toLowerCase().replace(/[.'’]/g,"").replace(/\s+/g," ").trim();
+  if(!t||/^\(.*\)$/.test(t))return null;
+  t=t.replace(/[ ,]+australia$/,"").replace(/[ ,]+(?:nsw|qld|vic|sa|wa|tas|nt|act)(?: \d{4})?$/,"").replace(/[ ,]+\d{4}$/,"").replace(/[ ,]+$/,"");
+  const parts=t.split(",").map(function(p){return p.trim();}).filter(function(p,i,a){return p&&p!==a[i-1];});
+  let suburb="";
+  if(parts.length>1){const last=parts[parts.length-1],w=last.split(" ");if(!/\d/.test(last)&&!STREET_WORDS[w[w.length-1]])suburb=parts.pop();}
+  let street=parts.join(" ").replace(/^(?:unit|u|apartment|apt|flat|villa|townhouse) ?(\d+[a-z]?)(?: ?\/ ?| )(?=\d)/,"$1/").replace(/ ?([\/-]) ?/g,"$1");
+  const w=street.split(" ");
+  for(let i=w.length-1;i>=2;i--){      // the street's type word, written one way. With no comma, what follows it is the suburb ("9 sample drive exampleton")
+    if(!Object.prototype.hasOwnProperty.call(STREET_WORDS,w[i]))continue;
+    w[i]=STREET_WORDS[w[i]];
+    if(!suburb&&i<w.length-1){suburb=w.slice(i+1).join(" ");w.length=i+1;}
+    break;
+  }
+  street=w.join(" ");
+  return /\d/.test(street)?{street:street,suburb:suburb}:null;
+}
+// the same property: the same street, and the suburbs don't disagree (either one blank, or the same)
+function sameKey(a,b){return !!(a&&b&&a.street===b.street&&(!a.suburb||!b.suburb||a.suburb===b.suburb));}
+// The saved addresses (client_properties rows of ONE client) that are this address, closest first. [] = none. null = can't tell: no suburb given, and that street is saved in two.
+function sitesAt(addr,rows){
+  const k=siteKey(addr);if(!k)return [];
+  const line=String(addr).toLowerCase().replace(/\s+/g," ").trim(),hit=[],subs={};
+  (rows||[]).forEach(function(r,i){
+    const x=siteKey(siteLine(r));if(!sameKey(k,x))return;
+    if(x.suburb)subs[x.suburb]=1;
+    hit.push({row:r,i:i,rank:String(siteLine(r)).toLowerCase().replace(/\s+/g," ").trim()===line?0:x.suburb===k.suburb?1:2});
+  });
+  if(!k.suburb&&Object.keys(subs).length>1)return null;
+  return hit.sort(function(a,b){return a.rank-b.rank||a.i-b.i;}).map(function(h){return h.row;});
+}
+function accessText(rows){
+  const out=[];(rows||[]).forEach(function(r){const t=String(r.access_notes||"").trim();if(t&&out.indexOf(t)<0)out.push(t);});
+  return out.join("\n");
+}
+/* SITE-MATCH-END */
+
+/* ---------- loading ---------- */
+async function load(){
+  var t=today(),to=addDays(t,DAYS_AHEAD);
+  function cols(){return "id,job_date,start_time,duration_min,staff_id,status,service_type,services,address,notes,client_id,client:clients(id,name,phone,notes"+(S.noContact?"":",contact_name")+")";}
+  async function jobs(){return S.sb.from("jobs").select(cols()).gte("job_date",t).lte("job_date",to).neq("status","cancelled").order("job_date").order("start_time");}
+  var r=await jobs();
+  if(r.error&&!S.noContact&&/contact_name/.test(String(r.error.message||"")+String(r.error.details||""))){S.noContact=true;r=await jobs();}      // (53_contact_name.sql not run yet)
+  if(r.error)throw r.error;
+  var p=await S.sb.from("pencilled").select("id,raw,name,address,job,staff_id,job_date,start_time,duration_min").eq("status","open").gte("job_date",t).lte("job_date",to);
+  var ids=[];(r.data||[]).forEach(function(j){if(j.client_id&&ids.indexOf(j.client_id)<0)ids.push(j.client_id);});
+  var props=[];
+  if(ids.length){var pr=await S.sb.from("client_properties").select("client_id,address,suburb,state,postcode,access_notes").in("client_id",ids).limit(1000);if(!pr.error)props=pr.data||[];}
+  S.hrs=null;      // time off and public holidays (SQL 54): if the tables are not there yet, nothing is shown for them
+  try{var o=await S.sb.from("time_off").select("staff_id,kind,date_from,date_to,start_time,end_time,status").gte("date_to",t).lte("date_from",to).neq("status","declined"),
+    hl=await S.sb.from("public_holidays").select("holiday_date,name").gte("holiday_date",t).lte("holiday_date",to);
+    if(!o.error&&!hl.error)S.hrs={sheets:[],off:o.data||[],hols:hl.data||[]};}catch(e){}
+  S.jobs=r.data||[];S.pen=p.error?[]:(p.data||[]);S.props=props;S.at=Date.now();S.cached=false;S.err="";
+  try{localStorage.setItem(LS_CACHE,JSON.stringify({at:S.at,staff:S.staff,jobs:S.jobs,pen:S.pen,props:S.props,hrs:S.hrs}));}catch(e){}
+}
+function fromCache(){
+  try{var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");if(!c||!c.jobs)return false;S.staff=c.staff||S.staff;S.jobs=c.jobs;S.pen=c.pen||[];S.props=c.props||[];S.hrs=c.hrs||null;S.at=c.at||0;S.cached=true;return true;}catch(e){return false;}
+}
+async function reload(){
+  try{await load();}catch(e){S.err=friendly(e);if(!fromCache())S.jobs=S.jobs||[];}
+  S.last=Date.now();render();
+}
+
+/* ---------- screens ---------- */
+function showLogin(msg){
+  $("app").innerHTML='<div class="lg"><h1>My Day</h1><p>Log in with your email and password. Your phone can remember them for you.</p>'+
+    '<form id="lgf"><label class="vh" for="lg-e">Your email</label><input id="lg-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="Your email">'+
+    '<label class="vh" for="lg-p">Password</label><input id="lg-p" type="password" autocomplete="current-password" placeholder="Password">'+
+    '<button class="btn pri" type="submit" style="width:100%">Log in</button><div id="lg-m" style="color:#A23C29;margin-top:10px">'+esc(msg||"")+'</div></form></div>';
+  $("lgf").addEventListener("submit",async function(ev){
+    ev.preventDefault();var e=trim($("lg-e").value),p=$("lg-p").value;if(!e||!p){$("lg-m").textContent="Type your email and password.";return;}
+    $("lg-m").textContent="Logging in...";
+    var r;try{r=await S.sb.auth.signInWithPassword({email:e,password:p});}catch(x){r={error:x};}
+    if(r.error){$("lg-m").textContent=/invalid/i.test(r.error.message||"")?"That email or password isn't right.":friendly(r.error);return;}
+    onSession(r.data&&r.data.session);
+  });
+}
+function showNote(title,text){$("app").innerHTML='<div class="lg"><h1>'+esc(title)+'</h1><p>'+esc(text)+'</p><p><a href="home.html">Back to Home</a></p></div>';}
+async function onSession(session){
+  if(!session){showLogin();return;}
+  if(S.starting||S.loaded)return;
+  S.starting=true;
+  try{
+    var me=await S.sb.from("staff").select("id,name,role,colour,active").eq("id",session.user.id).maybeSingle();
+    if(me.error)throw me.error;
+    if(!me.data||me.data.role!=="master"||!me.data.active){showNote("This page is for Mitch","My Day shows both of your jobs, so it only opens for the owner's login. Andrew's own list is in the Job Calendar.");S.starting=false;return;}
+    S.me=me.data;
+    var st=await S.sb.from("staff").select("id,name,role,colour,active");if(st.error)throw st.error;
+    S.staff=st.data||[];
+    var w="";try{w=localStorage.getItem(LS_WHO)||"";}catch(e){}
+    S.who=(w==="both"||staffById(w))?w:"both";
+    S.loaded=true;
+    await reload();
+  }catch(e){
+    S.loaded=true;S.err=friendly(e);
+    if(fromCache())render();
+    else $("app").innerHTML='<div class="lg"><h1>My Day</h1><p>'+esc(S.err)+' Can\'t open your day right now.</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';
+  }
+  S.starting=false;
+}
+
+/* ---------- the list ---------- */
+function serviceText(j){
+  var names=[];
+  if(Array.isArray(j.services)&&j.services.length)j.services.forEach(function(e){if(!e||!trim(e.type))return;var d=trim(e.description);names.push(e.type==="Other"&&d?"Other: "+d:e.type);});
+  else if(trim(j.service_type))names=trim(j.service_type).split(/\s*\+\s*/);
+  return names.filter(function(n,i,a){return a.indexOf(n)===i;}).join(" + ");
+}
+function accessFor(j){
+  if(!j.client_id||!trim(j.address))return "";
+  var rows=S.props.filter(function(p){return p.client_id===j.client_id;}),hit=sitesAt(j.address,rows);
+  return hit&&hit.length?accessText(hit):"";
+}
+// who is off that day (approved or waiting time off, NSW public holidays): one grey line each, so a job is not booked on a day Andrew is away
+function leaveLines(d){
+  if(!S.hrs||!window.LPCHours)return "";
+  var H=window.LPCHours,out="",seenPH=false;
+  activeStaff().forEach(function(p){
+    if(p.role!=="tech"||(S.who!=="both"&&S.who!==p.id))return;
+    H.leaveBlocks(S.hrs,p.id,d).forEach(function(b){
+      if(b.status==="holiday"){if(seenPH)return;seenPH=true;out+='<div class="bn">'+esc(b.label)+'</div>';return;}
+      var when=b.allDay?"all day":fmtT(b.s)+"–"+fmtT(b.e);
+      out+='<div class="bn'+(b.status==="requested"?"":" ")+'">'+esc(firstWord(p.name))+' off: '+esc(b.label)+' ('+when+')</div>';
+    });
+  });
+  return out;
+}
+function personTag(id){var s=staffById(id);return s?firstWord(s.name):"Nobody yet";}
+function shown(){
+  var ids=activeStaff().map(function(s){return s.id;});
+  return function(x){return S.who==="both"?true:x.staff_id===S.who;};
+}
+function nextIds(list){
+  // the first job still to do for each person: not done, and not already finished today
+  var now=new Date(),t=ymd(now),nowM=now.getHours()*60+now.getMinutes(),seen={},out={};
+  list.forEach(function(j){
+    if(j.status==="done"||(j.service_type==="To do"&&false))return;
+    var s=tm(j.start_time),e=s==null?null:s+(+j.duration_min||60);
+    if(j.job_date<t||(j.job_date===t&&e!=null&&e<nowM))return;
+    var k=j.staff_id||"none";if(seen[k])return;seen[k]=1;out[j.id]=1;
+  });
+  return out;
+}
+function jobCard(j,nxt,both){
+  var s=tm(j.start_time),c=j.client||{},isTodo=j.service_type==="To do",col=safeColour((staffById(j.staff_id)||{}).colour);
+  var nm=trim(c.name),ct=trim(c.contact_name),num=phoneNum(c.phone),addr=trim(j.address);
+  var ring=num?'<a href="tel:'+esc(num)+'">Ring'+(ct?" "+esc(firstWord(ct)):"")+'</a>':'<span>No phone</span>';
+  var text=num?'<a href="sms:'+esc(num)+'">Text'+(ct?" "+esc(firstWord(ct)):"")+'</a>':'<span>No phone</span>';
+  var go=addr?'<a class="pri" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">Directions</a>':'<span>No address</span>';
+  var acc=accessFor(j),jn=trim(j.notes),cn=trim(c.notes);
+  var h='<article class="job'+(nxt?" next":"")+(j.status==="done"?" done":"")+'" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtRange(s,s+(+j.duration_min||60))))+'</b>'+
+    (both?'<span class="tag">'+esc(personTag(j.staff_id))+'</span>':"")+(nxt?'<span class="tag nx">NEXT</span>':"")+(j.status==="done"?'<span class="tag dn">Done</span>':"")+'</div>';
+  if(isTodo)return h+'<div class="jn">'+esc(jn.split(/\r?\n/)[0]||"To do")+'</div><div class="js">To do</div></article>';
+  h+='<div class="jn">'+esc(nm||(addr?"":"No client"))+(ct?'<i>ask for '+esc(ct)+'</i>':"")+'</div>';
+  if(addr)h+='<a class="ja" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">'+esc(addr)+'</a>';
+  var sv=serviceText(j);if(sv)h+='<div class="js">'+esc(sv)+'</div>';
+  if(acc)h+='<div class="nt"><b>Access at this address</b>'+esc(acc)+'</div>';
+  if(jn)h+='<div class="nt plain"><b>Job notes</b>'+esc(jn)+'</div>';
+  if(cn)h+='<div class="nt plain"><b>Client note</b>'+esc(cn)+'</div>';
+  return h+'<div class="jb">'+ring+text+go+'</div></article>';
+}
+function penCard(r,both){
+  var s=tm(r.start_time),col=safeColour((staffById(r.staff_id)||{}).colour);
+  return '<article class="job pen" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtT(s)))+'</b><span class="tag">Pencilled</span>'+(both||r.staff_id?'<span class="tag">'+esc(personTag(r.staff_id))+'</span>':"")+'</div>'+
+    '<div class="jn">'+esc(trim(r.raw)||trim(r.name)||"Pencilled note")+'</div></article>';
+}
+function render(){
+  var ok=shown(),t=today(),both=S.who==="both";
+  var jobs=S.jobs.filter(ok),pens=S.pen.filter(ok),nx=nextIds(jobs);
+  var top='<div class="top"><div class="in"><a href="home.html" aria-label="Back to Home"><img src="logo/lpc-badge.png" alt="LPC"></a><div class="seg" role="group" aria-label="Whose day">';
+  activeStaff().forEach(function(s){top+='<button type="button" data-a="who" data-v="'+esc(s.id)+'" aria-pressed="'+(S.who===s.id?"true":"false")+'">'+esc(firstWord(s.name))+'</button>';});
+  top+='<button type="button" data-a="who" data-v="both" aria-pressed="'+(both?"true":"false")+'">Both</button></div><span class="sp">'+(S.at?"as at "+fmtT(new Date(S.at).getHours()*60+new Date(S.at).getMinutes()):"")+'</span><button type="button" class="rf" data-a="retry" aria-label="Refresh">&#8635;</button></div></div>';
+  var h=top+'<div class="wrap">';
+  if(S.cached)h+='<div class="bn">'+esc(S.err||"No signal.")+' Showing your list as it was at '+esc(fmtT(new Date(S.at).getHours()*60+new Date(S.at).getMinutes()))+'.</div>';
+  else if(S.err)h+='<div class="bn bad">'+esc(S.err)+'</div>';
+  var any=false;
+  for(var i=0;i<=DAYS_AHEAD;i++){
+    var d=addDays(t,i),dj=jobs.filter(function(j){return j.job_date===d;}),dp=pens.filter(function(r){return r.job_date===d;});
+    var lv=leaveLines(d);
+    if(!dj.length&&!dp.length&&!lv&&i>0)continue;
+    var items=dj.map(function(j){return {s:tm(j.start_time),h:jobCard(j,!!nx[j.id],both)};}).concat(dp.map(function(r){return {s:tm(r.start_time),h:penCard(r,both)};}));
+    items.sort(function(a,b){return (a.s==null?9999:a.s)-(b.s==null?9999:b.s);});
+    h+='<div class="dh'+(i===0?" today":"")+'"><b>'+esc(dayLbl(d))+'</b><small>'+(dj.length?dj.length+(dj.length===1?" job":" jobs"):"nothing booked")+'</small></div>';
+    h+=lv;
+    if(items.length){any=true;h+=items.map(function(x){return x.h;}).join("");}
+    else h+='<div class="empty">Nothing booked today.</div>';
+  }
+  h+='<p class="foot">Build '+esc(BUILD)+' · <button type="button" data-a="logout">Log out</button></p></div>';
+  $("app").innerHTML=h;
+}
+document.addEventListener("click",function(ev){
+  var a=ev.target.closest&&ev.target.closest("[data-a]");if(!a)return;
+  var k=a.getAttribute("data-a"),v=a.getAttribute("data-v");
+  if(k==="who"){S.who=v;try{localStorage.setItem(LS_WHO,v);}catch(e){}render();}
+  else if(k==="retry"){if(S.me)reload();else{S.starting=false;S.loaded=false;S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);});}}
+  else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;try{localStorage.removeItem(LS_CACHE);}catch(e){}showLogin();});}
+});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&S.me&&Date.now()-S.last>30000)reload();});
+window.lpcDay={S:S};
+function boot(){
+  var cfg=window.LPC_SUPABASE;
+  if(!cfg||!cfg.url||!window.supabase||!window.supabase.createClient){
+    if(fromCache()){S.me={};render();return;}      // (no login library and no signal: the saved list still shows)
+    $("app").innerHTML='<div class="lg"><h1>My Day</h1><p>Couldn\'t load the login tools. Check you\'re online, then reload.</p></div>';return;}
+  S.sb=window.supabase.createClient(cfg.url,cfg.anonKey);
+  S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);}).catch(function(e){S.err=friendly(e);if(fromCache()){S.me={};render();}else $("app").innerHTML='<div class="lg"><h1>My Day</h1><p>'+esc(S.err)+'</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';});
+}
+boot();
+})();
+</script>
+</body></html>

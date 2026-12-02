@@ -127,6 +127,8 @@ button{background:none;border:0;padding:0;cursor:pointer}
 #msg{margin-top:10px;font-size:.92rem;color:var(--over);min-height:1px}
 #msg.ok{color:var(--ok)}
 .hint{margin:8px 0 0;font-size:.8rem;color:var(--ink2)}
+.sumrow{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.sumrow b{flex:1;font-size:.95rem}.sumrow button{min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-weight:600;color:var(--deep)}
 .btns{display:flex;gap:8px;margin-top:12px}
 .btn{flex:1;min-height:52px;border:1.5px solid var(--deep);border-radius:12px;font-weight:700;color:var(--deep);background:#fff}
 .btn.pri{background:var(--deep);color:#fff}
@@ -153,7 +155,7 @@ button{background:none;border:0;padding:0;cursor:pointer}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-11-24a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-03a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -668,20 +670,24 @@ function setVal(id,v){var e=$(id);if(e&&e.value!==v)e.value=v;}
 function msg(t,ok){var m=$("msg");if(m){m.textContent=t||"";m.className=ok?"ok":"";}}
 var LAB={name:"Name",phone:"Phone",email:"Email",job:"Job",address:"Address",notes:"Other words"};
 function sheetHtml(title,editing){
-  var h='<div class="sh-h"><b>'+esc(title)+'</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>'+
-    '<label class="vh" for="raw">Everything you know, in one go</label>'+
-    '<textarea id="raw" placeholder="Name, address, phone, email, job, time needed. All in one go." autocapitalize="sentences" spellcheck="false"></textarea>'+
-    '<div class="aclist" id="ac-raw" role="listbox" hidden></div>'+
-    '<div class="lbl">I read it as (fix anything wrong)</div><div class="rd">';
-  FIELDS.forEach(function(f){
-    var w=(f==="address"||f==="notes")?" w":"";
-    h+='<div class="f'+w+'"><label for="f-'+f+'">'+LAB[f]+'</label><input id="f-'+f+'" type="'+(f==="phone"?"tel":f==="email"?"email":"text")+'" autocomplete="off" autocorrect="off" autocapitalize="'+(f==="email"?"none":"words")+'" data-f="'+f+'">'+(f==="address"?'<div class="aclist" id="ac-addr" role="listbox" hidden></div>':"")+'</div>';
-  });
-  h+='</div><div class="lbl" id="t-lbl">Starts</div><div class="chips scr" id="c-time"></div>'+
-    '<div class="tinrow"><label for="t-in">Any other time</label><input id="t-in" type="time" step="300"></div><div class="lbl">Length</div><div class="chips" id="c-len"></div><div class="lbl">Who</div><div class="chips" id="c-who"></div><div id="msg" role="alert"></div><div class="btns">';
-  if(editing)h+='<button type="button" class="btn bad" data-a="drop">Drop it</button><button type="button" class="btn" data-a="save">Save</button><button type="button" class="btn pri" data-a="transfer">Transfer</button>';
-  else h+='<button type="button" class="btn" data-a="todo">To do</button><button type="button" class="btn" data-a="pencil">Pencil in</button><button type="button" class="btn pri" data-a="transfer">Transfer</button>';
-  return h+'</div><p class="hint">Transfer opens the Job Calendar with this filled in and the full address looked up. You tap Book there.</p>';
+  // One box (Mitch, 2026-12-03): type it quick, sort the name and address out later on the laptop. The old read-out boxes stay in the page, hidden, so a note
+  // that already had a name or address keeps them when it is saved again; a new note saves only the words.
+  var h='<div class="sh-h"><b>'+esc(title)+'</b><button type="button" class="x" data-a="close" aria-label="Close">\u00d7</button></div>'+
+    '<label class="vh" for="raw">What is it? Just type it quick</label>'+
+    '<textarea id="raw" placeholder="Just type it quick: who, where, what" autocapitalize="sentences" spellcheck="false"></textarea>'+
+    '<div class="sumrow"><b id="sum"></b><button type="button" data-a="chg" id="chg" aria-expanded="false">Change</button></div>'+
+    '<div id="more" hidden><div class="lbl" id="t-lbl">Starts</div><div class="chips scr" id="c-time"></div>'+
+    '<div class="tinrow"><label for="t-in">Any other time</label><input id="t-in" type="time" step="300"></div><div class="lbl">Length</div><div class="chips" id="c-len"></div><div class="lbl">Who</div><div class="chips" id="c-who"></div></div>'+
+    '<div hidden>';
+  FIELDS.forEach(function(f){h+='<input id="f-'+f+'" data-f="'+f+'" tabindex="-1" autocomplete="off">';});
+  h+='</div><div id="msg" role="alert"></div><div class="btns">';
+  if(editing)h+='<button type="button" class="btn bad" data-a="drop">Drop it</button><button type="button" class="btn pri" data-a="save">Save</button>';
+  else h+='<button type="button" class="btn" data-a="todo">To do</button><button type="button" class="btn pri" data-a="pencil">Pencil in</button>';
+  return h+'</div><p class="hint">On the laptop, open it in the Job Calendar to turn it into a booking.</p>';
+}
+function renderSum(){
+  var e=$("sum");if(!e||!SH)return;var st=staffById(SH.staff);
+  e.textContent=[SH.date?dayLbl(SH.date):"No day",SH.start==null?"no time":fmtT(SH.start),fmtLen(SH.len||60),st?firstWord(st.name):"Later"].join(" \u00b7 ");
 }
 function timeOptions(){
   var len=SH.len||60,o=[];
@@ -699,7 +705,7 @@ function renderTimes(){
   $("t-lbl").textContent="Starts"+(SH.start==null?" (no time)":" · "+fmtT(SH.start));
   var ti=$("t-in");if(ti&&document.activeElement!==ti)ti.value=SH.start==null?"":minToTm(SH.start).slice(0,5);      // (the picker shows the time that is picked, but is left alone while it is being turned)
   var sel=$("c-time").querySelector('[aria-pressed="true"]');if(sel&&sel.scrollIntoView){try{sel.scrollIntoView({block:"nearest",inline:"center"});}catch(e){}}
-  showWarn();
+  renderSum();showWarn();
 }
 // A heads-up (not a block) when the time picked clashes with another job for that person, or is outside the free chunk that was tapped
 function showWarn(){
@@ -716,19 +722,17 @@ function showWarn(){
 }
 function renderLen(){
   var base=[30,60,90,120,180],cur=SH.len||60,all=base.indexOf(cur)<0?base.concat([cur]).sort(function(a,b){return a-b;}):base;
-  $("c-len").innerHTML=all.map(function(m){return '<button type="button" class="chip" data-a="l" data-v="'+m+'" aria-pressed="'+(cur===m?"true":"false")+'">'+esc(fmtLen(m))+'</button>';}).join("");
+  $("c-len").innerHTML=all.map(function(m){return '<button type="button" class="chip" data-a="l" data-v="'+m+'" aria-pressed="'+(cur===m?"true":"false")+'">'+esc(fmtLen(m))+'</button>';}).join("");renderSum();
 }
 function renderWho(){
   var h=activeStaff().map(function(s){return '<button type="button" class="chip" data-a="w" data-v="'+esc(s.id)+'" aria-pressed="'+(SH.staff===s.id?"true":"false")+'">'+esc(firstWord(s.name))+'</button>';}).join("");
   h+='<button type="button" class="chip" data-a="w" data-v="" aria-pressed="'+(!SH.staff?"true":"false")+'">Later</button>';
-  $("c-who").innerHTML=h;
+  $("c-who").innerHTML=h;renderSum();
 }
 function tint(f,on){var e=$("f-"+f);if(e)e.classList.toggle("chk",!!on);}
 function onRaw(){
   if(!SH)return;
-  var r=readNote(val("raw"),S.types);
-  FIELDS.forEach(function(f){if(!SH.touched[f]){setVal("f-"+f,r[f]||"");tint(f,r.unsure[f]);}});
-  if(!SH.lenTouched){var L=r.mins||(r.job?usualLen(r.job,S.types):null);if(L){SH.len=L;renderLen();renderTimes();}}
+  if(!SH.lenTouched){var r=readNote(val("raw"),S.types),L=r.mins||(r.job?usualLen(r.job,S.types):null);if(L){SH.len=L;renderLen();renderTimes();}}      // (only the time needed is picked out of the words; name and address are left for the laptop)
   saveDraft();
 }
 function saveDraft(){
@@ -907,6 +911,7 @@ document.addEventListener("click",function(ev){
   else if(k==="job")openJob(a.getAttribute("data-id"));
   else if(k==="close")closeSheet();
   else if(k==="acpick")acPick(+a.getAttribute("data-i"));
+  else if(k==="chg"){var mo=$("more");if(mo){mo.hidden=!mo.hidden;a.setAttribute("aria-expanded",mo.hidden?"false":"true");a.textContent=mo.hidden?"Change":"Done";}}
   else if(k==="pencil")doPencil();else if(k==="todo")doTodo();else if(k==="save")doSave();else if(k==="drop")doDrop();else if(k==="transfer")doTransfer();
   else if(k==="t"&&SH){SH.start=v===""?null:+v;renderTimes();saveDraft();}
   else if(k==="l"&&SH){SH.len=+v;SH.lenTouched=true;renderLen();renderTimes();saveDraft();}
@@ -918,7 +923,7 @@ document.addEventListener("click",function(ev){
 });
 document.addEventListener("input",function(ev){
   var e=ev.target;if(!SH)return;
-  if(e.id==="raw"){onRaw();if(SH.touched.address)acHide();else acAsk("raw");}
+  if(e.id==="raw"){onRaw();}
   else if(e.id==="t-in"){      // any time of day: the phone's own time picker
     var tv=e.value;
     if(/^\d{2}:\d{2}$/.test(tv)){SH.start=(+tv.slice(0,2))*60+(+tv.slice(3,5));renderTimes();saveDraft();}
