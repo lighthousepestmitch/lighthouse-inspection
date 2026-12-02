@@ -220,7 +220,7 @@ function editHtml(date,sh){
     (ro?'<p class="sub">This day is more than 2 weeks back. Ask Mitch to change it.</p>':'')+
     '<div class="lbl">Start</div><div class="fr"><input class="in1" id="e-s" type="time" step="60" value="'+esc(sh&&sh.start_time?String(sh.start_time).slice(0,5):"")+'"'+(ro?' disabled':'')+'><button type="button" class="btn" data-a="nowfill" data-v="e-s"'+(ro?' disabled':'')+'>Now</button></div>'+
     '<div class="lbl">Finish</div><div class="fr"><input class="in1" id="e-f" type="time" step="60" value="'+esc(sh&&sh.finish_time?String(sh.finish_time).slice(0,5):"")+'"'+(ro?' disabled':'')+'><button type="button" class="btn" data-a="nowfill" data-v="e-f"'+(ro?' disabled':'')+'>Now</button></div>'+
-    '<div class="lbl">Break (minutes)</div><input class="in1" id="e-b" type="number" inputmode="numeric" min="0" max="600" step="5" placeholder="e.g. 30" value="'+(sh&&sh.break_min!=null?esc(sh.break_min):"")+'"'+(ro?' disabled':'')+'>'+
+    '<div class="lbl">Break (minutes)</div><input class="in1" id="e-b" type="number" inputmode="numeric" min="0" max="600" step="5" placeholder="0 if none" value="'+(sh&&sh.break_min!=null?esc(sh.break_min):"0")+'"'+(ro?' disabled':'')+'>'+
     '<div class="lbl">Note (optional)</div><textarea class="in1" id="e-n"'+(ro?' disabled':'')+'>'+esc(sh?sh.note:"")+'</textarea>'+
     '<div id="msg" role="alert"></div><div class="btns">'+(sh&&!ro?'<button type="button" class="btn bad" data-a="delsheet">Clear day</button>':'')+(ro?'':'<button type="button" class="btn pri" data-a="savesheet">Save</button>')+'</div>';
 }
@@ -236,7 +236,7 @@ async function saveSheet(){
   if(!s&&!f){msg("Type a start time.");return;}
   if(s&&f&&H.tm(f)<=H.tm(s)){msg("Finish has to be after start.");return;}
   if(f&&!s){msg("Type the start time too.");return;}
-  if(f&&b===""){msg("Type your break in minutes (0 if none).");return;}
+  // (a blank break counts as no break: Andrew mostly doesn't take one, so it starts at 0 and never nags)
   var row={start_time:s||null,finish_time:f||null,break_min:b===""?0:Math.max(0,Math.round(+b||0)),note:trim($("e-n").value)||null};
   var cur=H.sheetFor(data(),S.who,SH.date);lock(true);msg("Saving...",true);
   try{
