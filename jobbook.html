@@ -934,10 +934,41 @@ function blankFill(want,have,cols){
   for(const c of cols) if(want[c]!=null&&isBlank(have[c])) patch[c]=want[c];
   return patch;
 }
-/* entries = [id,row] pairs from the Job Book, have = Map of id -> the row already in the table */
+/* The same client under another id. The Calendar's own saved clients have short ids ("steve"), so matching on id alone added a
+   second copy of them (4 Dec 2026). Same phone or email needs a shared name word, so a property manager's email never merges two
+   owners. Same full name alone counts unless a phone or email differs AND the street differs; a one-word name needs the same street. */
+const NAME_NOISE=new Set(["and","the","pty","ltd"]);
+const nameWords=s=>String(s==null?"":s).toLowerCase().replace(/&/g," and ").split(/[^a-z0-9]+/).filter(Boolean);
+const phoneKey=s=>{ const d=String(s==null?"":s).replace(/\D/g,""); return d.length<8?"":d.slice(-9); };
+const mailKey=s=>String(s==null?"":s).trim().toLowerCase();
+const clash=(a,b)=>!!a&&!!b&&a!==b;
+function sameClient(a,b){
+  const wa=nameWords(a.name), wb=nameWords(b.name);
+  if(!wa.length||!wb.length) return false;
+  const same=wa.join(" ")===wb.join(" ");
+  const pa=phoneKey(a.phone), pb=phoneKey(b.phone), ea=mailKey(a.email), eb=mailKey(b.email), sa=addrKey(a.street), sb=addrKey(b.street);
+  if((pa&&pa===pb)||(ea&&ea===eb)) return same||wa.some(w=>w.length>2&&!NAME_NOISE.has(w)&&wb.includes(w));
+  if(!same) return false;
+  const street=!!sa&&sa===sb;
+  if(wa.length<2) return street;
+  return street||!((clash(pa,pb)||clash(ea,eb))&&clash(sa,sb));
+}
+/* what a twin may fill: never a suburb or postcode that belongs to a different street */
+function twinFill(want,have){
+  const patch=blankFill(want,have,CLIENT_COLS);
+  if(clash(addrKey(want.street),addrKey(have.street))) for(const c of ["suburb","state","postcode"]) delete patch[c];
+  return patch;
+}
+/* entries = [id,row] pairs from the Job Book, have = Map of id -> the row already in the table. alias = Job Book id -> the id that
+   client already has in the table (or is about to get), so their addresses go to the one record. */
 function planClients(entries,have){
-  const out={total:0,inserts:[],fills:[],same:0,noName:0,dupes:0};
-  const seen=new Set();
+  const out={total:0,inserts:[],fills:[],same:0,noName:0,dupes:0,matched:0,alias:new Map()};
+  const seen=new Set(), fills=new Map(), fresh=[];
+  const fill=(ex,id,patch)=>{
+    if(!Object.keys(patch).length){ out.same++; return; }
+    const f=fills.get(id);
+    if(f) f.patch=Object.assign(patch,f.patch); else fills.set(id,{id,patch,was:ex});
+  };
   for(const [id,r] of entries){
     out.total++;
     const m=clientRow(id,r);
@@ -945,10 +976,17 @@ function planClients(entries,have){
     if(seen.has(m.id)){ out.dupes++; continue; }
     seen.add(m.id);
     const ex=have.get(m.id);
-    if(!ex){ out.inserts.push(m); continue; }
-    const patch=blankFill(m,ex,CLIENT_COLS);
-    if(Object.keys(patch).length) out.fills.push({id:m.id,patch,was:ex}); else out.same++;
+    if(ex) fill(ex,m.id,blankFill(m,ex,CLIENT_COLS)); else fresh.push(m);
   }
+  for(const m of fresh){
+    let twin=null;
+    for(const [id,row] of have) if(sameClient(m,row)){ twin={id,row}; if(nameWords(row.name).join(" ")===nameWords(m.name).join(" ")) break; }
+    if(twin){ out.alias.set(m.id,twin.id); out.matched++; fill(twin.row,twin.id,twinFill(m,twin.row)); continue; }
+    const planned=out.inserts.find(x=>sameClient(m,x));
+    if(planned){ Object.assign(planned,twinFill(m,planned)); out.alias.set(m.id,planned.id); out.matched++; continue; }
+    out.inserts.push(m);
+  }
+  out.fills=[...fills.values()];
   return out;
 }
 /* a Job Book property -> a client_properties row, or null when it has no real street address. Suburb, state and postcode come from the
@@ -962,19 +1000,27 @@ function siteRow(pid,p,jb){
   return {id,client_id:cid,address:line,suburb:sub==null?null:titleCase(sub),state:own?cell(a[2]):null,postcode:own?cell(a[3]):null,
     job_count:n>0?n:0,source:"xero"};
 }
+/* The same street written two ways ("112 Riverside Dr" with a suburb column, or "112 Riverside Drive, West Ballina" in one line)
+   is one place for one client. Two different suburbs keep them apart. */
+const STREET_WORDS={street:"st",road:"rd",drive:"dr",avenue:"ave",crescent:"cres",cr:"cres",lane:"ln",court:"ct",place:"pl",circuit:"cct",terrace:"tce",parade:"pde",highway:"hwy",close:"cl"};
+const streetKey=s=>String(s==null?"":s).split(",")[0].toLowerCase().split(/\s+/).map(w=>{ const t=w.replace(/[^a-z0-9\/]/g,""); return STREET_WORDS[t]||t; }).join("");
+const placeOf=s=>({full:addrKey(s.address),st:streetKey(s.address),
+  sub:String(s.suburb||String(s.address||"").split(",")[1]||"").toLowerCase().replace(/\b(nsw|qld|vic)\b|\d{4}/g,"").replace(/[^a-z]/g,"")});
+const samePlace=(a,b)=>a.full===b.full||(!!a.st&&a.st===b.st&&(!a.sub||!b.sub||a.sub===b.sub));
 /* have = Map of id -> existing site row, jbClients = Map of id -> Job Book client, clientIds = Set of client ids that are in the table */
-function planSites(entries,jbClients,have,clientIds){
+function planSites(entries,jbClients,have,clientIds,alias=new Map()){
   const out={total:0,inserts:[],fills:[],same:0,noAddress:0,noClient:0,elsewhere:0,dupes:0};
   const keys=new Map();                                 // the addresses each client already has in the table
   for(const s of have.values()){
-    if(!keys.has(s.client_id)) keys.set(s.client_id,new Set());
-    keys.get(s.client_id).add(addrKey(s.address));
+    if(!keys.has(s.client_id)) keys.set(s.client_id,[]);
+    keys.get(s.client_id).push(placeOf(s));
   }
   const seen=new Set();
   for(const [pid,p] of entries){
     out.total++;
     const m=siteRow(pid,p,jbClients.get(cell(p&&p.c)));
     if(!m){ out.noAddress++; continue; }
+    if(alias.has(m.client_id)) m.client_id=alias.get(m.client_id);
     if(seen.has(m.id)){ out.dupes++; continue; }
     seen.add(m.id);
     const ex=have.get(m.id);
@@ -984,8 +1030,9 @@ function planSites(entries,jbClients,have,clientIds){
       continue;
     }
     if(!clientIds.has(m.client_id)){ out.noClient++; continue; }
-    const k=keys.get(m.client_id);
-    if(k&&k.has(addrKey(m.address))){ out.elsewhere++; continue; }
+    const here=placeOf(m), k=keys.get(m.client_id)||[];
+    if(k.some(x=>samePlace(x,here))){ out.elsewhere++; continue; }
+    keys.set(m.client_id,k.concat(here));
     out.inserts.push(m);
   }
   return out;
@@ -1061,15 +1108,16 @@ async function syncClientRows(entries,say){
   added.forEach(id=>ids.add(id));
   const fil=await fillRows("clients",plan.fills,say,"Clients");
   const left=plan.same+(plan.inserts.length-added.length);      // a "new" one that was already there by then counts as left alone
-  return {ids,line:sumLine("Clients",added.length,fil.wrote,left,[
+  return {ids,alias:plan.alias,line:sumLine("Clients",added.length,fil.wrote,left,[
+    plan.matched&&nfmt(plan.matched)+" already there under another name or id, not added again.",
     plan.noName&&nfmt(plan.noName)+" skipped (no name).",
     plan.dupes&&nfmt(plan.dupes)+" repeated ids ignored.",
     fil.missed&&nfmt(fil.missed)+" not filled because they changed while this ran (tap Upload again)."])};
 }
-async function syncSiteRows(entries,jb,ids,say){
+async function syncSiteRows(entries,jb,ids,say,alias){
   say("Addresses: reading what the database has…");
   const have=new Map((await readAllRows("client_properties","id,client_id,"+SITE_COLS.join(","))).map(r=>[r.id,r]));
-  const plan=planSites(entries,jb,have,ids);
+  const plan=planSites(entries,jb,have,ids,alias);
   const added=await addRows("client_properties",plan.inserts,say,"Addresses");
   const fil=await fillRows("client_properties",plan.fills,say,"Addresses");
   const left=plan.same+(plan.inserts.length-added.length);
@@ -1090,14 +1138,14 @@ async function runClientSync(files,say){
   const cEntries=rowsOf("clients"), pEntries=rowsOf("properties");
   const jb=new Map(); for(const [id,r] of cEntries) jb.set(cell(id),r);
   const out={lines:[],bad:false};
-  let ids;
-  try{ const c=await syncClientRows(cEntries,say); ids=c.ids; out.lines.push(c.line); }
+  let ids, alias;
+  try{ const c=await syncClientRows(cEntries,say); ids=c.ids; alias=c.alias; out.lines.push(c.line); }
   catch(e){
     if(authErr(e)) throw e;
     out.lines.push("Clients: stopped. "+syncWhy(e,"add or change clients"),"Addresses: not tried.");
     out.bad=true; return out;
   }
-  try{ const s=await syncSiteRows(pEntries,jb,ids,say); out.lines.push(s.line); }
+  try{ const s=await syncSiteRows(pEntries,jb,ids,say,alias); out.lines.push(s.line); }
   catch(e){
     if(authErr(e)) throw e;
     out.lines.push("Addresses: stopped. "+syncWhy(e,"add or change addresses")); out.bad=true;
