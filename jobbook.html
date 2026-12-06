@@ -108,6 +108,9 @@ nav.bottom .badge{position:absolute;transform:translate(13px,-4px);background:va
 .pill.over{background:var(--overBg);color:var(--over)} .pill.soon{background:var(--soonBg);color:var(--soon)}
 .pill.ok{background:var(--okBg);color:var(--ok)} .pill.todo{background:var(--soonBg);color:var(--accent)}
 .pill.fresh{background:var(--overBg);color:var(--over)} .pill.stale{background:var(--surface2);color:var(--ink3)}
+.pill.booked{background:var(--ok);color:var(--bg)}
+.mt.calm{color:var(--ok);font-weight:600;white-space:normal}
+.mt.calm.past{color:var(--soon)}
 .acts{flex:0 0 auto;display:flex;gap:5px;padding:0 9px 0 4px;align-items:center}
 @media(max-width:400px){.acts{gap:3px;padding:0 5px 0 2px}.iact{width:30px;height:30px}}
 .iact{width:34px;height:34px;border-radius:8px;border:1px solid var(--line2);background:var(--surface2);
@@ -323,7 +326,7 @@ button.alertbar[aria-expanded="true"] .chev{transform:rotate(90deg)}
 <script>
 (function(){
 "use strict";
-const BUILD="2026-11-15c";
+const BUILD="2026-12-07c";
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const n=document.createElement(t);
   if(c)n.className=c; if(x!=null)n.textContent=x; return n;};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -467,7 +470,7 @@ function remindersProblem(rm){
 /* HIST-HELPERS-END */
 
 const S={ready:false,clients:{},props:{},jobs:{},due:[],contacted:{},settings:null,sync:null,
-  hidx:{},hist:{},histP:{},nudges:{},nudge:{},stop:{},rm:{mode:"due",y1:"",y2:"",d1:"",d2:""},rmOpen:false,   // message history (index, shards loaded on demand), nudge dates, stop list, the Work reminders picker
+  hidx:{},hist:{},histP:{},nudges:{},nudge:{},stop:{},later:{},rm:{mode:"due",y1:"",y2:"",d1:"",d2:""},rmOpen:false,   // message history (index, shards loaded on demand), nudge dates, stop list, the Work reminders picker
   ov:{},bookings:{},gone:{},camp:{},dncBack:{},rcAll:false,rq2:"",asked:{},rq:"",lead:{},leads:[],lq:"",lg:"",reviewLink:"",replies:{},view:(function(){try{return localStorage.getItem("lpc_jb_home")==="due"?"due":"today";}catch(e){return "today";}})(),reg:{},tOpen:{},tAll:{},histMade:"",band:"",q:"",grp:"active",open:{},batchN:10,cal:new Date(),calDay:null,stack:[],
   fopen:{},fseed:false,seeded:false,alertsOpen:false};   // fopen/fseed: sections opened by a tile or chip filter. seeded: the first-time default has been applied. alertsOpen: the folded notices are showing
 
@@ -500,6 +503,7 @@ const HIST_INDEX_NAME="history_index";        // optional: per client last text/
 const HIST_RE=/^history_(\d+)$/;               // the message files themselves: not read at login, one is fetched when a client sheet opens
 const NUDGES_NAME="nudges";                   // optional: clients whose last message got no reply, with a nudge date 3 months on
 const STOPLIST_NAME="stoplist";               // optional: the stop list, matched to clients (hidden like do-not-contact)
+const LATER_NAME="later";                     // optional: people who asked to be got back to later, in their own words
 const MY_MOBILE="0432181689";
 const LEADS_NAME="leads";                     // optional: the prospecting list (business contacts), private like the rest
 const MANIFEST_NAME="jobbook_manifest";       // written last by every upload: the list of rows that belong together
@@ -607,8 +611,8 @@ async function passwordLogin(){
 function wipeData(){
   A.gen++; A.starting=false;
   S.ready=false; S.clients={}; S.props={}; S.jobs={}; S.due=[]; S.replies={}; S.asked={}; S.contacted={};
-  S.hidx={}; S.hist={}; S.histP={}; S.nudges={}; S.stop={}; S.nudge={}; PIDIDX=null;
-  S.ov={}; S.bookings={}; S.gone={}; S.camp={}; S.dncBack={}; S.reg={}; S.stack.length=0; drawSheet();
+  S.hidx={}; S.hist={}; S.histP={}; S.nudges={}; S.stop={}; S.nudge={}; S.later={}; PIDIDX=null;
+  S.ov={}; S.bookings={}; S.gone={}; S.camp={}; S.dncBack={}; S.reg={}; S.cal=null; S.calBad=false; S.stack.length=0; drawSheet();
   ["#s-fresh","#s-over","#s-soon"].forEach(id=>{ const n=$(id); if(n) n.textContent="-"; });
 }
 async function signOut(){
@@ -682,6 +686,123 @@ function start(){
 /* the private data: the rows of jobbook_files that the last finished upload named, used exactly as the old file
    contents were. An upload writes its file list (jobbook_manifest) LAST, so a half-finished upload, or a stale row
    whose delete failed, is never read as current data. No manifest row (older upload): use every row. */
+/* ---------- BOOKED IN, read live from the Job Calendar (7 Dec 2026) ----------
+   Mitch: "when jobs are scheduled in make it clear in job book". Read only, nothing here writes to the calendar.
+   A coming booking = "Booked Tue 15 Dec". A day marked done = "Done Fri 4 Dec". A past day still booked = "Was booked Fri 4 Dec".
+   A past day stops showing once the Job Book's own last-done date reaches it (the invoice has caught up). */
+const calTime=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(t||"")); if(!m) return ""; const h=+m[1]; return ((h%12)||12)+(m[2]==="00"?"":":"+m[2])+(h<12?"am":"pm"); };
+const calDay=d=>parse(d).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"}).replace(/,/g,"");
+const lastNine=p=>String(p||"").replace(/\D/g,"").slice(-9);
+/* matches each calendar job to a Job Book client (same id, else same name, phone or street) and to the address it is for */
+function calIndex(jobs,calClients,staff){
+  const byName=new Map(), byPhone=new Map(), byStreet=new Map(), pidsOf=new Map();
+  const once=(m,k,v)=>{ if(k) m.set(k, m.has(k)&&m.get(k)!==v?null:v); };       // two different owners of one key: match neither
+  for(const id in S.clients){ once(byName,addrKey(S.clients[id].n),id); const p=lastNine(S.clients[id].p); if(p.length===9) once(byPhone,p,id); }
+  for(const pid in S.props){ const p=S.props[pid]; if(!pidsOf.has(p.c)) pidsOf.set(p.c,[]); pidsOf.get(p.c).push(pid);
+    const k=streetKey(p.l); if(/\d/.test(k)) once(byStreet,k,pid); }
+  const who=new Map((staff||[]).map(x=>[x.id,x.name])), cc=new Map((calClients||[]).map(x=>[x.id,x]));
+  const pid={}, cid={};
+  for(const j of jobs){
+    const kinds=String(j.service_type||"").split(" + ").filter(x=>x&&x!=="To do");
+    if(!kinds.length) continue;
+    const c=cc.get(j.client_id)||{}, k=streetKey(j.address), ph=lastNine(c.phone);
+    let id=S.clients[j.client_id]?j.client_id:(byName.get(addrKey(c.name))||(ph.length===9&&byPhone.get(ph))||null);
+    if(!id&&/\d/.test(k)&&byStreet.get(k)) id=S.props[byStreet.get(k)].c;
+    if(!id) continue;
+    const e={on:j.job_date,time:calTime(j.start_time),done:j.status==="done",what:kinds.join(" + "),who:who.get(j.staff_id)||""};
+    (cid[id]=cid[id]||[]).push(e);
+    const all=pidsOf.get(id)||[];
+    let hit=/\d/.test(k)?all.filter(p=>streetKey(S.props[p].l)===k):[];
+    if(!hit.length&&all.length===1) hit=all;
+    hit.forEach(p=>(pid[p]=pid[p]||[]).push(e));
+  }
+  return {pid,cid};
+}
+async function loadCalendar(gen){
+  try{
+    const from=iso(new Date(parse(TODAY).getTime()-BOOKED_PAST_DAYS*DAY));
+    const r=await SB.from("jobs").select("client_id,job_date,start_time,status,address,service_type,staff_id")
+      .gte("job_date",from).in("status",["booked","done"]).order("job_date").order("start_time").limit(1000);
+    if(r.error) throw r.error;
+    const ids=[...new Set((r.data||[]).map(j=>j.client_id).filter(Boolean))];
+    const parts=[]; for(let i=0;i<ids.length;i+=100) parts.push(SB.from("clients").select("id,name,phone").in("id",ids.slice(i,i+100)));
+    const [st,...cs]=await Promise.all([SB.from("staff").select("id,name"),...parts]);
+    if(gen!==A.gen) return;
+    S.cal=calIndex(r.data||[],cs.reduce((a,x)=>a.concat(x.data||[]),[]),st.data||[]); S.calAt=Date.now(); S.calBad=false;
+  }catch(e){ if(gen===A.gen){ S.cal=null; S.calBad=true; reportErr("reading the Job Calendar",e); } }
+}
+/* what the calendar says about a row or a single line: {kind:"booked"|"done"|"past", e} or null */
+function calMark(r){
+  if(!S.cal) return null;
+  const pids=new Set([r.pid].concat((r.lines||[]).map(l=>l.pid),r.sites||[]));
+  let next=null, done=null, past=null;
+  for(const pid of pids){
+    const ld=(r.lines||[r]).filter(l=>l.pid===pid).reduce((m,l)=>l.lastDone&&l.lastDone>m?l.lastDone:m,"");
+    for(const e of (S.cal.pid[pid]||[])){
+      if(e.on>=TODAY&&!e.done){ if(!next||e.on<next.on) next=e; continue; }
+      if(ld&&ld>=e.on) continue;
+      if(e.done){ if(!done||e.on>done.on) done=e; }
+      else if(!past||e.on>past.on) past=e;
+    }
+  }
+  return next?{kind:"booked",e:next}:done?{kind:"done",e:done}:past?{kind:"past",e:past}:null;
+}
+const calHeld=r=>{ const m=calMark(r); return !!m&&m.kind!=="past"; };       // booked or just done: nobody needs chasing
+const calPill=m=>(m.kind==="booked"?"Booked ":m.kind==="done"?"Done ":"Was booked ")+calDay(m.e.on);
+const calLine=m=>[calPill(m)+(m.kind==="booked"&&m.e.time?" "+m.e.time:""),m.e.what,m.e.who,
+  m.kind==="past"?"not marked done":""].filter(Boolean).join(" · ");
+function calBlock(b,list,pids){
+  const ld=(pids||[]).reduce((m,p)=>(S.jobs[p]||[]).reduce((n,j)=>j.d&&j.d>n?j.d:n,m),"");   // newest invoiced visit there
+  (list||[]).filter(e=>(e.on>=TODAY&&!e.done)||!ld||ld<e.on).sort((x,y)=>x.on.localeCompare(y.on)).forEach(e=>{
+    const kind=e.done?"done":e.on>=TODAY?"booked":"past";
+    b.appendChild(el("div","banner "+(kind==="past"?"warn":"ok"),calLine({kind,e}))); });
+}
+/* they asked to be got back to later (later.json: {clientId:{on,said,ch,q}}, picked from their own texts and emails). It lapses once a
+   job or a booking lands after they said it, or he has been in touch within a week of the date. held = the date hasn't come yet. */
+function laterOf(cid){
+  const x=S.later[cid]; if(!x||!x.on||!S.clients[cid]||S.gone[cid]||(S.nudge[cid]||{}).off) return null;
+  if(x.said){
+    if(clientPids(cid).some(pid=>(S.jobs[pid]||[]).some(j=>j.d>x.said))) return null;
+    if(S.cal&&(S.cal.cid[cid]||[]).some(e=>e.on>x.said)) return null;
+  }
+  const lo=lastOutOf(cid); if(lo&&dayOf(lo.t)>=plusDays(x.on,-7)) return null;
+  return {on:x.on,said:x.said,ch:x.ch,q:x.q,held:x.on>TODAY};
+}
+const laterHeld=r=>{ const l=laterOf(r.cid||pOf(r.pid).c); return !!l&&l.held; };
+const laterLine=l=>l.held?"Asked for later · back on "+calDay(l.on):"They asked you to get back to them from "+calDay(l.on);
+function laterBlock(b,cid){ const l=laterOf(cid); if(!l) return;
+  b.appendChild(el("div","banner "+(l.held?"ok":"warn"),laterLine(l)+". Their "+(l.ch==="email"?"email":"text")+" on "+nice(l.said)+": \u201c"+l.q+"\u201d")); }
+function laterRows(){
+  const out=[], newest=pid=>(S.jobs[pid]||[]).reduce((m,j)=>j.d&&j.d>m?j.d:m,"");
+  for(const id in S.later){ const l=laterOf(id); if(!l) continue;
+    const pids=clientPids(id).filter(p=>!S.gone[p]).sort((a,b)=>newest(b).localeCompare(newest(a))); if(!pids.length) continue;
+    out.push({id,c:S.clients[id],pid:pids[0],pids,l}); }
+  return out.sort((a,b)=>a.l.on.localeCompare(b.l.on)||a.c.n.localeCompare(b.c.n));
+}
+function laterRow(r){
+  const w=el("div","row rv "+(r.l.held?"ok":"soon")), hit=el("button","rowhit");
+  hit.appendChild(el("div","stripe"));
+  const main=el("div","rowmain"), tx=el("div","rowtext");
+  tx.appendChild(el("div","nm",r.c.n));
+  tx.appendChild(el("div","pl",pOf(r.pid).l||""));
+  tx.appendChild(el("div","mt calm",laterLine(r.l)));
+  const q=el("div","mt","\u201c"+r.l.q+"\u201d"); q.title=r.l.q; tx.appendChild(q);
+  main.appendChild(tx); hit.appendChild(main);
+  hit.onclick=()=>{ if(r.pids.length===1) openProp(r.pid); else openClient(r.id); };
+  w.appendChild(hit);
+  const acts=el("div","acts"), L=()=>myLine(r.pid);
+  acts.appendChild(btn("Text",SVG.msg,"pri",()=>openMsg(L(),"text"),canText(r.c)));
+  if(r.c.e) acts.appendChild(btn("Email",SVG.mail,"",()=>openMsg(L(),"email")));
+  w.appendChild(acts);
+  return w;
+}
+function laterGroup(host,key,title,rows,openDefault){
+  const open=S.tOpen[key]===undefined?openDefault:S.tOpen[key];
+  const h=el("button","sechead fold"); h.setAttribute("aria-expanded",String(open));
+  h.innerHTML='<span class="ttl"><span class="chev">&#9656;</span>'+esc(title)+'</span><span class="n">'+rows.length+'</span>';
+  h.onclick=()=>{ S.tOpen[key]=!open; render(); };
+  host.appendChild(h); if(open) rows.forEach(r=>host.appendChild(laterRow(r)));
+}
 async function fetchPrivate(){
   /* the message files (history_N, and history_index which starts the same way) are left out of this read: they are big, and a history_N
      is fetched alone when a client sheet opens. The small history_index comes in on its own just below. */
@@ -714,7 +835,7 @@ async function loadAll(gen){
   S.sync=sync||{lastSyncedDate:S.settings.seedDataEnds};
   const got=await fetchPrivate();                       // clients, properties, jobs, due, replies, review asks
   if(gen!==A.gen) return;
-  const fam={clients:[],properties:[],jobs:[],due:[],replies:[]}; let asks=null, leadsF=null, campF=null, conF=null, hiF=null, nudF=null, stopF=null;
+  const fam={clients:[],properties:[],jobs:[],due:[],replies:[]}; let asks=null, leadsF=null, campF=null, conF=null, hiF=null, nudF=null, stopF=null, laterF=null;
   for(const r of (got.rows||[])){
     if(r.name===ASKS_NAME){ asks=r.data; continue; }
     if(r.name===LEADS_NAME){ leadsF=r.data; continue; }
@@ -723,6 +844,7 @@ async function loadAll(gen){
     if(r.name===HIST_INDEX_NAME){ hiF=r.data; continue; }
     if(r.name===NUDGES_NAME){ nudF=r.data; continue; }
     if(r.name===STOPLIST_NAME){ stopF=r.data; continue; }
+    if(r.name===LATER_NAME){ laterF=r.data; continue; }
     const m=PRIVATE_RE.exec(r.name); if(m) fam[m[1]].push([+m[2],r.data]);
   }
   if(!fam.clients.length){ renderNoData(); return; }
@@ -732,7 +854,7 @@ async function loadAll(gen){
   S.camp=(campF&&campF.rows&&typeof campF.rows==="object"&&!Array.isArray(campF.rows))?campF.rows:{};
   S.contacted=(conF&&conF.rows&&typeof conF.rows==="object"&&!Array.isArray(conF.rows))?conF.rows:{};
   const rowsOf=f=>(f&&f.rows&&typeof f.rows==="object"&&!Array.isArray(f.rows))?f.rows:{};
-  S.hidx=rowsOf(hiF); S.histMade=(hiF&&hiF.made)||""; S.nudges=rowsOf(nudF); S.stop=rowsOf(stopF); S.hist={}; S.histP={};
+  S.hidx=rowsOf(hiF); S.histMade=(hiF&&hiF.made)||""; S.nudges=rowsOf(nudF); S.stop=rowsOf(stopF); S.later=rowsOf(laterF); S.hist={}; S.histP={};
   S.leads=(leadsF&&Array.isArray(leadsF.rows))?leadsF.rows:[];                           // review texts already sent, pulled off his Mac
   for(const k of PRIVATE_BASES) for(const [,d] of fam[k]){ if(!d) continue;
     if(k==="due") S.due=S.due.concat(d.rows||[]);
@@ -749,6 +871,8 @@ async function loadAll(gen){
   for(const id in S.camp){ const c=S.camp[id]; if(c&&c.x&&S.clients[id]&&!S.gone[id]&&!S.dncBack[id]) S.gone[id]={t:(S.camp[id].e||TODAY),why:c.o||"do not contact"}; }
   /* the stop list (stoplist.json, matched to clients by tools/import_history.py) is hidden the same way */
   for(const id in S.stop){ const c=S.stop[id]; if(S.clients[id]&&!S.gone[id]&&!S.dncBack[id]) S.gone[id]={t:(c&&c.d)||TODAY,why:"on your stop list"+(c&&c.r?": "+c.r:"")}; }
+  await loadCalendar(gen);
+  if(gen!==A.gen) return;
   S.ready=true; A.screen="app"; $("#nav").hidden=false; document.body.classList.remove("locked");
   applyHashOnce(); render();
 }
@@ -831,7 +955,7 @@ async function localPlan(){
       throw plainErr(HIST_INDEX_NAME+".json doesn't look right. Nothing was uploaded.");
     names.push(HIST_INDEX_NAME);
     for(let i=0;i<hx.shards;i++) names.push("history_"+i);
-    for(const nm of [NUDGES_NAME,STOPLIST_NAME]){
+    for(const nm of [NUDGES_NAME,STOPLIST_NAME,LATER_NAME]){
       const f=await localJson(nm);
       if(f==null) continue;
       if(typeof f!=="object"||Array.isArray(f)||!f.rows||typeof f.rows!=="object") throw plainErr(nm+".json doesn't look right. Nothing was uploaded.");
@@ -1439,7 +1563,7 @@ const reminders=()=>{const out=[];
 function render(){
   if(!S.ready) return;
   DUEIDX=null; PIDIDX=null; REGIDX=null;
-  const L=lines(), b=dueRows(L,false).reduce((a,r)=>{const k=band(r);a[k]=(a[k]||0)+1;return a;},{});
+  const L=lines(), b=dueRows(L,false).filter(r=>!calHeld(r)&&!laterHeld(r)).reduce((a,r)=>{const k=band(r);a[k]=(a[k]||0)+1;return a;},{});
   $("#s-fresh").textContent=b.fresh||0; $("#s-over").textContent=b.over||0; $("#s-soon").textContent=b.soon||0;
   document.body.classList.toggle("nostats",S.view!=="due"&&S.view!=="todo");     // the counters show on Due only (the markup stays, render() writes to it)
   document.querySelectorAll("#nav button").forEach(x=>
@@ -1653,7 +1777,9 @@ function jobsLabel(l){
 function rowFor(l,extra){
   const c=cOf(l.pid), bd=l.oneoff?"ok":band(l), svcs=l.svcs||[l.svc];
   const multi=(l.sites||[]).length>1;
-  const r=el("div","row "+bd);
+  const cm=l.oneoff?null:calMark(l);
+  const al=cm||l.oneoff?null:laterOf(l.cid||pOf(l.pid).c);
+  const r=el("div","row "+((cm&&cm.kind!=="past")||(al&&al.held)?"ok":bd));
   const hit=el("button","rowhit");
   hit.appendChild(el("div","stripe"));
   const main=el("div","rowmain"), tx=el("div","rowtext");
@@ -1668,8 +1794,12 @@ function rowFor(l,extra){
   if(lt){ const m2=el("div","mt lcl"), wf=warnFor(lcid,TODAY);
     if(wf) m2.appendChild(el("span","pill soon lcw",wf.text));
     m2.appendChild(document.createTextNode("Last contacted: "+lt)); tx.appendChild(m2); }
+  if(cm) tx.appendChild(el("div","mt calm"+(cm.kind==="past"?" past":""),calLine(cm)));
+  if(al) tx.appendChild(el("div","mt calm"+(al.held?"":" past"),laterLine(al)));
   main.appendChild(tx);
-  main.appendChild(el("span","pill "+bd, extra||(l.oneoff?nice(l.lastDone):ago(l))));
+  main.appendChild(cm&&!extra?el("span","pill "+(cm.kind==="past"?"soon":"booked"),calPill(cm))
+    :al&&al.held&&!extra?el("span","pill ok","Asked "+calDay(al.on))
+    :el("span","pill "+bd, extra||(l.oneoff?nice(l.lastDone):ago(l))));
   hit.appendChild(main);
   hit.onclick=()=>multi&&l.cid?openClient(l.cid):openProp(l.pid,svcs[0]);
   r.appendChild(hit);
@@ -1725,15 +1855,17 @@ function todayInfo(r){
   const cid=r.cid||pOf(r.pid).c, n=r.nextDue?days(TODAY,r.nextDue):null, lo=lastOutOf(cid), h=S.hidx[cid]||{};
   const sinceOut=lo?days(dayOf(lo.t),TODAY):null;
   const replied=!!(h.li&&(!lo||dayOf(h.li)>dayOf(lo.t))&&days(dayOf(h.li),TODAY)<=REPLY_DAYS);
-  const bk=bookedOf(r);
+  const bk=bookedOf(r), cm=calMark(r);
+  let booked=bk&&bk>=TODAY?bk:null;
+  if(cm&&cm.kind==="booked"&&(!booked||cm.e.on<booked)) booked=cm.e.on;
   return {cid,n,lo,replied,reg:isRegular(cid),waiting:sinceOut!==null&&sinceOut<WAIT_DAYS,
-    booked:bk&&bk>=TODAY?bk:null, bookedPast:bk&&bk<TODAY&&days(bk,TODAY)<=BOOKED_PAST_DAYS?bk:null};
+    cm,booked,calDone:!!cm&&cm.kind==="done",bookedPast:bk&&bk<TODAY&&days(bk,TODAY)<=BOOKED_PAST_DAYS?bk:null};
 }
 function todayGroups(rows){
   const best=new Map();            // one row per client address: a client with several services at one address shows once, on its earliest
   rows.forEach(r=>{ const k=(r.cid||pOf(r.pid).c)+"|"+((r.sites||[]).length>1?"multi":r.pid); const o=best.get(k);
     if(!o||String(r.nextDue||"9")<String(o.nextDue||"9")) best.set(k,r); });
-  const g={reg:[],now:[],book:[],wait:[],soon:[],other:[]};
+  const g={reg:[],now:[],book:[],wait:[],soon:[],other:[],later:[]};
   for(const r of best.values()){
     const t=todayInfo(r), n=t.n; r._t=t;
     let k="other";
@@ -1745,8 +1877,9 @@ function todayGroups(rows){
       else if(t.replied&&n<=SOON_DAYS) k="now";                 // they wrote back: it should not sit in a quiet list
       else if(n>(t.reg?REGULAR_LEAD_DAYS:DONOW_LEAD_DAYS)&&n<=SOON_DAYS) k="soon";
     }
-    if(t.booked) k="book";                                       // he booked it in: out of the to-do lists, with the date
+    if(t.booked||t.calDone) k="book";                            // booked in (his tick or the calendar) or just done: out of the to-do lists
     else if(t.bookedPast) k="now";                               // the booked day has gone and nobody said it was done: ask
+    else if(laterOf(t.cid)) k="later";                           // they asked for later: they have their own list
     g[k].push(r);
   }
   const ord=(a,b)=>((b._t.replied?1:0)-(a._t.replied?1:0))||String(a._t.booked||a.nextDue||"9").localeCompare(String(b._t.booked||b.nextDue||"9"));
@@ -1765,6 +1898,7 @@ function todayRow(r){
       t.booked?"Booked "+nice(t.booked):t.bookedPast?"Booked "+nice(t.bookedPast)+", done?":"Next "+nice(r.nextDue)].forEach((p,i)=>{
       if(i) l2.appendChild(document.createTextNode(" · ")); l2.appendChild(el("span","fx",p)); });
     tx.appendChild(l2);
+    if(t.cm) tx.appendChild(el("div","mt calm"+(t.cm.kind==="past"?" past":""),calLine(t.cm)));
     if(t.reg){ const nm=tx.querySelector(".nm"); if(nm){ const st=el("span","regstar"); st.innerHTML=ico(SVG.star); st.title="Regular client"; nm.insertBefore(st,nm.firstChild); } }
     if(t.replied){ const l3=el("div","mt lcl"); l3.appendChild(el("span","pill soon lcw","They replied "+dayNice(S.hidx[t.cid].li,TODAY))); tx.appendChild(l3); }
   }
@@ -1795,13 +1929,17 @@ function viewToday(m,L){
   if(rem.length){ const b=el("button","banner ok alertbar"); b.textContent=rem.length+" reminder"+(rem.length===1?"":"s")+" you set "+(rem.length===1?"has":"have")+" come around. Tap to open."; b.onclick=()=>openReminders(); m.appendChild(b); }
   if(nTodo){ const b=el("button","banner warn alertbar"); b.textContent=nTodo+" job"+(nTodo===1?" has":"s have")+" no repeat set. Tap to sort them."; b.onclick=()=>{ S.view="todo"; window.scrollTo(0,0); render(); }; m.appendChild(b); }
   m.appendChild(el("div","todaysum",g.reg.length+" regulars to remind · "+g.now.length+" to do · "+(g.book.length?g.book.length+" booked · ":"")+g.wait.length+" waiting to hear back"));
+  const lr=laterRows(), back=lr.filter(r=>!r.l.held), asked=lr.filter(r=>r.l.held);
   const ls=S.sync&&S.sync.lastSyncedDate, hm=S.histMade?dayOf(S.histMade):"", stale=x=>!!x&&days(x,TODAY)>3, old=stale(ls)||stale(hm);
   m.appendChild(el("div","hint"+(old?" stale":""),"Invoices to "+nice(ls)+" · Texts and emails to "+(hm?nice(hm):"unknown")+(old?". Ask Claude to update the Job Book.":"")));
+  if(back.length) laterGroup(m,"back","They asked you to get back to them",back,true);
   todayGroup(m,"reg","Regulars to remind",g.reg,true);
   todayGroup(m,"now","Do now",g.now,true);
   if(!g.reg.length&&!g.now.length){ const e=el("div","empty"); e.innerHTML="<h3>Nothing to do right now</h3><p>Nobody needs a text or call today.</p>"; m.appendChild(e); }
-  if(g.book.length) todayGroup(m,"book","Booked in",g.book,true);
+  if(g.book.length) todayGroup(m,"book","Booked in or just done",g.book,true);
+  if(S.calBad) m.appendChild(el("div","banner warn","Couldn't read the Job Calendar, so booked jobs aren't marked. Close and reopen the page to try again."));
   todayGroup(m,"wait","Waiting to hear back",g.wait,false);
+  if(asked.length) laterGroup(m,"asked","Asked for later",asked,false);
   todayGroup(m,"soon","Coming up (next 30 days)",g.soon,false);
   todayGroup(m,"other","Everything else",g.other,false);
   m.appendChild(el("div","note","Every client is still in More, All lists. Nothing has been taken away."));
@@ -1999,7 +2137,8 @@ function viewDue(m,L){
   m.appendChild(chips);
   if(touch) m.appendChild(el("div","hint","Work reminders run on the Mac."));
   else if(S.rmOpen) m.appendChild(remindersPanel());
-  const rows=dueRows(L,S.grp==="all");
+  const every=dueRows(L,S.grp==="all"), held=every.filter(calHeld), notHeld=every.filter(r=>!calHeld(r));
+  const putOff=notHeld.filter(laterHeld), rows=notHeld.filter(r=>!laterHeld(r));
   const one=S.band?[]:oneOffRows(L);
   const secs=[];
   for(const [k,title] of SECTIONS){
@@ -2013,7 +2152,9 @@ function viewDue(m,L){
      every section it matches, once per pick. */
   if(S.band){ if(S.fseed){ S.fopen={}; secs.forEach(x=>{ S.fopen[x[0]]=true; }); S.fseed=false; } }
   else { S.fseed=false; if(!S.seeded&&secs.length){ S.seeded=true; S.open[secs[0][0]]=true; } }
-  const any=secs.length>0;
+  const any=secs.length>0||(!S.band&&(held.length>0||putOff.length>0));
+  if(!S.band&&held.length) foldSection(m,"booked","Booked in or just done",held.sort((a,b)=>calMark(a).e.on.localeCompare(calMark(b).e.on)));
+  if(!S.band&&putOff.length) foldSection(m,"later","Asked for later",putOff);
   secs.forEach(([k,title,g])=>foldSection(m,k,title,g));
   if(!any){ const e=el("div","empty"); e.innerHTML="<h3>Nothing waiting</h3><p>Nobody to chase right now.</p>"; m.appendChild(e); }
 }
@@ -2050,25 +2191,28 @@ function foldSection(host,key,title,g){
   const O=S.band?S.fopen:S.open;           // under a tile or chip filter the sections have their own open/closed state
   const open=!!O[key];
   const h=el("button","sechead fold"); h.setAttribute("aria-expanded",String(open));
-  const ready=key==="one"?0:g.filter(r=>band(r)==="fresh").length;
+  const ready=key==="one"||key==="booked"||key==="later"?0:g.filter(r=>band(r)==="fresh").length;
   h.innerHTML=`<span class="ttl"><span class="chev">&#9656;</span>${esc(title)}</span>`
     +`<span class="n">${g.length} ${(new Set(g.map(r=>r.cid||r.pid))).size===g.length?(g.length===1?"client":"clients"):(g.length===1?"address":"addresses")}${ready?`<b class="ready">${ready} ready</b>`:""}</span>`;
   h.onclick=()=>{ O[key]=!open; render(); };
   host.appendChild(h);
   if(!open) return;
-  const note=key==="short"?"Everyone you've set to come back sooner than every 12 months. They live here, not in the sections below."
+  const note=key==="booked"?"On your Job Calendar, so nobody here needs chasing."
+    :key==="later"?"They asked you to leave it till later. They come back up on the date."
+    :key==="short"?"Everyone you've set to come back sooner than every 12 months. They live here, not in the sections below."
     :key==="old"?"Years overdue and never followed up. A job on its own, not a daily chase. Most have no phone number."
     :key==="one"?"Done once, no repeat set. Most recent per client, last 2 years. Texts here are a check-in, not a rebook."
     :key==="bar"?"Barrier jobs where Xero doesn't say if the barrier was before or after the build."
     :null;
   if(note) host.appendChild(el("div","note",note));
-  batchBar(host,title,g);
+  if(key!=="booked"&&key!=="later") batchBar(host,title,g);
   g.slice(0,200).forEach(x=>host.appendChild(rowFor(x)));
   if(g.length>200) host.appendChild(el("div","note",`Showing the first 200 of ${g.length}. Use Clients to find someone.`));
 }
 /* Text the next N people in this section, one tap each. The page can only open Messages with the
    words already in it, so every one still needs your tap to send. */
 function batchEligible(r){
+  if(calHeld(r)||laterHeld(r)) return false;
   const c=cOf(r.pid); if(!canText(c)) return false;
   const cut=Date.now()-30*DAY, cid=pOf(r.pid).c;
   const lo=lastOutOf(cid); if(lo&&parse(dayOf(lo.t))>cut) return false;   // texted or emailed from anywhere (the history file, contacted.json, this page), not just from this page
@@ -2533,6 +2677,8 @@ function openProp(pid,focusSvc){
   const c=cOf(pid), p=pOf(pid);
   const spec={title:c.n, sub:p.l||"(no address)", showOld:false, build:b=>{
     if(!c.p&&!c.e) b.appendChild(el("div","banner warn","No phone or email on file. You'll need to dig up a number before you can reach them."));
+    if(S.cal) calBlock(b,S.cal.pid[pid],[pid]);
+    laterBlock(b,pOf(pid).c);
     const L=myLine(pid,focusSvc);
     const acts=el("div","btns");
     acts.appendChild(btn("Text",SVG.msg,"pri",()=>openMsg(L,"text"),canText(c)));
@@ -2761,6 +2907,8 @@ function openClient(id){
     const props=all.filter(p=>!S.gone[p]), hidden=all.filter(p=>S.gone[p]);
     spec.sub=props.length+" propert"+(props.length===1?"y":"ies");
     const sb=document.querySelector(".shhead .sb"); if(sb) sb.textContent=spec.sub;
+    if(S.cal) calBlock(b,S.cal.cid[id],all);
+    laterBlock(b,id);
     kv(b,"Phone",c.p||"-"); kv(b,"Email",c.e||"-");
     kv(b,"Address",(c.a||[]).filter(Boolean).join(", ")||"-");
     contactKv(b,id);
@@ -2973,7 +3121,7 @@ function nudgeRows(){
   for(const id in S.nudge) if(S.nudge[id]&&S.nudge[id].on) ids.add(id);
   const out=[];
   for(const id of ids){
-    const c=S.clients[id]; if(!c||S.gone[id]) continue;
+    const c=S.clients[id]; if(!c||S.gone[id]||laterOf(id)) continue;     // asked for later: that list has them
     const nd=nudgeOf(id); if(!nd||nd.off) continue;
     const cp=S.camp[id]; if(cp&&!cp.x&&cp.rc) continue;               // the campaign recheck list already carries them
     if(!nd.custom&&nd.lo&&calMonths(nd.lo,NUDGE_LIST_MONTHS)<TODAY) continue;

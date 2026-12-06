@@ -29,3 +29,5 @@ jobbook-data/contacted.json
 jobbook-data/history_*.json
 jobbook-data/nudges.json
 jobbook-data/stoplist.json
+tools/property_aliases.json
+jobbook-data/later.json

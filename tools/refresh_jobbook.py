@@ -157,6 +157,45 @@ def pkey(a):
         k = "".join(x[:5] for x in [x for x in s.split(" ") if x][:2]) or "main"
     return re.sub(r"[^A-Za-z0-9_\-.~:@+]","-",k)
 
+# Invoices typed with no item code still count when the wording is real work (found 2026-12-07: four
+# post-construction jobs and a bed bug job were never reaching the Job Book).
+UNCODED = [(re.compile(r"bed ?bug", re.I), "Bed Bug Treatment"),
+           (re.compile(r"post[- ]construction", re.I), "Post-Construction Barrier"),
+           (re.compile(r"pre[- ]construction", re.I), "Pre-Construction Barrier"),
+           (re.compile(r"termite inspection", re.I), "Termite Inspection"),
+           (re.compile(r"cockroach|general pest", re.I), "General Pest Treatment"),
+           (re.compile(r"\brodent|\brats?\b|\bmice\b", re.I), "Rodent Treatment")]
+NOT_WORK = re.compile(r"rounding|overpayment|bank details|discount|deposit|surcharge|late fee|credit", re.I)
+
+STREET_END = r"(?:st|street|rd|road|ave|avenue|av|dr|drive|ln|lane|ct|court|cl|close|pde|parade|pl|place|cres|crescent|cct|circuit|way|tce|terrace|hwy|highway|blvd|boulevard|grove|gr|esp|esplanade|row|walk|view|rise|link|loop)"
+
+def addr_parts(label):
+    """(unit, street number, street word). A "Shop 8" or "Suite 2" in front is wording, not a different place."""
+    s = re.sub(r"[.,]", " ", (label or "").lower())
+    s = re.sub(r"\b(?:shop|suite)\s*\w+\b", " ", s)
+    unit = ""
+    m = re.search(r"\b(?:unit|apt|apartment|villa|townhouse)\s*(\w+)\b", s)
+    if m:
+        unit = m.group(1); s = s[:m.start()] + " " + s[m.end():]
+    m = re.search(r"\b(\d+[a-z]?)\s*/\s*(\d+[a-z]?)\b", s)
+    if m:
+        unit = unit or m.group(1); s = s[:m.start()] + " " + m.group(2) + " " + s[m.end():]
+    m = re.search(r"\b(\d+[a-z]?)(?:\s*-\s*\d+)?\s+([a-z']+(?:\s+[a-z']+){0,3})", s)
+    if not m:
+        return unit, "", ""
+    name = []
+    for w in m.group(2).split():
+        if re.fullmatch(STREET_END, w) and name: break
+        name.append(w)
+    return unit, m.group(1), re.sub(r"[^a-z]", "", "".join(name))[:6]
+
+def same_place(cid, label, props):
+    """The client's existing property at this address, if there is exactly one."""
+    want = addr_parts(label)
+    if not want[1] or not want[2]: return None
+    hits = [pid for pid, p in props.items() if p.get("c") == cid and addr_parts(p.get("l")) == want]
+    return hits[0] if len(hits) == 1 else None
+
 def newest(pattern):
     hits = glob.glob(os.path.join(DOWN, pattern))
     return max(hits, key=os.path.getmtime) if hits else None
@@ -227,6 +266,9 @@ def main():
     skip_path = os.path.join(HERE_TOOLS, "skip_invoices.json")
     SKIP_INV = set(json.load(open(skip_path))) if os.path.exists(skip_path) else set()
 
+    alias_path = os.path.join(HERE_TOOLS, "property_aliases.json")
+    ALIAS = json.load(open(alias_path)) if os.path.exists(alias_path) else {}
+
     clients, props, jobs, due = {}, {}, defaultdict(list), []
     for i in range(manifest.get("clients",0)):  clients.update((load(f"clients_{i}")  or {}).get("rows",{}))
     for i in range(manifest.get("properties",0)): props.update((load(f"properties_{i}") or {}).get("rows",{}))
@@ -260,6 +302,7 @@ def main():
     newdue = []
     for n, v in sorted(bundle.items(), key=lambda kv: kv[1].get("date") or ""):
         if not v.get("date") or n in seen_inv or n in SKIP_INV: continue
+        if n.upper().startswith("CN-"): continue                               # a credit note is not a job
         if v.get("status", "").lower() in ("voided", "deleted"): continue      # voided in Xero = the job never happened
         name = v["contact"]
         if not name: continue
@@ -280,11 +323,21 @@ def main():
             if a and not marker: marker = a
             if l["code"] in NON_SERVICE: continue
             svcs.append({"s": SERVICE.get(l["code"], "Other"), "d": l["desc"][:110]})
+        if not svcs:
+            for l in v["lines"]:
+                try: amt = float(l["amt"] or 0)
+                except ValueError: amt = 0
+                if l["code"] or amt <= 0 or NOT_WORK.search((l["desc"] or "")[:30]): continue
+                kind = next((name_ for rx, name_ in UNCODED if rx.search(l["desc"] or "")), "Other")
+                svcs.append({"s": kind, "d": l["desc"][:110]})
         if not svcs: continue
 
         base = clients[cid]
         label = marker or (base["a"][0] if base["a"][0] else "")
         pid = cid + "::" + (pkey(label) if label else "main")
+        pid = ALIAS.get(pid, pid)
+        if pid not in props and label:
+            pid = same_place(cid, label, props) or pid
         if pid not in props:
             props[pid] = {"c":cid, "l":label or "(address unknown)", "n":0}
             added_p += 1
@@ -381,7 +434,11 @@ def main():
                 if rule["cid"] != cid_: continue
             elif rule["client"].lower() not in c.get("n", "").lower(): continue
             if rule.get("prop") and rule["prop"].lower() not in props[d["p"]].get("l", "").lower(): continue
-            d["iv"], d["nd"], d["src"] = rule["iv"], add_months(d["ld"], MONTHS[rule["iv"]]), "your list"
+            nd = add_months(d["ld"], MONTHS[rule["iv"]])
+            # optional "from": the first one is never earlier than that date (Mitch 2026-11-11).
+            # Once a job is done on or after it, last done + the interval is later, so the rule steps aside by itself.
+            if rule.get("from") and nd < rule["from"]: nd = rule["from"]
+            d["iv"], d["nd"], d["src"] = rule["iv"], nd, "your list"
             hit += 1
         named += hit
         if not hit: print(f"  NO MATCH for client rule: {rule}")
