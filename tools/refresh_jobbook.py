@@ -196,6 +196,100 @@ def same_place(cid, label, props):
     hits = [pid for pid, p in props.items() if p.get("c") == cid and addr_parts(p.get("l")) == want]
     return hits[0] if len(hits) == 1 else None
 
+# ------------------------------------------------- a yearly check after a termite treatment (Mitch, 2026-12-07)
+# Also imported by ~/Dashboard/followups/build.py, so the Follow-ups page and the Job Book work off the same dates.
+TREATED = {"Post-Construction Barrier", "Termite Treatment"}
+AFTER_TREATMENT = "after termite treatment"
+
+def is_yearly(d):
+    """A reminder that already brings him back within a year: a termite inspection, or a short barrier follow-up."""
+    if d["s"] == "Termite Inspection": return True
+    m = MONTHS.get(norm_iv(d.get("iv")))
+    return d["s"] == FOLLOWUP and bool(m) and m <= 12
+
+def place_key(pid, props):
+    """One house can sit under two property ids, so go by client, unit, number and street."""
+    p = props.get(pid, {})
+    unit, num, street = addr_parts(p.get("l"))
+    return (p.get("c"), unit, num, street) if num and street else (p.get("c"), pid)
+
+def suburb_of(pid, props, clients):
+    p = props.get(pid, {})
+    m = re.search(SUBURBS, p.get("l") or "", re.I)
+    if m and m.group(1).lower() not in ("nsw", "australia"): return m.group(1).lower()
+    a = clients.get(p.get("c"), {}).get("a") or ["", ""]
+    return a[1].strip().lower() if len(a) > 1 and addr_parts(a[0]) == addr_parts(p.get("l")) else ""
+
+def treated_places(due, props, jobs):
+    """{place: {"pid": property of the latest treatment, "last": its date}}. Pre-construction is not in here."""
+    hits = [(pid, j.get("d")) for pid, js in jobs.items() for j in js if any(x["s"] in TREATED for x in j["s"])]
+    hits += [(d["p"], d.get("ld")) for d in due if d["s"] == FOLLOWUP and d.get("bt") == "post"]
+    out = {}
+    for pid, when in hits:
+        if not when or pid not in props: continue
+        k = place_key(pid, props)
+        if k not in out or (when, pid) > (out[k]["last"], out[k]["pid"]): out[k] = {"pid": pid, "last": when}
+    return out
+
+def yearly_choice(pid, props, clients, rules, conf):
+    """(interval, src, not before). Interval None = he wants no repeat. A client-confirmed one beats his named list,
+    which beats the interval on the client."""
+    cid = props.get(pid, {}).get("c")
+    c = clients.get(cid, {})
+    words = {k.lower(): k for k in MONTHS}
+    iv, src, floor = "Annual", AFTER_TREATMENT, None
+    own = (norm_iv(c.get("iv")) or "").lower()
+    if own in ("one-off", "no follow-up"): iv = None
+    elif own in words: iv = words[own]
+    for rule in rules:
+        if not isinstance(rule, dict) or not ("client" in rule or "cid" in rule): continue
+        if "TI" not in set(rule.get("fam") or ["CAS", "TI", "ROD"]): continue
+        if rule.get("cid"):
+            if rule["cid"] != cid: continue
+        elif rule["client"].lower() not in c.get("n", "").lower(): continue
+        if rule.get("prop") and rule["prop"].lower() not in props.get(pid, {}).get("l", "").lower(): continue
+        iv, src, floor = words.get(str(rule["iv"]).lower()), "your list", rule.get("from")
+    said = conf.get(pid + "|Termite Inspection")
+    if said: iv, src, floor = words.get(str(said["iv"]).lower()), "client confirmed " + said["on"], None
+    return iv, src, floor
+
+def yearly_after_treatment(due, props, jobs, clients, rules, conf):
+    """The Termite Inspection lines to ADD for treated places that have no yearly line. Safe to run again and again:
+    the only existing lines it touches are ones it made, moved on when the place has been treated since."""
+    by_place, elsewhere = defaultdict(list), defaultdict(list)
+    for d in due:
+        if d["p"] not in props: continue
+        by_place[place_key(d["p"], props)].append(d)
+        a = addr_parts(props[d["p"]].get("l"))
+        if is_yearly(d) and d.get("ld") and a[1] and a[2]:
+            elsewhere[a].append((d["ld"], suburb_of(d["p"], props, clients)))
+    has_one = {props[d["p"]]["c"] for d in due if d["p"] in props and is_yearly(d)}
+    same_town = lambda x, y: not x or not y or x == y
+    new = {}
+    for key, t in sorted(treated_places(due, props, jobs).items(), key=lambda kv: (kv[1]["last"], kv[1]["pid"])):
+        pid, last = t["pid"], t["last"]
+        rows = by_place.get(key, [])
+        mine = [d for d in rows if d.get("src") == AFTER_TREATMENT]
+        if mine:
+            for d in mine:
+                if last > (d.get("ld") or ""): d["ld"], d["nd"] = last, add_months(last, MONTHS[d["iv"]])
+            continue
+        if any(is_yearly(d) for d in rows): continue
+        label = props[pid].get("l") or ""
+        if label in ("", "(address unknown)") and props[pid]["c"] in has_one: continue   # likely the same house
+        a, town = addr_parts(label), suburb_of(pid, props, clients)
+        real = bool(a[1] and a[2])
+        # same address under another contact name (or a new owner) already checked since the treatment
+        if real and any(ld >= last and same_town(town, s) for ld, s in elsewhere.get(a, [])): continue
+        iv, src, floor = yearly_choice(pid, props, clients, rules, conf)
+        if not iv: continue
+        nd = add_months(last, MONTHS[iv])
+        if floor and nd < floor: nd = floor
+        # one line per house: a later treatment at the same address replaces an earlier one under another name
+        k = (a, town) if real else key
+        new[k] = {"p": pid, "s": "Termite Inspection", "ld": last, "iv": iv, "nd": nd, "src": src}
+    return list(new.values())
+
 def newest(pattern):
     hits = glob.glob(os.path.join(DOWN, pattern))
     return max(hits, key=os.path.getmtime) if hits else None
@@ -414,7 +508,7 @@ def main():
     for d in due:
         fam = FAMILY.get(d["s"])
         if fam not in ("CAS", "TI") or not d.get("ld"): continue
-        if str(d.get("src","")).startswith("client confirmed"): continue
+        if str(d.get("src","")).startswith("client confirmed") or d.get("src") == AFTER_TREATMENT: continue
         d["iv"], d["nd"], d["src"] = "Annual", add_months(d["ld"], MONTHS["Annual"]), "12 month default"; flat += 1
     ovr_path = os.path.join(HERE_TOOLS, "client_intervals.json")
     ovr = json.load(open(ovr_path)) if os.path.exists(ovr_path) else []
@@ -470,6 +564,11 @@ def main():
         if c and d.get("ld") and MONTHS.get(c["iv"]):
             d["iv"], d["nd"] = c["iv"], add_months(d["ld"], MONTHS[c["iv"]])
             d["src"] = "client confirmed " + c["on"]
+
+    # a post-construction barrier or termite treatment also gets a yearly check (Mitch, 2026-12-07)
+    after_treat = yearly_after_treatment(due, props, jobs, clients, ovr, conf)
+    due += after_treat
+    print(f"  yearly termite checks added after treatments: {len(after_treat)}")
 
     # ---- fill in phone / email / address from the contacts export
     filled = 0

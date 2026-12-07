@@ -326,7 +326,7 @@ button.alertbar[aria-expanded="true"] .chev{transform:rotate(90deg)}
 <script>
 (function(){
 "use strict";
-const BUILD="2026-12-07e";
+const BUILD="2026-12-07f";
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const n=document.createElement(t);
   if(c)n.className=c; if(x!=null)n.textContent=x; return n;};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1646,9 +1646,12 @@ const SECTIONS=[["short","Shorter than 12 months"],["casti","CAS + TI"],["ti","T
  ["old","Old, 2+ years overdue"],["one","One-offs"]];
 const SPLIT=/strata|body corp|rentals|realty|real estate|property manage/i;   // these keep one row per property
 const grpOf=f=>f==="BAR"||f==="NEM"?f:(f?"CORE":"OTH");
-function visitLabel(svcs){
-  const out=[]; svcs.forEach(s=>{ const f=FAM[s];
-    const t=f&&SHORT[f]?SHORT[f]:String(s).replace(/ Treatment$/,""); if(!out.includes(t)) out.push(t); });
+/* the post-construction 5 year follow-up reads as what it is. On screen only: the service name stays, his saved marks are keyed on it */
+const RETREAT="5 year re-treatment";
+const isRetreat=x=>x.svc==="Barrier Follow-Up Inspection"&&x.bt==="post"&&monthsOf(x.interval)===60;
+function lineName(x){ const f=FAM[x.svc]; return isRetreat(x)?RETREAT:f&&SHORT[f]?SHORT[f]:String(x.svc).replace(/ Treatment$/,""); }
+function visitLabel(svcs,lns){
+  const out=[]; (lns&&lns.length?lns:svcs.map(s=>({svc:s}))).forEach(x=>{ const t=lineName(x); if(!out.includes(t)) out.push(t); });
   const order=["CAS","TI","Rodents"];
   out.sort((a,b)=>{ const x=order.indexOf(a), y=order.indexOf(b); return (x<0?9:x)-(y<0?9:y); });
   return out.join(" + ");
@@ -1797,13 +1800,13 @@ function ivShort(k){
 }
 function jobsLabel(l){
   const by=new Map();
-  (l.lines&&l.lines.length?l.lines:[{svc:l.svc,interval:l.interval,nextDue:l.nextDue}]).forEach(x=>{
-    const f=FAM[x.svc], t=f&&SHORT[f]?SHORT[f]:String(x.svc).replace(/ Treatment$/,"");
+  (l.lines&&l.lines.length?l.lines:[{svc:l.svc,interval:l.interval,nextDue:l.nextDue,bt:l.bt}]).forEach(x=>{
+    const t=lineName(x);
     const cur=by.get(t);
     if(!cur||(x.nextDue||"9")<(cur.nextDue||"9")) by.set(t,{t,interval:x.interval,nextDue:x.nextDue}); });
   const order=["CAS","TI","Rodents"], parts=[...by.values()].sort((a,b)=>{
     const i=order.indexOf(a.t), j=order.indexOf(b.t); return (i<0?9:i)-(j<0?9:j); });
-  let out=parts.map(x=>x.t+" "+ivShort(x.interval)).join(" · ");
+  let out=parts.map(x=>x.t===RETREAT?x.t:x.t+" "+ivShort(x.interval)).join(" · ");
   if(parts.length>1){ const nx=parts.slice().sort((a,b)=>(a.nextDue||"9").localeCompare(b.nextDue||"9"))[0];
     out+=" · next: "+nx.t; }
   return out;
@@ -2021,8 +2024,8 @@ function logSpec(r){
     const ticked=new Map(lns.map((l,i)=>[i,!first||!l.nextDue||Math.abs(days(first,l.nextDue))<=45]));   // the services due together are ticked, the rest are not
     let pickIv="";
     const top=el("div","ivgrid"), mid=el("div"), foot=el("div");
-    const labelOf=l=>{ const f=FAM[l.svc], nm=f&&SHORT[f]?SHORT[f]:String(l.svc).replace(/ Treatment$/,"");
-      return (multi?(pOf(l.pid).l||"").split(",")[0]+": ":"")+nm+(monthsOf(l.interval)?" · "+ivShort(l.interval):" · no repeat set"); };
+    const labelOf=l=>(multi?(pOf(l.pid).l||"").split(",")[0]+": ":"")+lineName(l)
+      +(isRetreat(l)?"":monthsOf(l.interval)?" · "+ivShort(l.interval):" · no repeat set");
     function drawTop(){
       top.innerHTML="";
       [["done","Did the job"],["contact","Contacted them"],["book","Booked in"]].forEach(([k,lab])=>{
@@ -2290,7 +2293,7 @@ function batchSpec(title,q,i,ids){
   const r=q[i], c=cOf(r.pid);
   const spec={title:c.n,sub:(i+1)+" of "+total+" · "+title,build:b=>{
     const multi=(r.sites||[]).length>1;
-    b.appendChild(el("div","note",(multi?r.sites.length+" sites":(pOf(r.pid).l||"(no address)"))+" · "+visitLabel(r.svcs)
+    b.appendChild(el("div","note",(multi?r.sites.length+" sites":(pOf(r.pid).l||"(no address)"))+" · "+visitLabel(r.svcs,r.lines)
       +(r.lastDone?" · last "+nice(r.lastDone):"")));
     b.appendChild(el("div","lbl","Message"));
     const ta=el("textarea","msgbox"); ta.value=msgFor(r); b.appendChild(ta);
@@ -2649,7 +2652,7 @@ function myLine(pid,svc){
 }
 /* one card for one visit: the services done that day, how often they come back, and the date */
 function visitCard(b,pid,v){
-  const label=visitLabel(v.svcs), card=el("div","svc");
+  const label=visitLabel(v.svcs,v.lines), card=el("div","svc");
   const top=el("div","top"); top.appendChild(el("b",null,label));
   top.appendChild(el("span","pill "+band(v),v.nextDue?nice(v.nextDue):"not set")); card.appendChild(top);
   card.appendChild(el("div","mt","Last done "+nice(v.lastDone)
