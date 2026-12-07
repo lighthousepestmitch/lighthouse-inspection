@@ -51,6 +51,14 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .jb a,.jb span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700;font-size:.92rem;text-decoration:none;line-height:1.15}
 .jb a.pri{background:var(--deep);color:#fff;border-color:var(--deep)}
 .jb span{color:var(--ink3);background:#F1F4F1;font-weight:600}
+.xb{display:block;width:100%;min-height:46px;margin-top:8px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700;font-size:.92rem}
+.xq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.xq button{min-height:52px;padding:0 6px;border-radius:12px;border:1.5px solid #C62828;color:#C62828;background:#fff;font-weight:700;font-size:.92rem;line-height:1.15}
+.xq button[aria-pressed="true"]{background:#C62828;color:#fff}
+.xl{display:block;margin:10px 0 4px;font-size:.85rem;font-weight:700;color:var(--ink2)}
+.xi{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);font:inherit;font-size:16px}
+textarea.xi{min-height:72px;resize:vertical}
+.xs{margin:4px 0 0;font-size:.82rem;color:var(--ink2)}
 .empty{padding:22px 4px;color:var(--ink2)}
 .foot{margin:18px 0 0;text-align:center;color:var(--ink2);font-size:.75rem}.foot button{text-decoration:underline;color:inherit}
 .lg{max-width:420px;margin:40px auto;padding:0 16px}
@@ -67,11 +75,12 @@ button{background:none;border:0;padding:0;cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
 /* My Day (Mitch, 2026-12-03). A phone page that opens from its own Home Screen icon: today and the next week for both of us, the next job marked,
-   and one tap to ring, text or open Google Maps directions, and to start the report or Service record. It never changes a job and never sends anything. Master only.
+   and one tap to ring, text or open Google Maps directions, and to start the report or Service record. Master only. It never sends anything.
+   The only things it changes (2026-12-07): a job's two "needs a quote" ticks, its quote note and its bait box count, behind "Quote or bait boxes" on the card.
    Offline: the last good list is kept on this phone and shown (with the time it is as at) when there is no signal. */
 (function(){
 "use strict";
-var BUILD="2026-12-07a";
+var BUILD="2026-12-07c";
 var DAYS_AHEAD=7,LS_WHO="lpc_day_who",LS_CACHE="lpc_day_cache";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],jobs:[],pen:[],props:[],hrs:null,who:"both",at:0,cached:false,err:"",noContact:false,starting:false,loaded:false,last:0};
@@ -146,9 +155,10 @@ function accessText(rows){
 /* ---------- loading ---------- */
 async function load(){
   var t=today(),to=addDays(t,DAYS_AHEAD);
-  function cols(){return "id,job_date,start_time,duration_min,staff_id,status,service_type,services,address,notes,client_id,proposal_barrier,proposal_baiting,client:clients(id,name,phone,notes"+(S.noContact?"":",contact_name")+")";}
+  function cols(){return "id,job_date,start_time,duration_min,staff_id,status,service_type,services,address,notes,client_id,proposal_barrier,proposal_baiting"+(S.noNote?"":",proposal_note")+",client:clients(id,name,phone,notes"+(S.noContact?"":",contact_name")+")";}
   async function jobs(){return S.sb.from("jobs").select(cols()).gte("job_date",t).lte("job_date",to).neq("status","cancelled").order("job_date").order("start_time");}
   var r=await jobs();
+  if(r.error&&!S.noNote&&/proposal_note/.test(String(r.error.message||"")+String(r.error.details||""))){S.noNote=true;r=await jobs();}      // (55_job_extras.sql not run yet)
   if(r.error&&!S.noContact&&/contact_name/.test(String(r.error.message||"")+String(r.error.details||""))){S.noContact=true;r=await jobs();}      // (53_contact_name.sql not run yet)
   if(r.error)throw r.error;
   var p=await S.sb.from("pencilled").select("id,raw,name,address,job,staff_id,job_date,start_time,duration_min").eq("status","open").gte("job_date",t).lte("job_date",to);
@@ -160,8 +170,9 @@ async function load(){
     hl=await S.sb.from("public_holidays").select("holiday_date,name").gte("holiday_date",t).lte("holiday_date",to);
     if(!o.error&&!hl.error)S.hrs={sheets:[],off:o.data||[],hols:hl.data||[]};}catch(e){}
   S.jobs=r.data||[];S.pen=p.error?[]:(p.data||[]);S.props=props;S.at=Date.now();S.cached=false;S.err="";
-  try{localStorage.setItem(LS_CACHE,JSON.stringify({at:S.at,staff:S.staff,jobs:S.jobs,pen:S.pen,props:S.props,hrs:S.hrs}));}catch(e){}
+  saveCache();
 }
+function saveCache(){try{localStorage.setItem(LS_CACHE,JSON.stringify({at:S.at,staff:S.staff,jobs:S.jobs,pen:S.pen,props:S.props,hrs:S.hrs}));}catch(e){}}
 function fromCache(){
   try{var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");if(!c||!c.jobs)return false;S.staff=c.staff||S.staff;S.jobs=c.jobs;S.pen=c.pen||[];S.props=c.props||[];S.hrs=c.hrs||null;S.at=c.at||0;S.cached=true;return true;}catch(e){return false;}
 }
@@ -261,6 +272,7 @@ function jobCard(j,nxt,both){
   var h='<article class="job'+(nxt?" next":"")+(j.status==="done"?" done":"")+(qt?" quote":"")+'" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtRange(s,s+(+j.duration_min||60))))+'</b>'+
     (both?'<span class="tag">'+esc(personTag(j.staff_id))+'</span>':"")+(nxt?'<span class="tag nx">NEXT</span>':"")+(j.status==="done"?'<span class="tag dn">Done</span>':"")+'</div>';
   if(qt)h+='<div class="qt">Needs quote: '+esc(qt)+'</div>';
+  if(qt&&trim(j.proposal_note)&&X.id!==j.id)h+='<div class="nt"><b>For the quote</b>'+esc(trim(j.proposal_note))+'</div>';
   if(isTodo)return h+'<div class="jn">'+esc(jn.split(/\r?\n/)[0]||"To do")+'</div><div class="js">To do</div></article>';
   h+='<div class="jn">'+esc(nm||(addr?"":"No client"))+(ct?'<i>ask for '+esc(ct)+'</i>':"")+'</div>';
   if(addr)h+='<a class="ja" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">'+esc(addr)+'</a>';
@@ -272,8 +284,81 @@ function jobCard(j,nxt,both){
   if(window.LPCJob){
     var cap=window.LPCJob.captureHref(j,"day");
     h+='<div class="jb rep">'+(cap?'<a class="pri" href="'+esc(cap)+'">Start inspection report</a>':"")+'<a href="'+esc(window.LPCJob.recordsHref(j,"day"))+'">Service record</a></div>';
+    h+=extrasHtml(j);
   }
   return h+'</article>';
+}
+/* ----- Quote or bait boxes: one card open at a time. X holds what is on screen, so a redraw (coming back to the app) loses nothing. Each part saves itself. ----- */
+var X={id:null,qty:null,draft:null,noteT:0,noteMsg:"",boxMsg:"",flagMsg:"",busy:false};
+function jobById(id){return S.jobs.filter(function(j){return j.id===id;})[0]||null;}
+function extrasHtml(j){
+  var open=X.id===j.id;
+  var h='<button type="button" class="xb" data-a="more" data-v="'+esc(j.id)+'" aria-expanded="'+(open?"true":"false")+'">'+(open?"Close":"Quote or bait boxes")+'</button>';
+  if(!open)return h;
+  var qb=function(kind,label){return '<button type="button" data-a="qflag" data-v="'+kind+'" aria-pressed="'+(j["proposal_"+kind]?"true":"false")+'">'+label+'</button>';};
+  h+='<div class="xq" role="group" aria-label="Needs a quote">'+qb("barrier","Needs barrier quote")+qb("baiting","Needs baiting quote")+'</div>';
+  if(X.flagMsg)h+='<p class="xs">'+esc(X.flagMsg)+'</p>';
+  if(("proposal_note" in j)&&(j.proposal_barrier||j.proposal_baiting||trim(j.proposal_note)||X.draft!=null))
+    h+='<label class="xl" for="xnote">What\'s needed for the quote</label><textarea class="xi" id="xnote" autocapitalize="sentences">'+esc(X.draft!=null?X.draft:(j.proposal_note||""))+'</textarea><p class="xs" id="xnotest" role="status">'+esc(X.noteMsg)+'</p>';
+  if(X.qty!=null)h+='<label class="xl" for="xbox">Rodent bait boxes supplied</label><select class="xi" id="xbox">'+window.LPCJob.boxOptions(X.qty)+'</select><p class="xs" id="xboxst" role="status">'+esc(X.boxMsg)+'</p>';
+  return h;
+}
+function say(id,t){var el=$(id);if(el)el.textContent=t||"";}
+function toggleMore(id){
+  flushNote();
+  var open=X.id===id?null:id;
+  clearTimeout(X.noteT);
+  X={id:open,qty:null,draft:null,noteT:0,noteMsg:"",boxMsg:"",flagMsg:"",busy:false};
+  render();
+  if(!open||!window.LPCJob)return;
+  window.LPCJob.getBoxes(S.sb,open).then(function(r){if(X.id===open&&!r.missing){X.qty=r.qty;render();}})
+    .catch(function(e){if(X.id===open){X.flagMsg="Can't load the bait boxes. "+friendly(e);render();}});
+}
+async function doFlag(kind){
+  var j=jobById(X.id),x=X;if(!j||x.busy||(kind!=="barrier"&&kind!=="baiting"))return;
+  var col="proposal_"+kind,old=!!j[col],id=j.id;
+  x.busy=true;x.flagMsg="";j[col]=!old;render();
+  try{
+    var patch={};patch[col]=!old;
+    var r=await S.sb.from("jobs").update(patch).eq("id",id).select("id");
+    if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error("That job could not be changed.");
+    saveCache();
+  }catch(e){var c=jobById(id);if(c)c[col]=old;x.flagMsg="Not saved. "+friendly(e);render();}
+  x.busy=false;
+}
+function onNote(el){
+  var x=X;if(!x.id)return;
+  x.draft=el.value;x.noteMsg="";say("xnotest","");
+  clearTimeout(x.noteT);x.noteT=setTimeout(function(){if(X===x)flushNote();},900);
+}
+async function flushNote(){
+  var x=X,id=x.id,text=x.draft;
+  if(!id||text==null||!window.LPCJob)return;
+  clearTimeout(x.noteT);
+  var j=jobById(id);if(j&&trim(text)===trim(j.proposal_note))return;
+  try{
+    var r=await window.LPCJob.saveNote(S.sb,id,text);
+    if(r.missing)return;
+    var c=jobById(id);if(c)c.proposal_note=r.note;saveCache();
+    if(X===x){x.noteMsg="Saved";say("xnotest","Saved");}
+    else render();      // (the card was closed before the save came back: show the new note on it)
+  }catch(e){
+    var why="The quote note didn't save. "+friendly(e);
+    if(X===x){x.noteMsg=why+" Keep typing to try again.";say("xnotest",x.noteMsg);}
+    else{S.err=why;render();}
+  }
+}
+async function onBoxes(el){
+  var x=X,id=x.id;if(!id||!window.LPCJob)return;
+  var q=Number(el.value),was=x.qty;el.disabled=true;say("xboxst","Saving...");
+  try{
+    var r=await window.LPCJob.setBoxes(S.sb,id,q);
+    if(r.missing)throw new Error("The bait box wheel needs the 55 database update.");
+    var j=jobById(id);if(j){j.services=r.services;j.service_type=r.service_type;}
+    saveCache();
+    x.qty=q;x.boxMsg=q?q+(q===1?" box":" boxes")+" saved on this job.":"Taken off this job.";
+    if(X===x)render();
+  }catch(e){x.boxMsg="Not saved. "+friendly(e);el.value=String(was);el.disabled=false;say("xboxst",x.boxMsg);}
 }
 function penCard(r,both){
   var s=tm(r.start_time),col=safeColour((staffById(r.staff_id)||{}).colour);
@@ -302,19 +387,28 @@ function render(){
     else h+='<div class="empty">Nothing booked today.</div>';
   }
   h+='<p class="foot">Build '+esc(BUILD)+' · <button type="button" data-a="logout">Log out</button></p></div>';
+  var typing=document.activeElement&&document.activeElement.id==="xnote"?document.activeElement:null,cur=typing?[typing.selectionStart,typing.selectionEnd]:null;
   $("app").innerHTML=h;
+  if(cur&&$("xnote")){$("xnote").focus({preventScroll:true});$("xnote").setSelectionRange(cur[0],cur[1]);}      // (a refresh must not drop the keyboard mid note)
 }
 document.addEventListener("click",function(ev){
   var a=ev.target.closest&&ev.target.closest("[data-a]");if(!a)return;
   var k=a.getAttribute("data-a"),v=a.getAttribute("data-v");
   if(k==="who"){S.who=v;try{localStorage.setItem(LS_WHO,v);}catch(e){}render();}
+  else if(k==="more")toggleMore(v);
+  else if(k==="qflag")doFlag(v);
   else if(k==="retry"){if(S.me)reload();else{S.starting=false;S.loaded=false;S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);});}}
   else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;try{localStorage.removeItem(LS_CACHE);}catch(e){}showLogin();});}
 });
 // it always comes up on today (Mitch, 2026-12-07): coming back to the app jumps to the top, with today's date worked out again
 try{history.scrollRestoration="manual";}catch(e){}
 function backToToday(){if(!S.me)return;if(S.loaded||S.cached)render();window.scrollTo(0,0);if(Date.now()-S.last>30000)reload();}
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")backToToday();});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")backToToday();else flushNote();});
+document.addEventListener("input",function(ev){if(ev.target.id==="xnote")onNote(ev.target);});
+document.addEventListener("change",function(ev){
+  if(ev.target.id==="xbox")onBoxes(ev.target);
+  else if(ev.target.id==="xnote"){onNote(ev.target);flushNote();}
+});
 window.addEventListener("pageshow",function(ev){if(ev.persisted)backToToday();});
 window.lpcDay={S:S};
 function boot(){
