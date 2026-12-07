@@ -9,13 +9,15 @@
      - Holiday, sick, rain and NSW public holidays are paid: they count as hours worked (7.6 for a whole weekday, or the hours picked for part of a day).
      - A time in lieu day counts nothing, so that week comes up short and the shortfall comes out of his bank.
      - "Other" (unpaid) counts nothing but also takes that time off the 38, so it never touches the bank.
-     - The bank is the running total of (hours counted minus the week's target) over FINISHED weeks from BANK_START. Over = into the bank, under = out of it.
+     - Time in lieu (the bank) is a DAILY running total from BANK_START to today (Mitch, 2026-12-07: "update daily"). Each filled day adds hours counted
+       minus 7.6 on a weekday (less any unpaid time), or all the hours on a weekend. A day with nothing in it counts neither way until it is filled in
+       (a day off has to go in as time off).
      - Only APPROVED time off counts. A request that is still waiting is shown but counts nothing.
    Change the numbers here and every page follows. */
 (function(root){
 "use strict";
 var WEEK_H=38,DAY_H=7.6;
-var BANK_START="2026-12-07";      // the first Monday the bank counts from (the week this tool went live). His earlier weeks were never recorded here.
+var BANK_START="2026-11-30";      // the Monday Andrew started filling in his hours (Mitch, 2026-12-07)
 var KINDS={holiday:{label:"Holiday",paid:true},lieu:{label:"Time in lieu",paid:false,bank:true},sick:{label:"Sick",paid:true},rain:{label:"Rain",paid:true},other:{label:"Other (unpaid)",paid:false,unpaid:true}};
 var KIND_ORDER=["holiday","lieu","sick","rain","other"];
 
@@ -93,11 +95,16 @@ function weekSummary(data,staffId,monday,todayStr){
     finished:todayStr?addDays(monday,6)<todayStr:false};
 }
 
-// The bank: every FINISHED week from BANK_START up to the week before the current one
+// Time in lieu: day by day from BANK_START up to today. A day counts once it has a start and a finish, or is a whole day of approved leave or a public holiday.
+// missing = past weekdays that don't count yet.
 function bank(data,staffId,todayStr,startFrom){
-  var from=mondayOf(startFrom||BANK_START),cur=mondayOf(todayStr),sum=0,weeks=0;
-  for(var m=from;m<cur;m=addDays(m,7)){sum+=weekSummary(data,staffId,m,todayStr).change;weeks++;}
-  return {hours:round2(sum),weeks:weeks};
+  var sum=0,days=0,missing=[];
+  for(var d=startFrom||BANK_START;d<=todayStr;d=addDays(d,1)){
+    var s=daySummary(data,staffId,d,todayStr);
+    if(s.worked!=null||s.fullLeave){sum+=(s.worked||0)+s.paid-(s.weekday?Math.max(0,DAY_H-s.unpaid):0);days++;}
+    else if(s.weekday&&d<todayStr)missing.push(d);
+  }
+  return {hours:round2(sum),days:days,missing:missing};
 }
 
 // What to draw over a person's lane on one day: whole-day or timed blocks, for approved and waiting time off and for public holidays.

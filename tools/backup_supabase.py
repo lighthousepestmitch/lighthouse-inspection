@@ -70,7 +70,7 @@ PARTIAL_PREFIX = ".partial_"
 PARTIAL_MARKER = ".lpc-backup-partial"
 LOCK_NAME = ".backup.lock"
 
-# Built from the SQL files in ~/lighthouse-supabase (01, 04, 08, 09, 14). name, sort columns (the primary key), page size.
+# Built from the SQL files in ~/lighthouse-supabase (01, 04, 08, 09, 14, 49, 52, 54). name, sort columns (the primary key), page size.
 # Small page sizes on the tables that hold big JSON so one page never gets huge.
 TABLES = [
     ("staff", "id", 1000),
@@ -90,6 +90,14 @@ TABLES = [
     ("jobbook_files", "name", 5),
     ("plan_blocks", "id", 1000),
     ("day_notes", "note_date", 1000),
+    # added 2026-12-07 (SQL 49, 52, 54): these were being skipped while the run still said OK
+    ("pencilled", "id", 1000),
+    ("timesheets", "id", 1000),
+    ("time_off", "id", 1000),
+    ("public_holidays", "holiday_date", 1000),
+    ("bait_sites", "id", 1000),
+    ("bait_checks", "id", 1000),
+    ("bait_settings", "id", 1000),
 ]
 BUCKETS = ["job-photos", "inspection-photos"]
 

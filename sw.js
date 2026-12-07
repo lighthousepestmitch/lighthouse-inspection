@@ -15,7 +15,7 @@
    and reloads with it switched off on that device. ?nosw=0 switches it back on. More in tools/offline-notes.md. */
 "use strict";
 
-const VERSION = "2026-12-03a";
+const VERSION = "2026-12-07a";
 const APP = "lpc-app-" + VERSION;
 const THIRD = "lpc-3p-v1";
 const WAIT_MS = 4000;
@@ -25,7 +25,7 @@ const ROOT = BASE.pathname;
 // The five pages (week.html, the Week Book, was added 2026-11-18). A visit to the folder itself (no file name) is Inspection Capture, so it is saved as index.html.
 const PAGES = ["home.html", "index.html", "calendar.html", "records.html", "week.html", "baits.html", "day.html", "review.html", "hours.html"];
 // The pages cannot open without these. If one fails to save, this worker does not install (the old one keeps working).
-const CORE = PAGES.concat(["lpc-config.js", "lpc-clients.js", "lpc-sw-banner.js", "lpc-hours.js"]);
+const CORE = PAGES.concat(["lpc-config.js", "lpc-clients.js", "lpc-sw-banner.js", "lpc-hours.js", "lpc-jobextras.js"]);
 // Saved on a best-effort basis: a failure here never stops the install, and they are saved again on the next visit with signal.
 // (The three jobbook-data files are the ones Service Records loads. The private Job Book data is never served by this site.)
 // start.html is the "How to use these tools" page linked from Home (saved best-effort, and opened network first like the four pages, see the fetch handler).

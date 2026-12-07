@@ -34,6 +34,9 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .job::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:0 4px 4px 0;background:var(--sc,#7E8D88)}
 .job.next{border:2px solid var(--deep)}
 .job.done{opacity:.55}
+.job.quote,.job.quote.done{opacity:1;border:3px solid #C62828;background:#FBDAD7}
+.qt{margin-top:6px;padding:6px 10px;border-radius:9px;background:#C62828;color:#fff;font-weight:700;font-size:.9rem;text-transform:uppercase;letter-spacing:.03em}
+.jb.rep{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:8px}
 .job.pen{border-style:dashed;background:#FBFCFB}
 .jt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.jt b{font-size:1.05rem}
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.75rem;font-weight:700;background:#EDF0EC;color:var(--ink2)}
@@ -58,16 +61,17 @@ button{background:none;border:0;padding:0;cursor:pointer}
 </style></head><body>
 <div id="app"><div class="wrap"><p style="padding:30px 0;color:#4B5B57">Opening your day...</p></div></div>
 <script src="lpc-config.js?v=2"></script>
-<script src="lpc-hours.js?v=1"></script>
+<script src="lpc-hours.js?v=2"></script>
+<script src="lpc-jobextras.js?v=1"></script>   <!-- report links and the quote words, matching the Job Calendar -->
 <script src="lpc-sw-banner.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
 /* My Day (Mitch, 2026-12-03). A phone page that opens from its own Home Screen icon: today and the next week for both of us, the next job marked,
-   and one tap to ring, text or open Google Maps directions. READ ONLY: it never changes a job and never sends anything. Master only.
+   and one tap to ring, text or open Google Maps directions, and to start the report or Service record. It never changes a job and never sends anything. Master only.
    Offline: the last good list is kept on this phone and shown (with the time it is as at) when there is no signal. */
 (function(){
 "use strict";
-var BUILD="2026-12-03a";
+var BUILD="2026-12-07a";
 var DAYS_AHEAD=7,LS_WHO="lpc_day_who",LS_CACHE="lpc_day_cache";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],jobs:[],pen:[],props:[],hrs:null,who:"both",at:0,cached:false,err:"",noContact:false,starting:false,loaded:false,last:0};
@@ -142,7 +146,7 @@ function accessText(rows){
 /* ---------- loading ---------- */
 async function load(){
   var t=today(),to=addDays(t,DAYS_AHEAD);
-  function cols(){return "id,job_date,start_time,duration_min,staff_id,status,service_type,services,address,notes,client_id,client:clients(id,name,phone,notes"+(S.noContact?"":",contact_name")+")";}
+  function cols(){return "id,job_date,start_time,duration_min,staff_id,status,service_type,services,address,notes,client_id,proposal_barrier,proposal_baiting,client:clients(id,name,phone,notes"+(S.noContact?"":",contact_name")+")";}
   async function jobs(){return S.sb.from("jobs").select(cols()).gte("job_date",t).lte("job_date",to).neq("status","cancelled").order("job_date").order("start_time");}
   var r=await jobs();
   if(r.error&&!S.noContact&&/contact_name/.test(String(r.error.message||"")+String(r.error.details||""))){S.noContact=true;r=await jobs();}      // (53_contact_name.sql not run yet)
@@ -253,8 +257,10 @@ function jobCard(j,nxt,both){
   var text=num?'<a href="sms:'+esc(num)+'">Text'+(ct?" "+esc(firstWord(ct)):"")+'</a>':'<span>No phone</span>';
   var go=addr?'<a class="pri" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">Directions</a>':'<span>No address</span>';
   var acc=accessFor(j),jn=trim(j.notes),cn=trim(c.notes);
-  var h='<article class="job'+(nxt?" next":"")+(j.status==="done"?" done":"")+'" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtRange(s,s+(+j.duration_min||60))))+'</b>'+
+  var qt=window.LPCJob?window.LPCJob.quoteText(j):"";
+  var h='<article class="job'+(nxt?" next":"")+(j.status==="done"?" done":"")+(qt?" quote":"")+'" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtRange(s,s+(+j.duration_min||60))))+'</b>'+
     (both?'<span class="tag">'+esc(personTag(j.staff_id))+'</span>':"")+(nxt?'<span class="tag nx">NEXT</span>':"")+(j.status==="done"?'<span class="tag dn">Done</span>':"")+'</div>';
+  if(qt)h+='<div class="qt">Needs quote: '+esc(qt)+'</div>';
   if(isTodo)return h+'<div class="jn">'+esc(jn.split(/\r?\n/)[0]||"To do")+'</div><div class="js">To do</div></article>';
   h+='<div class="jn">'+esc(nm||(addr?"":"No client"))+(ct?'<i>ask for '+esc(ct)+'</i>':"")+'</div>';
   if(addr)h+='<a class="ja" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">'+esc(addr)+'</a>';
@@ -262,7 +268,12 @@ function jobCard(j,nxt,both){
   if(acc)h+='<div class="nt"><b>Access at this address</b>'+esc(acc)+'</div>';
   if(jn)h+='<div class="nt plain"><b>Job notes</b>'+esc(jn)+'</div>';
   if(cn)h+='<div class="nt plain"><b>Client note</b>'+esc(cn)+'</div>';
-  return h+'<div class="jb">'+ring+text+go+'</div></article>';
+  h+='<div class="jb">'+ring+text+go+'</div>';
+  if(window.LPCJob){
+    var cap=window.LPCJob.captureHref(j,"day");
+    h+='<div class="jb rep">'+(cap?'<a class="pri" href="'+esc(cap)+'">Start inspection report</a>':"")+'<a href="'+esc(window.LPCJob.recordsHref(j,"day"))+'">Service record</a></div>';
+  }
+  return h+'</article>';
 }
 function penCard(r,both){
   var s=tm(r.start_time),col=safeColour((staffById(r.staff_id)||{}).colour);
@@ -300,7 +311,11 @@ document.addEventListener("click",function(ev){
   else if(k==="retry"){if(S.me)reload();else{S.starting=false;S.loaded=false;S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);});}}
   else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;try{localStorage.removeItem(LS_CACHE);}catch(e){}showLogin();});}
 });
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&S.me&&Date.now()-S.last>30000)reload();});
+// it always comes up on today (Mitch, 2026-12-07): coming back to the app jumps to the top, with today's date worked out again
+try{history.scrollRestoration="manual";}catch(e){}
+function backToToday(){if(!S.me)return;if(S.loaded||S.cached)render();window.scrollTo(0,0);if(Date.now()-S.last>30000)reload();}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")backToToday();});
+window.addEventListener("pageshow",function(ev){if(ev.persisted)backToToday();});
 window.lpcDay={S:S};
 function boot(){
   var cfg=window.LPC_SUPABASE;

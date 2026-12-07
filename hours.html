@@ -70,15 +70,15 @@ textarea.in1{padding:10px 12px;min-height:70px}
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
 <script src="lpc-sw-banner.js?v=1" defer></script>
-<script src="lpc-hours.js?v=1"></script>
+<script src="lpc-hours.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
-/* Hours (Mitch, 2026-12-03). Start, finish and break for each day, the week against 38 hours, the time in lieu bank, and time off requests.
+/* Hours (Mitch, 2026-12-03). Start, finish and break for each day, the week against 38 hours, the running time in lieu total, and time off requests.
    Andrew types his own hours and asks for time off; Mitch sees and fixes everything and taps OK on requests. The rules and the maths are in lpc-hours.js.
    Tables: timesheets, time_off, public_holidays (SQL 54). Nothing here sends a message to anyone. */
 (function(){
 "use strict";
-var H=window.LPCHours,BUILD="2026-12-03a";
+var H=window.LPCHours,BUILD="2026-12-07a";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],who:"",sheets:[],off:[],hols:[],pending:[],week:"",loaded:false,starting:false,err:"",needSql:false};
 var SH=null,toastT=0;
@@ -158,6 +158,13 @@ function render(){
   if(S.err)h+='<div class="bn bad">'+esc(S.err)+' <button type="button" data-a="retry" style="text-decoration:underline">Try again</button></div>';
   if(S.needSql){h+='<div class="bn bad">The hours tables are not set up yet (SQL 54 has not been run). Ask Claude to run it.</div></div>';$("app").innerHTML=h;return;}
   if(!p){h+='<div class="card">No technician to show hours for yet.</div></div>';$("app").innerHTML=h;return;}
+  // time in lieu: first thing on the page, a running total that moves every day (Mitch, 2026-12-07)
+  var bk=H.bank(data(),who,t);
+  h+='<div class="card" style="margin-top:10px"><b>Time in lieu</b><div class="big">'+esc(H.fmtSigned(bk.hours))+'</div><div class="sub">Running total since '+esc(dayLbl(H.BANK_START))+'. It moves each day the hours are saved.'+(bk.hours>0.0001?' Hours owed to '+esc(firstWord(p.name))+'.':bk.hours<-0.0001?' Hours owed back to the business.':'')+'</div>';
+  if(bk.missing.length){
+    h+='<div class="bn bad" style="margin:10px 0 0">Not filled in, so not counted: '+bk.missing.slice(-8).map(function(d){return canEdit(d)?'<button type="button" data-a="edit" data-d="'+d+'" style="text-decoration:underline;font-weight:700;color:inherit;margin-right:6px">'+esc(dayLbl(d))+'</button>':esc(dayLbl(d))+' ';}).join("")+(bk.missing.length>8?' and '+(bk.missing.length-8)+' earlier':'')+'</div>';
+  }
+  h+='</div>';
   // waiting requests (Mitch)
   if(isMaster()){
     var wait=S.off.filter(function(o){return o.status==="requested";}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
@@ -176,11 +183,8 @@ function render(){
   var ws=H.weekSummary(data(),who,S.week,t),pct=Math.min(100,Math.round(ws.total/ws.target*100))||0;
   h+='<h2>Week</h2><div class="card"><div class="two" style="align-items:center"><div class="fr" style="gap:4px"><button type="button" class="btn" data-a="wprev" aria-label="Previous week" style="min-width:48px;flex:none">&lsaquo;</button><button type="button" class="btn" data-a="wnext" aria-label="Next week" style="min-width:48px;flex:none">&rsaquo;</button><button type="button" class="btn" data-a="wnow" style="flex:none;min-width:70px">Today</button></div><div style="text-align:right"><b>'+esc(dayLbl(S.week))+' to '+esc(dayLbl(H.addDays(S.week,6)))+'</b></div></div>'+
     '<div class="big" style="margin-top:8px">'+esc(H.fmtH(ws.total))+' <span class="sub">of '+esc(H.fmtH(ws.target))+'</span></div><div class="bar'+(ws.total>ws.target?" over":"")+'"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="sub">'+(ws.finished?(ws.change>0.0001?'Over by '+esc(H.fmtH(ws.change))+', into the time in lieu bank':ws.change<-0.0001?'Short by '+esc(H.fmtH(-ws.change))+', out of the time in lieu bank':'Right on 38'):ws.total>=ws.target?'Over so far':'So far this week')+(ws.paid?' · includes '+esc(H.fmtH(ws.paid))+' leave':'')+'</div></div>';
+    '<div class="sub">'+(ws.finished?(ws.days.some(function(d){return bk.missing.indexOf(d.date)>=0;})?'A day is not filled in':ws.change>0.0001?'Over by '+esc(H.fmtH(ws.change)):ws.change<-0.0001?'Short by '+esc(H.fmtH(-ws.change)):'Right on 38'):ws.total>=ws.target?'Over so far':'So far this week')+(ws.paid?' · includes '+esc(H.fmtH(ws.paid))+' leave':'')+'</div></div>';
   h+='<div class="card list">'+ws.days.map(function(d){return dayRow(d,t);}).join("")+'</div>';
-  // bank
-  var bk=H.bank(data(),who,t);
-  h+='<div class="card"><b>Time in lieu bank</b><div class="big">'+esc(H.fmtSigned(bk.hours))+'</div><div class="sub">'+(bk.weeks?'From '+esc(dayLbl(H.BANK_START))+', '+bk.weeks+(bk.weeks===1?' finished week':' finished weeks')+'. ':'Counts finished weeks from '+esc(dayLbl(H.BANK_START))+'. ')+(bk.hours>0.0001?'Hours owed to '+esc(firstWord(p.name))+'.':bk.hours<-0.0001?'Hours owed back to the business.':'')+'</div></div>';
   // time off
   var mine=S.off.filter(function(o){return o.staff_id===who&&String(o.date_to)>=H.addDays(t,-14);}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
   h+='<h2>Time off</h2><div class="card"><div class="btns" style="margin-top:0"><button type="button" class="btn pri" data-a="book">'+(isMaster()?'Add time off':'Book time off')+'</button></div>';
