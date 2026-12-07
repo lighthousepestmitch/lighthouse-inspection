@@ -173,7 +173,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-07c";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-07d";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -845,6 +845,7 @@ function openJob(id){
   if(!isTodo(j)&&window.LPCJob){
     var cap=window.LPCJob.captureHref(j,"week");
     links='<div class="btns stack">'+(cap?'<a class="btn pri" data-keep="1" href="'+esc(cap)+'">Start inspection report</a>':"")+'<a class="btn" data-keep="1" href="'+esc(window.LPCJob.recordsHref(j,"week"))+'">Service record</a></div>';
+    if(/bait station check/i.test(String(j.service_type||"")))links+='<div class="btns">'+["plan","access"].map(function(w){return '<a class="btn" data-keep="1" href="baits.html?job='+encodeURIComponent(j.id)+'&amp;show='+w+'&amp;from=week">'+(w==="plan"?"Site plan":"Access")+'</a>';}).join("")+'</div>';
   }
   var extra="";      // needs a quote, what it needs, bait boxes: the same three as the Job Calendar's job sheet
   if(!isTodo(j)&&window.LPCJob){

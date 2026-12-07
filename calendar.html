@@ -713,6 +713,7 @@ body.isdrag .tray.barok,body.isresize .tray.barok{outline:none}
 <script src="lpc-config.js?v=2"></script>   <!-- bump the v= number whenever lpc-config.js changes, or phones keep the old copy -->
 <script src="lpc-hours.js?v=2"></script>   <!-- the hours maths shared with hours.html (Andrew's Hours) -->
 <script src="lpc-jobextras.js?v=2"></script>   <!-- the quote note and bait box wheel, shared with week.html -->
+<script src="lpc-baitcheck.js?v=1"></script>   <!-- the bait station check card, shared with baits.html -->
 <script src="lpc-sw-banner.js?v=1" defer></script>   <!-- offline opening + the "new version is ready" banner (sw.js); see tools/offline-notes.md -->
 <!-- Pinned on purpose (2.117.2, the build the old @2 tag gave on 5 Oct 2026). To upgrade: change the version, re-hash with
      curl -s <url> | openssl dgst -sha384 -binary | openssl base64 -A, then test log in, week view, new/edit job, log out. -->
@@ -734,7 +735,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-07c";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-07d";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -3432,6 +3433,7 @@ function sheetHtml(){
     // Start inspection report only when a ticked service is an inspection (then it is the main button). updateLinks fills in the links and the pri colour,
     // and the hint and the "done / not done yet" lines go with them.
     '<div class="btns" id="sh-top"><a class="btn pri" id="ln-start" hidden>Start inspection report</a><a class="btn pri" id="ln-rec">Service record</a></div>'+
+    '<div class="btns" id="sh-bait" hidden><a class="btn" id="ln-plan">Site plan</a><a class="btn" id="ln-access">Access</a></div>'+      // bait jobs: both open that site in the Bait Tracker
     '<div class="recs" id="sh-recs"></div><div class="hint" id="sh-toolhint"></div>'+
     // Needs a barrier / baiting quote: on EVERY saved job, Mitch and the worker (the worker's tick only tells Mitch; he makes the quotes). A tap saves straight away (toggleProposal).
     '<div class="btns" id="sh-props" role="group" aria-label="Needs a quote" hidden>'+
@@ -3767,6 +3769,9 @@ function updateLinks(){
   if(stw)stw.hidden=!hasInsp;
   if(rec)rec.classList.toggle("pri",!hasInsp);
   updateProps();
+  const bait=!!id&&types.some(function(t){return /^bait station check$/i.test(trim(t));}),bx=byId("sh-bait");
+  if(bx)bx.hidden=!bait;
+  if(bait){setLink("ln-plan",upl?"":"baits.html?job="+e(id)+"&show=plan&from=cal");setLink("ln-access",upl?"":"baits.html?job="+e(id)+"&show=access&from=cal");}
   // these two leave this page in the same tab, so they stay switched off while photos are going up (they come back by themselves when it finishes)
   if(id&&!upl){
     setLink("ln-rec",recordsHref(id,f.name,addr,recTypes,f.date));
@@ -5122,12 +5127,10 @@ function doSave(){
 }
 /* ----- BAIT CHECK CARD (52_bait_tracker.sql): Mark done on a "Bait Station Check" job asks what was found first. Saving it lets the database line up the
    client text; the job is then marked done as usual. If the bait tables aren't there or the card can't open, the person is asked before the job is marked done. ----- */
-const BAIT_TICKS=[["baited_active","Active termites baited"],["live","Live termites seen"],["eaten","Bait eaten"],["added","Bait added"],["decayed","Decayed or mouldy bait replaced"],["monitors","Monitors replaced"],["stations","Stations replaced"],["lids","Lids replaced"],["damaged","Station missing or damaged"],["missed","Some stations not reached"],["follow_up","Follow-up needed"]];
-const BAIT_TEXT={queued:"Check saved. The client text goes in about 10 minutes.",held:"Check saved. No text sent: this one needs a phone call.",no_mobile:"Check saved. No good mobile, so no text.",none:"Check saved.",sent:"Check saved. The client has already been texted."};
 function isBaitJob(){return !!(SH&&SH.svc&&SH.svc.some(function(e){return /^bait station check$/i.test(trim(e.type));}));}
-// null = leave the job as it is; {msg} = carry on and mark it done
+// null = leave the job as it is; {msg} = carry on and mark it done. The card itself is lpc-baitcheck.js, shared with the Bait Tracker.
 async function baitCheckCard(jobId,jobDate){
-  let row=null;
+  let row=null,site=null;
   try{
     const get=function(){return S.sb.from("bait_checks").select("*").eq("job_id",jobId).maybeSingle();};
     let r=await get();
@@ -5138,42 +5141,12 @@ async function baitCheckCard(jobId,jobDate){
       if(l.data){r=await get();if(r.error)throw r.error;}
     }
     row=r.data;
+    if(row){const st=await S.sb.from("bait_sites").select("id,address,stations,auto_text").eq("id",row.site_id).maybeSingle();if(st.error)throw st.error;site=st.data;}
   }catch(e){return confirm("The bait record couldn't open ("+friendly(e)+").\n\nMark the job done without it? No text will go.")?{msg:""}:null;}
-  if(!row)return confirm("No bait site matches this address. It can be added in the Bait Tracker.\n\nMark done without a bait record? No text will go.")?{msg:""}:null;
-  return new Promise(function(done){
-    const had=Array.isArray(row.ticks)?row.ticks:[],ov=document.createElement("div");
-    ov.setAttribute("style","position:fixed;inset:0;z-index:200;background:rgba(10,20,18,.55);display:flex;align-items:flex-end;justify-content:center");
-    const box="width:100%;min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);color:var(--ink)";
-    ov.innerHTML='<div role="dialog" aria-modal="true" aria-label="Bait check" style="background:var(--surface);color:var(--ink);width:100%;max-width:560px;max-height:94%;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))">'+
-      '<h2 style="margin:0 0 10px">Bait check</h2><div style="display:flex;gap:6px">'+
-      [["not_active","Not active"],["active","Active"],["no_access","Couldn\'t get in"]].map(function(o){return '<button type="button" class="btn" style="flex:1" data-res="'+o[0]+'" aria-pressed="false">'+o[1]+'</button>';}).join("")+'</div>'+
-      BAIT_TICKS.map(function(t){return '<label style="display:flex;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--line)"><input type="checkbox" value="'+t[0]+'" style="width:22px;height:22px"'+(had.indexOf(t[0])>=0?" checked":"")+'><span>'+t[1]+'</span></label>';}).join("")+
-      '<div style="margin:12px 0 4px;font-weight:700">Which stations</div><input data-f="which" style="'+box+'" placeholder="e.g. 3, 7, 9">'+
-      '<div style="margin:12px 0 4px;font-weight:700">General notes</div><textarea data-f="notes" style="'+box+';min-height:90px"></textarea>'+
-      '<div data-f="err" role="alert" style="color:#A23C29;margin-top:8px"></div>'+
-      '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn" style="flex:1" data-b="cancel">Cancel</button><button type="button" class="btn ok" style="flex:2" data-b="save">Save and mark done</button></div></div>';
-    const q=function(s){return ov.querySelector(s);};
-    let res=row.result||"";
-    const paint=function(){ov.querySelectorAll("[data-res]").forEach(function(b){const on=b.getAttribute("data-res")===res;b.classList.toggle("pri",on);b.setAttribute("aria-pressed",on?"true":"false");});};
-    q('[data-f="which"]').value=row.which_stations||"";q('[data-f="notes"]').value=row.notes||"";
-    document.body.appendChild(ov);paint();
-    const close=function(v){ov.remove();done(v);};
-    ov.addEventListener("click",async function(ev){
-      const b=ev.target.closest("button");if(!b)return;
-      if(b.hasAttribute("data-res")){res=b.getAttribute("data-res");q('[data-f="err"]').textContent="";paint();return;}
-      if(b.getAttribute("data-b")==="cancel"){close(null);return;}
-      if(!res){q('[data-f="err"]').textContent="Pick Not active, Active or Couldn't get in.";return;}
-      b.disabled=true;
-      const ticks=Array.prototype.slice.call(ov.querySelectorAll("input[type=checkbox]:checked")).map(function(c){return c.value;});
-      const now=new Date(),td=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
-      try{
-        const u=await S.sb.from("bait_checks").update({result:res,ticks:ticks,which_stations:trim(q('[data-f="which"]').value)||null,notes:trim(q('[data-f="notes"]').value)||null,check_date:jobDate&&jobDate<td?jobDate:td,done_at:now.toISOString()}).eq("id",row.id).select("text_status").maybeSingle();
-        if(u.error)throw u.error;
-        if(!u.data)throw plainErr("The check didn't save.");
-        close({msg:(BAIT_TEXT[u.data.text_status]||"Check saved.")+(ticks.indexOf("added")>=0?" Fill in the Service record for the bait added.":"")});
-      }catch(e){q('[data-f="err"]').textContent=friendly(e);b.disabled=false;}
-    });
-  });
+  if(!row||!site)return confirm("No bait site matches this address. It can be added in the Bait Tracker.\n\nMark done without a bait record? No text will go.")?{msg:""}:null;
+  if(!window.LPCBait)return confirm("The bait check card didn't load.\n\nMark the job done without it? No text will go.")?{msg:""}:null;
+  const r=await window.LPCBait.open({sb:S.sb,site:site,check:row,jobId:jobId,date:jobDate,markDone:false,saveLabel:"Save and mark done"});
+  return r?{msg:r.msg}:null;
 }
 async function setStatus(kind){
   if(!SH||!SH.jobId)return;

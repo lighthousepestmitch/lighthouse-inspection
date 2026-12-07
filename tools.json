@@ -24,7 +24,7 @@
   {
    "id": "baits",
    "name": "Bait Tracker",
-   "does": "Bait sites, runs and texts",
+   "does": "Bait runs, checks and site plans. Shared by Mitch and Andrew",
    "url": "baits.html",
    "field": true,
    "status": "Needs work",

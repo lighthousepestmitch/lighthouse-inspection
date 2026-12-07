@@ -4,63 +4,96 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E4F54"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baits">
 <title>Bait Tracker</title>
 <link rel="icon" type="image/png" sizes="32x32" href="logo/icon-32.png">
+<link rel="apple-touch-icon" href="logo/icon-baits-180.png">
 <style>
+/* Look is a placeholder (same palette as the other tools). Mitch brings the design later. */
 :root{--bg:#F6F7F5;--surface:#fff;--ink:#14201E;--ink2:#4B5B57;--ink3:#7E8D88;--line:#DCE1DD;--deep:#0E4F54;--ok:#276B59;--okBg:#E2EFE9;--soon:#8C6314;--soonBg:#F8F0DC;--over:#A23C29;--overBg:#F8E8E3}
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:60px}
 button,input,textarea,select{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer}
 a{color:var(--deep)}
-.wrap{max-width:860px;margin:0 auto;padding:0 16px}
-header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 14px) 0 10px}
-header h1{font-size:22px;flex:1}
-.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--deep);border-radius:12px;font-weight:700;color:var(--deep);background:#fff;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.wrap{max-width:860px;margin:0 auto;padding:0 14px}
+header{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 14px) 0 10px;flex-wrap:wrap}
+header h1{font-size:21px;flex:1;min-width:150px}
+.btn{min-height:44px;padding:0 14px;border:1.5px solid var(--deep);border-radius:12px;font-weight:700;color:var(--deep);background:#fff;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
 .btn.pri{background:var(--deep);color:#fff}
-.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn.sm{min-height:38px;padding:0 11px;font-size:13px}
 .btn:disabled{opacity:.5}
-nav{display:flex;gap:6px;margin-bottom:12px}
-nav button{flex:1;min-height:42px;border-radius:10px;background:#fff;border:1px solid var(--line);font-weight:700;color:var(--ink2)}
+nav{display:flex;gap:5px;margin-bottom:12px}
+nav button{flex:1;min-height:42px;border-radius:10px;background:#fff;border:1px solid var(--line);font-weight:700;color:var(--ink2);font-size:14px}
 nav button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .card h2{font-size:16px;margin-bottom:4px}
 .sub{color:var(--ink2);font-size:13px}
+.pre{white-space:pre-wrap;margin-top:4px}
 .row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}
 .row .grow{flex:1;min-width:0;text-align:left}
 .row b{display:block}
+.row.over{background:var(--overBg);border-top-color:#E3B6AB;margin:0 -8px;padding-left:8px;padding-right:8px;box-shadow:inset 4px 0 0 var(--over)}
+.row.soon{background:var(--soonBg);margin:0 -8px;padding-left:8px;padding-right:8px;box-shadow:inset 4px 0 0 var(--soon)}
 .chip{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;margin:3px 4px 0 0;background:#EEF1EF;color:var(--ink2)}
-.chip.ok{background:var(--okBg);color:var(--ok)}.chip.soon{background:var(--soonBg);color:var(--soon)}.chip.over{background:var(--overBg);color:var(--over)}
+.chip.ok{background:var(--okBg);color:var(--ok)}.chip.soon{background:var(--soonBg);color:var(--soon)}.chip.over{background:var(--over);color:#fff}
 .mv{width:34px;height:30px;border:1px solid var(--line);border-radius:7px;background:#fff}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px}
 label{display:block;font-size:12px;font-weight:700;color:var(--ink2)}
 label.tick{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px}
-input,select,textarea{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:16px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:16px}
 input[type=checkbox]{width:20px;height:20px;min-height:0}
 textarea{min-height:80px}
 .full{grid-column:1/-1}
-.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acts.grow>*{flex:1}
 .lg{max-width:420px;margin:40px auto;padding:0 16px}.lg input{margin-bottom:10px}
-#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:0 auto;background:var(--ink);color:#fff;padding:12px 14px;border-radius:12px;display:none}
+.bn{background:var(--soonBg);color:var(--soon);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:700;font-size:13px}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:0 auto;background:var(--ink);color:#fff;padding:12px 14px;border-radius:12px;display:none;z-index:400}
 #toast.bad{background:var(--over)}
+#viewer{position:fixed;inset:0;z-index:350;background:#0b0f0e;display:flex;flex-direction:column}
+#viewer .bar{display:flex;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:#14201E}
+#viewer .bar .btn{background:#fff}
+#viewer .stage{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center}
+#viewer img{max-width:100%;height:auto}
+#viewer iframe{width:100%;height:100%;border:0;background:#fff}
+.rep{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px}
+.rep img{height:44px;max-width:70%;object-fit:contain;object-position:left}
+.rep h2{margin:12px 0 8px;font-size:19px}
+.rep table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+.rep th,.rep td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.rep th{width:38%;font-weight:700}
+.rep .found{font-weight:700;margin:10px 0}
+@media print{
+  body{background:#fff;padding:0}
+  header,nav,.noprint,#toast{display:none!important}
+  .rep{border:0;padding:0}
+  .wrap{max-width:none;padding:0}
+}
 </style>
 </head>
 <body>
 <div id="app"><div class="lg">Loading...</div></div>
 <div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
+<script src="lpc-jobextras.js?v=2"></script>
+<script src="lpc-baitcheck.js?v=1"></script>
 <script src="lpc-sw-banner.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
 "use strict";
-var S={sb:null,me:null,staff:[],sites:[],checks:[],set:null,tab:"runs",q:"",edit:null,busy:false};
-var SERVICE="Bait Station Check",EVERY=91,LEN=45,STEP=60;
+/* Bait Tracker. Shared by Mitch and Andrew since 2026-12-07 (56_bait_shared.sql). Only the text switch, pause, wording and each site's "text this client"
+   tick stay Mitch's. Nothing is sent from this page: texts and calls open the phone's own apps. */
+var BUILD="2026-12-07d";
+var S={sb:null,me:null,master:false,staff:[],sites:[],checks:[],jobs:{},files:[],logs:[],set:null,mode:"",tab:"runs",q:"",view:null,busy:false,from:"",offline:0};
+var EVERY=84,AMBER=70,LEN=45,STEP=60,CACHE="lpc_baits_cache",PLANS="lpc-bait-plans";
 var FIRST={1:"2026-12-03",2:"2026-12-10",3:"2026-12-17",4:"2027-01-07",5:"2027-01-14"};   // first round, from the plan
-var TICKS={baited_active:"Active termites baited",live:"Live termites seen",eaten:"Bait eaten",added:"Bait added",decayed:"Decayed or mouldy bait replaced",monitors:"Monitors replaced",stations:"Stations replaced",lids:"Lids replaced",damaged:"Station missing or damaged",missed:"Some stations not reached",follow_up:"Follow-up needed"};
-var RES={not_active:"Not active",active:"Active",no_access:"Couldn't get in"};
+var ACCESS={knock:"Just knock and do it",contact:"Contact the owner first",code:"Code or key needed"};
 var $=function(id){return document.getElementById(id);};
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
-function toast(m,bad){var t=$("toast");t.textContent=m;t.className=bad?"bad":"";t.style.display="block";clearTimeout(t._t);t._t=setTimeout(function(){t.style.display="none";},bad?8000:3500);}
+function toast(m,bad){var t=$("toast");t.textContent=m;t.className=bad?"bad":"";t.style.display="block";clearTimeout(t._t);t._t=setTimeout(function(){t.style.display="none";},bad?8000:5000);}
 function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function dt(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
 function today(){return ymd(new Date());}
@@ -70,49 +103,73 @@ function fmt(s){if(!s)return"";var d=dt(s),o={weekday:"short",day:"numeric",mont
 function fdate(s){return s?dt(s).toLocaleDateString("en-AU",{day:"2-digit",month:"2-digit",year:"numeric"}):"";}
 function hm(m){var h=Math.floor(m/60);return(h%12||12)+":"+String(m%60).padStart(2,"0")+(h<12?"am":"pm");}
 function mob(v){var n=String(v||"").replace(/\D/g,"");if(n.slice(0,2)==="61")n="0"+n.slice(2);return /^04\d{8}$/.test(n)?n:"";}
+function tel(v){return String(v||"").replace(/[^\d+]/g,"");}
 function street(a){return String(a||"").split(",")[0];}
 function site(id){return S.sites.find(function(x){return x.id===id;});}
+function staffName(id){var p=S.staff.find(function(x){return x.id===id;});return p?String(p.name).split(" ")[0]:"";}
 function checksFor(id){return S.checks.filter(function(c){return c.site_id===id;});}
-function visitDate(c){if(c.result==="no_access")return null;if(c.result)return c.check_date;return c.job&&c.job.status==="done"?c.job.job_date:null;}
-function lastCheck(id){return checksFor(id).map(visitDate).filter(Boolean).sort().pop()||null;}
-function booking(id){return checksFor(id).filter(function(c){return !c.result&&c.job&&c.job.status==="booked";}).map(function(c){return c.job.job_date;}).sort()[0]||null;}
-function nextDue(s){var l=lastCheck(s.id);return l?addDays(l,EVERY):null;}
+function filesFor(id){return S.files.filter(function(f){return f.site_id===id;});}
+function bk(c){return S.jobs[c.id]||null;}
+function visitDate(c){
+  if(c.source&&c.source!=="visit")return c.check_date;
+  if(c.result==="no_access")return null;
+  if(c.result)return c.check_date;
+  var j=bk(c);return j&&j.status==="done"?j.job_date:null;
+}
+function lastDone(id){return checksFor(id).map(visitDate).filter(Boolean).sort().pop()||null;}
+function openBooking(id){
+  return checksFor(id).filter(function(c){var j=bk(c);return !c.result&&j&&j.status==="booked";}).map(function(c){return {check:c,job:bk(c)};})
+    .sort(function(a,b){return a.job.job_date.localeCompare(b.job.job_date);})[0]||null;
+}
+function ageDays(id){var l=lastDone(id);return l?diff(today(),l):null;}
+function ageClass(s){if(s.status!=="active")return "";var a=ageDays(s.id);return a==null?"":a>EVERY?"over":a>=AMBER?"soon":"";}
+function weeks(n){var w=Math.floor(n/7);return n<=0?"today":n<14?n+(n===1?" day ago":" days ago"):w+" weeks ago";}
+function nextAbout(id){var l=lastDone(id);return l?addDays(l,EVERY):null;}
 function chips(s){
-  var h="",b=booking(s.id),n=nextDue(s),t=today();
+  var h="",b=openBooking(s.id),t=today(),a=ageDays(s.id),l=lastDone(s.id);
   if(s.status!=="active")h+='<span class="chip">'+(s.status==="held"?"Held":"Stopped")+'</span>';
-  if(b)h+='<span class="chip '+(b<t?"over":"ok")+'">'+(b<t?"Booked "+fmt(b)+", not marked done":"Booked "+fmt(b))+'</span>';
-  else if(s.status==="active"){h+=n?'<span class="chip '+(n<t?"over":diff(n,t)<=14?"soon":"ok")+'">Next check '+fmt(n)+'</span>':'<span class="chip soon">No check recorded</span>';}
+  h+=l?'<span class="chip '+(a>EVERY&&s.status==="active"?"over":a>=AMBER&&s.status==="active"?"soon":"ok")+'">Last done '+fmt(l)+', '+weeks(a)+'</span>':'<span class="chip soon">No visit recorded</span>';
+  if(b){var d=b.job.job_date;h+='<span class="chip '+(d<t?"soon":"ok")+'">'+(d<t?"Booked "+fmt(d)+", not marked done":"Booked "+fmt(d))+'</span>';}
   if(!s.period_end)h+='<span class="chip soon">No dates</span>';
-  else{var d=diff(s.period_end,t);h+='<span class="chip '+(d<0?"over":d<=30?"soon":"")+'">'+(d<0?"Period ended ":"Paid to ")+fdate(s.period_end)+'</span>';}
+  else{var left=diff(s.period_end,t);h+='<span class="chip '+(left<0?"over":left<=30?"soon":"")+'">'+(left<0?"Period ended ":"Paid to ")+fdate(s.period_end)+'</span>';}
   return h+'<span class="chip">'+esc(s.system)+'</span>';
 }
 function inRun(r){return S.sites.filter(function(s){return s.run===r&&s.status==="active";}).sort(function(a,b){return a.run_order-b.run_order||a.address.localeCompare(b.address);});}
 function suggest(r,list){
   var t=today();
-  if(list.every(function(s){return !lastCheck(s.id);})&&FIRST[r]&&FIRST[r]>t)return FIRST[r];
-  var dues=list.map(nextDue).filter(Boolean).sort(),d=dues[0]?addDays(dues[0],-3):addDays(t,7);
+  if(list.every(function(s){return !lastDone(s.id);})&&FIRST[r]&&FIRST[r]>t)return FIRST[r];
+  var next=list.map(function(s){return nextAbout(s.id);}).filter(Boolean).sort(),d=next[0]?addDays(next[0],-3):addDays(t,7);
   if(d<=t)d=addDays(t,1);
   while(dt(d).getDay()!==4)d=addDays(d,1);
   return d;
 }
-/* ---------- screens ---------- */
+
+/* ---------- lists ---------- */
 function render(){
-  if(S.edit){renderEdit();return;}
-  var h='<div class="wrap"><header><h1>Bait Tracker</h1><a class="btn sm" href="home.html">Home</a><a class="btn sm" href="calendar.html">Calendar</a><button class="btn pri sm" data-a="add">+ Add site</button></header><nav>';
-  [["runs","Runs"],["sites","Sites"],["chase","Chase"],["texts","Texts"]].forEach(function(t){h+='<button data-a="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?"on":"")+'">'+t[1]+'</button>';});
-  h+='</nav>'+({runs:runsHtml,sites:sitesHtml,chase:chaseHtml,texts:textsHtml})[S.tab]()+'</div>';
+  if(S.view){({site:renderSite,edit:renderEdit,report:renderReport})[S.view.type]();return;}
+  var tabs=[["runs","Runs"],["sites","Sites"],["chase","Chase"],["activity","Activity"]];
+  if(S.master)tabs.push(["texts","Texts"]);
+  var h='<div class="wrap"><header><h1>Bait Tracker</h1><a class="btn sm" href="home.html">Home</a><a class="btn sm" href="calendar.html">Calendar</a><button class="btn pri sm" data-a="add">+ Add site</button></header>';
+  if(S.offline)h+='<div class="bn">No signal. Showing what this phone had at '+esc(new Date(S.offline).toLocaleString("en-AU",{weekday:"short",hour:"numeric",minute:"2-digit"}))+'. Saved site plans still open.</div>';
+  h+='<nav>'+tabs.map(function(t){return '<button data-a="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?"on":"")+'">'+t[1]+'</button>';}).join("")+'</nav>';
+  h+=({runs:runsHtml,sites:sitesHtml,chase:chaseHtml,activity:activityHtml,texts:textsHtml})[S.tab]()+'<p class="sub" style="text-align:center">Build '+BUILD+' · <button class="sub" data-a="logout" style="text-decoration:underline">Log out</button></p></div>';
   $("app").innerHTML=h;
 }
-function siteRow(s,extra){return '<div class="row">'+(extra||"")+'<button class="grow" data-a="edit" data-id="'+s.id+'"><b>'+esc(street(s.address))+'</b><span class="sub">'+esc(s.client_name)+(s.suburb?", "+esc(s.suburb):"")+'</span><br>'+chips(s)+'</button></div>';}
+function siteRow(s,extra){return '<div class="row '+ageClass(s)+'">'+(extra||"")+'<button class="grow" data-a="open" data-id="'+s.id+'"><b>'+esc(street(s.address))+'</b><span class="sub">'+esc(s.client_name)+(s.suburb?", "+esc(s.suburb):"")+'</span><br>'+chips(s)+'</button></div>';}
 function runsHtml(){
   var runs=Array.from(new Set(S.sites.filter(function(s){return s.status==="active"&&s.run;}).map(function(s){return s.run;}))).sort(function(a,b){return a-b;});
   if(!runs.length)return '<div class="card">No runs yet. Add a site and give it a run number.</div>';
   var techs=S.staff.filter(function(p){return p.active;}),def=techs.find(function(p){return /^andrew/i.test(p.name);})||S.me;
   return runs.map(function(r){
-    var list=inRun(r),open=list.filter(function(s){return !booking(s.id);});
+    var list=inRun(r),open=list.filter(function(s){return !openBooking(s.id);});
     var subs=Array.from(new Set(list.map(function(s){return s.suburb;}).filter(Boolean))).join(", ");
     var h='<div class="card"><h2>Run '+r+' ('+list.length+' site'+(list.length===1?"":"s")+')</h2><div class="sub">'+esc(subs)+(list.length>8?" . More than 8, split this run":"")+'</div>';
-    list.forEach(function(s){h+=siteRow(s,'<span><button class="mv" aria-label="Move up" data-a="up" data-id="'+s.id+'">&#8593;</button><br><button class="mv" aria-label="Move down" data-a="down" data-id="'+s.id+'">&#8595;</button></span>');});
+    list.forEach(function(s){
+      var b=openBooking(s.id);
+      h+='<div class="row '+ageClass(s)+'"><span><button class="mv" aria-label="Move up" data-a="up" data-id="'+s.id+'">&#8593;</button><br><button class="mv" aria-label="Move down" data-a="down" data-id="'+s.id+'">&#8595;</button></span>'+
+        '<button class="grow" data-a="open" data-id="'+s.id+'"><b>'+esc(street(s.address))+'</b><span class="sub">'+esc(s.client_name)+(s.suburb?", "+esc(s.suburb):"")+'</span><br>'+chips(s)+'</button>'+
+        (b?'<button class="btn sm" data-a="unbook" data-id="'+s.id+'">Unbook</button>':"")+'</div>';
+    });
     if(open.length){
       h+='<div class="form"><div><label>Date</label><input type="date" id="d'+r+'" value="'+suggest(r,open)+'"></div><div><label>Who</label><select id="w'+r+'">'+techs.map(function(p){return '<option value="'+p.id+'"'+(p.id===def.id?" selected":"")+'>'+esc(p.name)+'</option>';}).join("")+'</select></div><div><label>First one at</label><input type="time" id="t'+r+'" value="07:30"></div></div>';
       h+='<div class="acts"><button class="btn pri" data-a="book" data-r="'+r+'">Book '+open.length+' check'+(open.length===1?"":"s")+' in Job Calendar</button></div>';
@@ -120,92 +177,187 @@ function runsHtml(){
     return h+'</div>';
   }).join("");
 }
+function sitesList(){
+  var q=S.q.toLowerCase();
+  return S.sites.filter(function(s){return !q||(s.client_name+" "+s.address+" "+s.system).toLowerCase().indexOf(q)>=0;}).sort(function(a,b){return a.address.localeCompare(b.address,undefined,{numeric:true});}).map(function(s){return siteRow(s);}).join("");
+}
 function sitesHtml(){
-  var q=S.q.toLowerCase(),list=S.sites.filter(function(s){return !q||(s.client_name+" "+s.address+" "+s.system).toLowerCase().indexOf(q)>=0;}).sort(function(a,b){return a.address.localeCompare(b.address,undefined,{numeric:true});});
   var n=S.sites.filter(function(s){return s.status==="active";}).length;
-  return '<div class="card"><input id="q" placeholder="Search name, street or system" value="'+esc(S.q)+'"><div class="sub" style="margin-top:6px">'+n+' on the round, '+(S.sites.length-n)+' held or stopped</div><div id="list">'+list.map(function(s){return siteRow(s);}).join("")+'</div></div>';
+  return '<div class="card"><input id="q" placeholder="Search name, street or system" value="'+esc(S.q)+'"><div class="sub" style="margin:6px 0">'+n+' on the round, '+(S.sites.length-n)+' held or stopped</div><div id="list">'+sitesList()+'</div></div>';
 }
 function chaseHtml(){
   var t=today(),A=S.sites.filter(function(s){return s.status==="active";});
   function box(title,list){return list.length?'<div class="card"><h2>'+title+' ('+list.length+')</h2>'+list.map(function(s){return siteRow(s);}).join("")+'</div>':"";}
-  var h=box("Renewal ended or ends within 30 days",A.filter(function(s){return s.period_end&&diff(s.period_end,t)<=30;}).sort(function(a,b){return a.period_end.localeCompare(b.period_end);}))+
-    box("Booked but not marked done",A.filter(function(s){var b=booking(s.id);return b&&b<t;}))+
-    box("Check overdue and not booked",A.filter(function(s){var n=nextDue(s);return n&&n<t&&!booking(s.id);}))+
+  var h=box("Over 12 weeks and not booked",A.filter(function(s){var a=ageDays(s.id);return a!=null&&a>EVERY&&!openBooking(s.id);}))+
+    box("Booked but not marked done",A.filter(function(s){var b=openBooking(s.id);return b&&b.job.job_date<t;}))+
+    box("No visit recorded",A.filter(function(s){return !lastDone(s.id)&&!openBooking(s.id);}))+
+    box("Renewal ended or ends within 30 days",A.filter(function(s){return s.period_end&&diff(s.period_end,t)<=30;}).sort(function(a,b){return a.period_end.localeCompare(b.period_end);}))+
     box("Wants a text but no good mobile",A.filter(function(s){return s.auto_text&&!mob(s.mobile);}))+
     box("No run number",A.filter(function(s){return !s.run;}))+
     box("Held off the round",S.sites.filter(function(s){return s.status==="held";}));
   return h||'<div class="card">Nothing to chase.</div>';
 }
+
+/* ---------- activity and texts ---------- */
+var TXT={queued:["Waiting to send","soon"],sending:["Sending","soon"],sent:["Text sent","ok"],held:["Ring them","over"],failed:["Text failed","over"],no_mobile:["No mobile","over"],dry_run:["Practice only, not sent","soon"],handled:["Handled",""]};
 function compose(s,c){
-  var p=S.staff.find(function(x){return x.id===c.checked_by;});
-  return S.set.template.split("{name}").join(s.contact_name||"there").split("{who}").join(p&&p.role==="tech"?p.name.split(" ")[0]:"I").split("{street}").join(street(s.address));
+  var p=S.staff.find(function(x){return x.id===c.checked_by;}),tpl=(S.set&&S.set.template)||"";
+  return tpl.split("{name}").join(s.contact_name||"there").split("{who}").join(p&&p.role==="tech"?p.name.split(" ")[0]:"I").split("{street}").join(street(s.address));
 }
-function textsHtml(){
-  var x=S.set;
-  var h='<div class="card"><h2>Automatic texts</h2><div class="sub">Sent from your number by your Mac, 10 minutes after Mark done, weekdays 7am to 6pm. Only a clean Not active check sends by itself.</div>'+
-    '<label class="tick"><input type="checkbox" id="live"'+(x.texts_live?" checked":"")+'> Send for real (off = practice run, nothing is sent)</label><label class="tick"><input type="checkbox" id="paused"'+(x.texts_paused?" checked":"")+'> Pause all texts</label>'+
-    '<div style="margin-top:10px"><label>Message. {name}, {who} and {street} fill in by themselves</label><textarea id="tpl">'+esc(x.template)+'</textarea></div><div class="acts"><button class="btn" data-a="savetpl">Save message</button></div></div>';
-  var L={queued:["Waiting to send","soon"],sending:["Sending","soon"],sent:["Sent","ok"],held:["Ring them","over"],failed:["Failed","over"],no_mobile:["No mobile","over"],dry_run:["Practice only, not sent","soon"],handled:["Handled",""]};
-  var list=S.checks.filter(function(c){return c.text_status!=="none"&&site(c.site_id);}).sort(function(a,b){return String(b.done_at).localeCompare(String(a.done_at));}).slice(0,60);
-  h+='<div class="card"><h2>Recent</h2>'+(list.length?"":'<div class="sub">Nothing yet. Texts show here after the first check is marked done.</div>');
-  list.forEach(function(c){
-    var s=site(c.site_id),st=L[c.text_status],n=mob(s.mobile),body=c.text_status==="held"?"Hey "+(s.contact_name||"there")+", ":(c.text_body||compose(s,c)),open=["held","failed","no_mobile","dry_run"].indexOf(c.text_status)>=0;
-    h+='<div class="row"><div class="grow"><b>'+esc(street(s.address))+'</b><span class="sub">'+esc(s.client_name)+", "+fmt(c.check_date)+", "+esc(RES[c.result]||"")+'</span><br><span class="chip '+st[1]+'">'+st[0]+'</span>'+
-      (c.text_body?'<div class="sub">'+esc(c.text_body)+'</div>':"")+(c.text_error?'<div class="sub">'+esc(c.text_error)+'</div>':"")+
-      (open?'<div class="acts">'+(n?'<a class="btn sm" href="sms:'+n+'?&body='+encodeURIComponent(body)+'">Open in Messages</a><a class="btn sm" href="tel:'+n+'">Ring</a>':"")+'<button class="btn sm" data-a="handled" data-id="'+c.id+'">Mark handled</button></div>':"")+'</div></div>';
+var NEEDS=["held","failed","no_mobile"];
+function textRow(c){
+  var s=site(c.site_id),st=TXT[c.text_status]||["",""],n=mob(s.mobile),body=c.text_status==="held"?"Hey "+(s.contact_name||"there")+", ":(c.text_body||compose(s,c));
+  var open=["held","failed","no_mobile","dry_run"].indexOf(c.text_status)>=0;
+  return '<div class="row"><div class="grow"><b>'+esc(street(s.address))+'</b><span class="sub">'+esc(s.client_name)+", "+fmt(c.check_date)+", "+esc(LPCBait.RES[c.result]||"")+(c.checked_by?", "+esc(staffName(c.checked_by)):"")+'</span><br><span class="chip '+st[1]+'">'+st[0]+'</span>'+
+    (c.text_body?'<div class="sub">'+esc(c.text_body)+'</div>':"")+(c.text_error?'<div class="sub">'+esc(c.text_error)+'</div>':"")+
+    (open?'<div class="acts">'+(n?'<a class="btn sm" href="sms:'+n+'?&body='+encodeURIComponent(body)+'">Open in Messages</a><a class="btn sm" href="tel:'+n+'">Ring</a>':"")+'<button class="btn sm" data-a="handled" data-id="'+c.id+'">Mark handled</button></div>':"")+'</div></div>';
+}
+function events(){
+  var out=[];
+  S.checks.forEach(function(c){
+    var s=site(c.site_id);if(!s||c.source==="old_calendar")return;
+    if(c.source==="manual")out.push({at:c.created_at,s:s,who:c.checked_by,text:"Last done set to "+fdate(c.check_date)});
+    else if(c.result){var bait=LPCBait.baitWords(c);out.push({at:c.done_at||c.created_at,s:s,who:c.checked_by,text:"Check: "+(LPCBait.RES[c.result]||"")+(bait?". Stations: "+bait:""),tx:TXT[c.text_status]});}
+  });
+  S.logs.forEach(function(l){var s=site(l.site_id);if(s)out.push({at:l.created_at,s:s,who:l.by_staff,text:({texted:"Texted them",rang:"Rang them",note:"Note"})[l.kind]+(l.note?": "+l.note:"")});});
+  return out.sort(function(a,b){return String(b.at).localeCompare(String(a.at));}).slice(0,80);
+}
+function activityHtml(){
+  var need=S.checks.filter(function(c){return NEEDS.indexOf(c.text_status)>=0&&site(c.site_id);}).sort(function(a,b){return String(b.done_at).localeCompare(String(a.done_at));});
+  var h=need.length?'<div class="card"><h2>Needs a call or text ('+need.length+')</h2>'+need.map(textRow).join("")+'</div>':"";
+  var ev=events();
+  h+='<div class="card"><h2>What\'s happened</h2>'+(ev.length?"":'<div class="sub">Nothing yet. Checks, texts and calls show here.</div>');
+  ev.forEach(function(e){
+    var when=e.at?new Date(e.at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"";
+    h+='<div class="row"><button class="grow" data-a="open" data-id="'+e.s.id+'"><b>'+esc(street(e.s.address))+'</b><span class="sub">'+esc(when)+(e.who?", "+esc(staffName(e.who)):"")+'</span><br>'+esc(e.text)+(e.tx?' <span class="chip '+e.tx[1]+'">'+e.tx[0]+'</span>':"")+'</button></div>';
   });
   return h+'</div>';
 }
+function textsHtml(){
+  var x=S.set||{template:""};
+  var h='<div class="card"><h2>Automatic texts</h2><div class="sub">Sent from your number by your Mac, 10 minutes after Mark done, weekdays 7am to 6pm. Only a clean Not active check on a booked visit sends by itself.</div>'+
+    '<label class="tick"><input type="checkbox" id="live"'+(x.texts_live?" checked":"")+'> Send for real (off = practice run, nothing is sent)</label><label class="tick"><input type="checkbox" id="paused"'+(x.texts_paused?" checked":"")+'> Pause all texts</label>'+
+    '<div style="margin-top:10px"><label>Message. {name}, {who} and {street} fill in by themselves</label><textarea id="tpl">'+esc(x.template)+'</textarea></div><div class="acts"><button class="btn" data-a="savetpl">Save message</button></div></div>';
+  var list=S.checks.filter(function(c){return c.text_status!=="none"&&site(c.site_id);}).sort(function(a,b){return String(b.done_at).localeCompare(String(a.done_at));}).slice(0,60);
+  h+='<div class="card"><h2>Recent</h2>'+(list.length?"":'<div class="sub">Nothing yet. Texts show here after the first check is marked done.</div>')+list.map(textRow).join("");
+  return h+'</div>';
+}
+
+/* ---------- one site ---------- */
+function renderSite(){
+  var s=site(S.view.id);
+  if(!s){S.view=null;render();return;}
+  var b=openBooking(s.id),l=lastDone(s.id),a=ageDays(s.id),n=tel(s.mobile),files=filesFor(s.id);
+  var h='<div class="wrap"><header><h1>'+esc(street(s.address))+'</h1><button class="btn sm" data-a="back">Back</button></header>';
+  h+='<div class="card"><b>'+esc(s.client_name)+'</b><div class="sub">'+esc(s.address)+(s.stations?" · "+s.stations+" stations":"")+'</div>'+chips(s)+
+    '<div class="acts grow"><button class="btn pri" data-a="check" data-id="'+s.id+'">Do check</button><button class="btn" data-a="edit" data-id="'+s.id+'">Edit details</button></div></div>';
+  h+='<div class="card" id="c-access"><h2>Access</h2><div>'+(s.access_mode?'<b>'+esc(ACCESS[s.access_mode]||s.access_mode)+'</b>':'<span class="sub">Not filled in yet. Add it under Edit details.</span>')+'</div>'+
+    (s.access_notes?'<div class="pre">'+esc(s.access_notes)+'</div>':"")+(s.notes?'<div class="sub pre">'+esc(s.notes)+'</div>':"")+
+    '<div class="sub" style="margin-top:6px">'+esc(s.contact_name||"")+(s.mobile?" · "+esc(s.mobile):"")+'</div>'+
+    '<div class="acts grow">'+(n?'<a class="btn" href="tel:'+esc(n)+'">Ring</a><a class="btn" href="sms:'+esc(n)+'">Text</a>':"")+'<a class="btn" href="https://www.google.com/maps/dir/?api=1&amp;destination='+encodeURIComponent(s.address)+'" target="_blank" rel="noopener">Maps</a></div>'+
+    '<div class="sub" style="margin-top:10px">Log it for each other:</div><div class="acts grow" style="margin-top:4px"><button class="btn sm" data-a="log" data-v="rang">I rang</button><button class="btn sm" data-a="log" data-v="texted">I texted</button><button class="btn sm" data-a="log" data-v="note">Add a note</button></div></div>';
+  h+='<div class="card" id="c-plan"><h2>Site plan</h2>'+(files.length?"":'<div class="sub">No plan yet.</div>')+
+    files.map(function(f){return '<div class="row"><button class="grow btn" data-a="plan" data-id="'+f.id+'">Open '+esc(f.name)+'</button><button class="btn sm" data-a="unplan" data-id="'+f.id+'">Remove</button></div>';}).join("")+
+    '<div class="acts"><label class="btn" style="margin:0">Add a plan (photo or PDF)<input type="file" id="planfile" accept="image/*,application/pdf" hidden></label></div></div>';
+  h+='<div class="card"><h2>Last done</h2><div>'+(l?'<b>'+fdate(l)+'</b> <span class="sub">'+weeks(a)+'</span>':'<span class="sub">No visit recorded.</span>')+'</div>'+
+    (b?'<div class="sub">Next visit booked '+fmt(b.job.job_date)+(staffName(b.job.staff_id)?" for "+esc(staffName(b.job.staff_id)):"")+'.</div>':l?'<div class="sub">Next one about '+fmt(nextAbout(s.id))+'.</div>':"")+
+    '<div class="form"><div><label>Done on another day? Set the date</label><input type="date" id="manual" max="'+today()+'"></div></div><div class="acts"><button class="btn sm" data-a="manual">Save date</button></div></div>';
+  var hist=checksFor(s.id).filter(function(c){return visitDate(c)||c.result;}).sort(function(x,y){return String(visitDate(y)||y.check_date).localeCompare(String(visitDate(x)||x.check_date));});
+  h+='<div class="card"><h2>History</h2>'+(hist.length?"":'<div class="sub">None yet.</div>');
+  hist.forEach(function(c){
+    var title=c.source==="old_calendar"?"Visit (from the old calendar)":c.source==="manual"?"Date typed in":c.result?LPCBait.RES[c.result]:"Done, nothing recorded";
+    var where=LPCBait.counts(c).total?LPCBait.stationLine(c):c.which_stations?"Stations: "+c.which_stations:"",n2=LPCBait.counts(c);
+    h+='<div class="row"><div class="grow"><b>'+fmt(c.result||c.source!=="visit"?c.check_date:visitDate(c))+": "+esc(title)+'</b>'+(c.checked_by?'<span class="sub">'+esc(staffName(c.checked_by))+'</span> ':"")+
+      (where?'<div class="sub">'+esc(where)+'</div>':"")+
+      (c.ticks||[]).map(function(k){return '<span class="chip">'+esc(LPCBait.TICKS[k]||k)+'</span>';}).join("")+(c.notes?'<div class="sub pre">'+esc(c.notes)+'</div>':"")+
+      (c.result&&c.source==="visit"?'<div class="acts"><button class="btn sm" data-a="report" data-id="'+c.id+'">Service report</button>'+(n2.replaced+n2.active||(c.ticks||[]).indexOf("added")>=0?'<a class="btn sm" href="'+esc(recordHref(s,c))+'">Service record</a>':"")+'</div>':"")+'</div></div>';
+  });
+  $("app").innerHTML=h+'</div></div>';
+}
+function recordHref(s,c){
+  var j=bk(c);
+  return LPCJob.recordsHref({id:(j&&j.job_id)||("bait-"+c.id),client:{name:s.client_name},address:s.address,services:[{type:"Trelona/Nemesis Baiting"}],job_date:c.check_date},"baits");
+}
+function openSite(id,keep){S.view={type:"site",id:id};render();if(!keep)window.scrollTo(0,0);}
+
+/* ---------- service report (nothing is sent from here: Share or save PDF opens the phone's own sheet) ---------- */
+function renderReport(){
+  var c=S.checks.find(function(x){return x.id===S.view.id;}),s=c&&site(c.site_id);
+  if(!c||!s){S.view=null;render();return;}
+  var st=(c.station_results||[]),active=st.filter(function(x){return x.r==="active";}).map(function(x){return x.n;});
+  var found=c.result==="no_access"?"We couldn't get access to the stations on this visit.":c.result==="active"?"Termite activity found"+(active.length?" in station"+(active.length===1?" ":"s ")+active.join(", "):"")+".":"No termite activity found in the stations checked.";
+  var bait=st.filter(function(x){return x.r==="replaced"||x.r==="active";}).length;
+  var h='<div class="wrap"><header><h1>Service report</h1><button class="btn sm" data-a="site" data-id="'+s.id+'">Back</button></header><div class="rep">'+
+    '<img src="logo/logo-horizontal.svg" alt="Lighthouse Pest Control"><h2>Termite bait station check</h2><table>'+
+    '<tr><th>Site</th><td>'+esc(s.address)+'</td></tr><tr><th>Client</th><td>'+esc(s.client_name)+'</td></tr><tr><th>Date</th><td>'+fdate(c.check_date)+'</td></tr>'+
+    (c.checked_by&&staffName(c.checked_by)?'<tr><th>Checked by</th><td>'+esc((S.staff.find(function(p){return p.id===c.checked_by;})||{}).name)+'</td></tr>':"")+
+    '<tr><th>System</th><td>'+esc(s.system)+'</td></tr>'+(st.length?'<tr><th>Stations</th><td>'+st.length+(bait?", fresh bait in "+bait:"")+'</td></tr>':"")+'</table>'+
+    '<div class="found">'+esc(found)+'</div>';
+  if(st.length)h+='<table><tr><th>Station</th><th>Result</th></tr>'+st.map(function(x){return '<tr><td>'+esc(x.n)+'</td><td>'+esc(LPCBait.KIND_LONG[x.r]||x.r)+'</td></tr>';}).join("")+'</table>';
+  var extra=(c.ticks||[]).filter(function(k){return ["added","baited_active","missed"].indexOf(k)<0;});
+  if(extra.length)h+='<p>'+esc(extra.map(function(k){return LPCBait.TICKS[k]||k;}).join(". "))+'.</p>';
+  if(c.notes)h+='<p class="pre"><b>Notes</b><br>'+esc(c.notes)+'</p>';
+  h+='<p style="margin-top:10px">Next check around '+dt(addDays(c.check_date,EVERY)).toLocaleDateString("en-AU",{month:"long",year:"numeric"})+'.</p>'+
+    '<p class="sub" style="margin-top:12px">This covers the bait stations only, not a full termite inspection.</p>'+
+    '<p class="sub" style="margin-top:12px">Lighthouse Pest Control · (02) 6685 6061 · mitch@lighthousepest.com.au · lighthousepest.com.au</p></div>'+
+    '<div class="acts grow noprint"><button class="btn pri" data-a="print">Share or save PDF</button></div></div>';
+  $("app").innerHTML=h;
+  document.title="Bait check "+street(s.address)+" "+fdate(c.check_date).replace(/\//g,"-");
+}
+
+/* ---------- add or edit a site ---------- */
 function renderEdit(){
-  var s=S.edit,isNew=!s.id;
+  var s=S.view.draft,isNew=!s.id;
   function f(k,label,type,cls){return '<div class="'+(cls||"")+'"><label>'+label+'</label><input id="f_'+k+'" type="'+(type||"text")+'" value="'+esc(s[k])+'"></div>';}
-  function sel(k,label,opts){return '<div><label>'+label+'</label><select id="f_'+k+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(s[k])===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></div>';}
+  function sel(k,label,opts,cls){return '<div class="'+(cls||"")+'"><label>'+label+'</label><select id="f_'+k+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(s[k]||"")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></div>';}
   var h='<div class="wrap"><header><h1>'+(isNew?"Add bait site":esc(street(s.address)))+'</h1><button class="btn sm" data-a="close">Back</button></header><div class="card"><div class="form">'+
     f("client_name","Client","text","full")+f("address","Address (street, suburb)","text","full")+f("suburb","Suburb")+sel("system","System",[["Nemesis","Nemesis"],["Trelona","Trelona"],["Other","Other"]])+
-    sel("status","Round",[["active","On the round"],["held","Held off"],["stopped","Stopped"]])+f("run","Run number","number")+f("period_start","Maintenance from","date")+f("period_end","Maintenance to","date")+f("invoice_no","Invoice")+f("stations","How many stations","number")+
-    f("contact_name","First name for texts")+f("mobile","Mobile","tel")+'<div class="full"><label class="tick"><input type="checkbox" id="f_auto_text"'+(s.auto_text?" checked":"")+'> Text this client after a clean check</label></div>'+
+    sel("status","Round",[["active","On the round"],["held","Held off"],["stopped","Stopped"]])+f("run","Run number","number")+f("stations","How many stations","number")+
+    sel("access_mode","Getting in",[["","Not said"],["knock",ACCESS.knock],["contact",ACCESS.contact],["code",ACCESS.code]],"full")+
+    '<div class="full"><label>Access details (gate, codes, dog, where to park)</label><textarea id="f_access_notes">'+esc(s.access_notes)+'</textarea></div>'+
+    f("contact_name","First name for texts")+f("mobile","Mobile","tel")+
+    f("period_start","Maintenance from","date")+f("period_end","Maintenance to","date")+f("invoice_no","Invoice")+
+    (S.master?'<div class="full"><label class="tick"><input type="checkbox" id="f_auto_text"'+(s.auto_text?" checked":"")+'> Text this client after a clean check</label></div>':"")+
     '<div class="full"><label>Notes</label><textarea id="f_notes">'+esc(s.notes)+'</textarea></div></div>'+(s.period_source?'<div class="sub">Dates from: '+esc(s.period_source)+'</div>':"")+
-    '<div class="acts"><button class="btn pri" data-a="save">Save site</button></div></div>';
-  if(!isNew){
-    var list=checksFor(s.id).filter(function(c){return c.result||(c.job&&c.job.status!=="cancelled");});
-    h+='<div class="card"><h2>Checks</h2>'+(list.length?"":'<div class="sub">None yet.</div>');
-    list.forEach(function(c){
-      h+='<div class="row"><div class="grow"><b>'+fmt(c.result?c.check_date:c.job.job_date)+": "+esc(c.result?RES[c.result]:c.job.status==="done"?"Done, no record":"Booked")+'</b>'+(c.ticks||[]).map(function(k){return '<span class="chip">'+esc(TICKS[k]||k)+'</span>';}).join("")+
-        (c.which_stations?'<div class="sub">Stations: '+esc(c.which_stations)+'</div>':"")+(c.notes?'<div class="sub">'+esc(c.notes)+'</div>':"")+'</div></div>';
-    });
-    h+='</div>';
-  }
-  $("app").innerHTML=h+'</div>';
+    '<div class="acts"><button class="btn pri" data-a="save">Save site</button></div></div></div>';
+  $("app").innerHTML=h;
 }
-/* ---------- actions ---------- */
+
+/* ---------- database ---------- */
 function ok(r){if(r.error)throw r.error;return r.data;}
 async function reload(){
   var r=await Promise.all([
     S.sb.from("staff").select("id,name,role,active"),
     S.sb.from("bait_sites").select("*"),
-    S.sb.from("bait_checks").select("*, job:jobs(id,job_date,start_time,status,staff_id)").order("created_at",{ascending:false}).limit(1000),
-    S.sb.from("bait_settings").select("*").eq("id",1).maybeSingle()]);
-  S.staff=ok(r[0]);S.sites=ok(r[1]);S.checks=ok(r[2]);S.set=ok(r[3])||{texts_live:false,texts_paused:false,template:""};
-  render();
+    S.sb.from("bait_checks").select("*").order("created_at",{ascending:false}).limit(2000),
+    S.sb.rpc("bait_bookings"),
+    S.sb.from("bait_site_files").select("*").order("created_at"),
+    S.sb.from("bait_log").select("*").order("created_at",{ascending:false}).limit(300),
+    S.master?S.sb.from("bait_settings").select("*").eq("id",1).maybeSingle():Promise.resolve({data:null})]);
+  S.staff=ok(r[0]);S.sites=ok(r[1]);S.checks=ok(r[2]);
+  S.jobs={};ok(r[3]).forEach(function(j){S.jobs[j.check_id]=j;});
+  S.files=ok(r[4]);S.logs=ok(r[5]);S.set=ok(r[6]);
+  S.mode=await LPCBait.textMode(S.sb);
+  S.offline=0;
+  try{localStorage.setItem(CACHE,JSON.stringify({at:Date.now(),me:S.me,staff:S.staff,sites:S.sites,checks:S.checks,jobs:S.jobs,files:S.files,logs:S.logs}));}catch(e){}
 }
+function fromCache(){
+  try{var c=JSON.parse(localStorage.getItem(CACHE)||"null");if(!c||!c.sites)return false;
+    S.me=c.me;S.master=!!(c.me&&c.me.role==="master");S.staff=c.staff;S.sites=c.sites;S.checks=c.checks;S.jobs=c.jobs||{};S.files=c.files||[];S.logs=c.logs||[];S.offline=c.at;return true;}catch(e){return false;}
+}
+async function refresh(){await reload();render();}
 async function saveSite(){
-  var s=S.edit,p={};
-  ["client_name","address","suburb","system","status","run","period_start","period_end","invoice_no","stations","contact_name","mobile","notes"].forEach(function(k){var v=$("f_"+k).value.trim();p[k]=v===""?null:v;});
-  p.auto_text=$("f_auto_text").checked;
+  var s=S.view.draft,p={};
+  ["client_name","address","suburb","system","status","run","period_start","period_end","invoice_no","stations","contact_name","mobile","notes","access_mode","access_notes"].forEach(function(k){var v=$("f_"+k).value.trim();p[k]=v===""?null:v;});
+  if(S.master)p.auto_text=$("f_auto_text").checked;
   if(!p.client_name||!p.address){toast("Client and address are needed.",true);return;}
   if(p.run)p.run=+p.run;if(p.stations)p.stations=+p.stations;
   if(p.period_start&&!p.period_end){var d=dt(p.period_start);d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);p.period_end=ymd(d);}
-  if(p.period_start!==s.period_start||p.period_end!==s.period_end)p.period_source="entered";
-  if(s.id){ok(await S.sb.from("bait_sites").update(p).eq("id",s.id).select("id").single());}
-  else{
-    var found=ok(await S.sb.from("clients").select("id").ilike("name",p.client_name.replace(/[%_\\]/g,"\\$&")).limit(1));
-    if(found.length)p.client_id=found[0].id;
-    else{p.client_id=p.client_name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+Date.now().toString(36).slice(-4);
-      ok(await S.sb.from("clients").insert({id:p.client_id,name:p.client_name,phone:p.mobile,street:street(p.address),suburb:p.suburb,source:"calendar"}));}
-    p.run_order=999;
-    ok(await S.sb.from("bait_sites").insert(p));
-  }
-  S.edit=null;await reload();toast("Saved");
+  if((p.period_start||null)!==(s.period_start||null)||(p.period_end||null)!==(s.period_end||null))p.period_source="entered";
+  var id=s.id;
+  if(id){ok(await S.sb.from("bait_sites").update(p).eq("id",id).select("id").single());}
+  else id=ok(await S.sb.rpc("bait_add_site",{p:p}));
+  await reload();openSite(id);toast("Saved");
 }
 async function move(id,dir){
   var s=site(id),list=inRun(s.run),i=list.findIndex(function(x){return x.id===id;}),j=i+dir;
@@ -218,7 +370,7 @@ async function book(r){
   var d=$("d"+r).value,who=$("w"+r).value,tm=$("t"+r).value;
   if(!d||!who||!tm){toast("Pick a date, person and start time.",true);return;}
   if(d<today()){toast("That date has gone.",true);return;}
-  var list=inRun(r).filter(function(s){return !booking(s.id);});
+  var list=inRun(r).filter(function(s){return !openBooking(s.id);});
   var a=+tm.slice(0,2)*60+ +tm.slice(3,5),end=a+STEP*(list.length-1)+LEN;
   if(end>1440){toast("Start earlier, that runs past midnight.",true);return;}
   var busy=ok(await S.sb.from("jobs").select("start_time,duration_min,address,status").eq("job_date",d).eq("staff_id",who).neq("status","cancelled"));
@@ -228,31 +380,122 @@ async function book(r){
   if([0,6].indexOf(dt(d).getDay())>=0)msg+="\n\nThat's a weekend.";
   if(clash.length)msg+="\n\nClashes with jobs already booked:\n"+clash.map(function(j){return "  "+j.start_time.slice(0,5)+" "+(j.address||"");}).join("\n");
   if(!confirm(msg))return;
-  var made=0;
-  try{
-    for(var i=0;i<list.length;i++){
-      var s=list[i],m=a+i*STEP;
-      var job=ok(await S.sb.from("jobs").insert({client_id:s.client_id,staff_id:who,job_date:d,start_time:String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+":00",duration_min:LEN,service_type:SERVICE,services:[{type:SERVICE}],address:s.address,
-        notes:"Quarterly bait check ("+s.system+")."+(s.stations?" "+s.stations+" stations.":""),status:"booked"}).select("id").single());
-      var c=await S.sb.from("bait_checks").insert({site_id:s.id,job_id:job.id,check_date:d});
-      if(c.error){await S.sb.from("jobs").delete().eq("id",job.id);throw c.error;}
-      made++;
-    }
-    toast(made+" checks booked for "+name+" on "+fmt(d));
-  }catch(e){toast("Booked "+made+" of "+list.length+". "+(e.message||"Something went wrong."),true);}
-  await reload();
+  var made=ok(await S.sb.rpc("bait_book",{p_sites:list.map(function(s){return s.id;}),p_staff:who,p_date:d,p_start:tm+":00",p_step:STEP,p_len:LEN}));
+  await refresh();toast((made&&made.made!=null?made.made:list.length)+" checks booked for "+name+" on "+fmt(d));
 }
+async function unbook(id){
+  var b=openBooking(id),s=site(id);if(!b)return;
+  if(!confirm("Take the "+fmt(b.job.job_date)+" bait check for "+street(s.address)+" off the calendar?"))return;
+  ok(await S.sb.rpc("bait_unbook",{p_job:b.job.job_id}));await refresh();toast("Taken off the calendar");
+}
+async function doCheck(id){
+  var s=site(id),b=openBooking(id);
+  var r=await LPCBait.open({sb:S.sb,site:s,check:b?b.check:null,jobId:b?b.job.job_id:null,date:today(),markDone:true,mode:S.mode});
+  if(!r)return;
+  await reload();openSite(id,true);toast(r.msg);
+}
+async function logIt(kind){
+  var s=site(S.view.id),note=prompt(kind==="note"?"Note for "+street(s.address):"Anything to add? (you can leave it empty)","");
+  if(note===null)return;
+  note=note.trim();
+  if(kind==="note"&&!note)return;
+  ok(await S.sb.from("bait_log").insert({site_id:s.id,kind:kind,note:note||null}));
+  await reload();openSite(s.id,true);toast("Logged");
+}
+async function setDate(){
+  var s=site(S.view.id),d=$("manual").value;
+  if(!d){toast("Pick the date first.",true);return;}
+  if(d>today()){toast("That date hasn't happened yet.",true);return;}
+  ok(await S.sb.from("bait_checks").insert({site_id:s.id,check_date:d,source:"manual",checked_by:S.me.id}));
+  await reload();openSite(s.id,true);toast("Saved. No text goes for a typed-in date.");
+}
+
+/* ---------- site plans: kept on this phone once opened ---------- */
+function planKey(path){return location.origin+"/__bait-plan__/"+path;}
+async function planBlob(f){
+  var c=null,blob=null;
+  try{c=await caches.open(PLANS);var hit=await c.match(planKey(f.path));if(hit)blob=await hit.blob();}catch(e){}
+  if(blob)return blob;
+  var r=await S.sb.storage.from("bait-plans").download(f.path);
+  if(r.error)throw new Error("Couldn't get the plan. Check you've got signal.");
+  blob=r.data;
+  try{if(c)await c.put(planKey(f.path),new Response(blob,{headers:{"Content-Type":f.mime||blob.type}}));}catch(e){}
+  return blob;
+}
+function closeViewer(){var v=$("viewer");if(v){URL.revokeObjectURL(v.dataset.url);v.remove();}}
+async function openPlan(id){
+  var f=S.files.find(function(x){return x.id===id;});if(!f)return;
+  var blob=await planBlob(f),pdf=/pdf/i.test(f.mime||blob.type);
+  var url=URL.createObjectURL(blob.type?blob:new Blob([blob],{type:f.mime}));
+  closeViewer();
+  var v=document.createElement("div");v.id="viewer";v.dataset.url=url;
+  v.innerHTML='<div class="bar"><button class="btn sm" data-a="closeview">Close</button>'+(pdf?'<a class="btn sm" href="'+url+'" target="_blank" rel="noopener">Open all pages</a>':"")+
+    '</div><div class="stage">'+(pdf?'<iframe title="Site plan" src="'+url+'"></iframe>':'<img alt="Site plan" src="'+url+'">')+'</div>';
+  document.body.appendChild(v);
+}
+function shrink(file){
+  return new Promise(function(done,fail){
+    var img=new Image(),url=URL.createObjectURL(file);
+    img.onload=function(){
+      var k=Math.min(1,2400/Math.max(img.width,img.height)),c=document.createElement("canvas");
+      c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b){b?done(b):fail(new Error("Couldn't read that photo."));},"image/jpeg",0.85);
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);fail(new Error("Couldn't read that photo."));};
+    img.src=url;
+  });
+}
+async function addPlan(file){
+  var s=site(S.view.id),pdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name);
+  if(!pdf&&!/^image\//.test(file.type)){toast("A photo or a PDF only.",true);return;}
+  toast("Saving the plan...");
+  var blob=pdf?file:await shrink(file),mime=pdf?"application/pdf":"image/jpeg";
+  if(blob.size>15e6){toast("That file is too big (15 MB at most).",true);return;}
+  var path=s.id+"/"+Date.now()+(pdf?".pdf":".jpg"),name=pdf?(file.name||"plan.pdf"):"plan "+fdate(today()).replace(/\//g,"-");
+  var u=await S.sb.storage.from("bait-plans").upload(path,blob,{contentType:mime});
+  if(u.error)throw u.error;
+  var ins=await S.sb.from("bait_site_files").insert({site_id:s.id,path:path,name:name,mime:mime});
+  if(ins.error){await S.sb.storage.from("bait-plans").remove([path]);throw ins.error;}
+  try{var c=await caches.open(PLANS);await c.put(planKey(path),new Response(blob,{headers:{"Content-Type":mime}}));}catch(e){}
+  await reload();openSite(s.id,true);toast("Plan saved");
+}
+async function removePlan(id){
+  var f=S.files.find(function(x){return x.id===id;});
+  if(!f||!confirm("Remove this site plan for both of you?"))return;
+  ok(await S.sb.from("bait_site_files").delete().eq("id",id).select("id"));
+  try{await S.sb.storage.from("bait-plans").remove([f.path]);}catch(e){}
+  try{(await caches.open(PLANS)).delete(planKey(f.path));}catch(e){}
+  await reload();openSite(S.view.id,true);
+}
+
+/* ---------- actions ---------- */
 async function act(el){
-  var a=el.getAttribute("data-a"),id=el.getAttribute("data-id");
-  if(a==="tab"){S.tab=el.getAttribute("data-v");render();}
-  else if(a==="add"){S.edit={system:"Nemesis",status:"active",auto_text:true};render();window.scrollTo(0,0);}
-  else if(a==="edit"){S.edit=Object.assign({},site(id));render();window.scrollTo(0,0);}
-  else if(a==="close"){S.edit=null;render();}
+  var a=el.getAttribute("data-a"),id=el.getAttribute("data-id"),v=el.getAttribute("data-v");
+  if(a==="tab"){S.tab=v;render();}
+  else if(a==="add"){S.view={type:"edit",draft:{system:"Nemesis",status:"active",auto_text:true}};render();window.scrollTo(0,0);}
+  else if(a==="open")openSite(id);
+  else if(a==="site"){document.title="Bait Tracker";openSite(id);}
+  else if(a==="edit"){S.view={type:"edit",draft:Object.assign({},site(id))};render();window.scrollTo(0,0);}
+  else if(a==="close"){var d=S.view.draft;if(d&&d.id)openSite(d.id);else{S.view=null;render();}}
+  else if(a==="back"){if((S.from==="cal"||S.from==="week")&&history.length>1){history.back();return;}S.view=null;render();window.scrollTo(0,0);}
+  else if(a==="closeview")closeViewer();
+  else if(a==="logout"){await S.sb.auth.signOut({scope:"local"});try{localStorage.removeItem(CACHE);await caches.delete(PLANS);}catch(e){}login();}
+  else if(a==="print")window.print();
+  else if(a==="report"){S.view={type:"report",id:id};render();window.scrollTo(0,0);}
+  else if(a==="plan")await openPlan(id);
+  else if(S.offline)toast("No signal. That needs to be online.",true);
   else if(a==="save")await saveSite();
   else if(a==="up"||a==="down")await move(id,a==="up"?-1:1);
   else if(a==="book")await book(+el.getAttribute("data-r"));
-  else if(a==="handled"){ok(await S.sb.from("bait_checks").update({text_status:"handled"}).eq("id",id).select("id"));await reload();}
-  else if(a==="savetpl"){var v=$("tpl").value.trim();if(!v){toast("The message is empty.",true);return;}ok(await S.sb.from("bait_settings").update({template:v}).eq("id",1).select("id"));await reload();toast("Message saved");}
+  else if(a==="unbook")await unbook(id);
+  else if(a==="check")await doCheck(id);
+  else if(a==="log")await logIt(v);
+  else if(a==="manual")await setDate();
+  else if(a==="unplan")await removePlan(id);
+  else if(a==="handled"){ok(await S.sb.rpc("bait_text_handled",{p_check:id}));await refresh();}
+  else if(a==="savetpl"){var t=$("tpl").value.trim();if(!t){toast("The message is empty.",true);return;}ok(await S.sb.from("bait_settings").update({template:t}).eq("id",1).select("id"));await refresh();toast("Message saved");}
 }
 document.addEventListener("click",async function(ev){
   var el=ev.target.closest("[data-a]");if(!el||S.busy)return;
@@ -261,14 +504,39 @@ document.addEventListener("click",async function(ev){
   S.busy=false;el.disabled=false;
 });
 document.addEventListener("input",function(ev){
-  if(ev.target.id==="q"){S.q=ev.target.value;var p=ev.target.selectionStart;render();$("q").focus();$("q").setSelectionRange(p,p);}
+  if(ev.target.id==="q"){S.q=ev.target.value;$("list").innerHTML=sitesList();}
 });
 document.addEventListener("change",async function(ev){
-  var id=ev.target.id;if(id!=="live"&&id!=="paused")return;
+  var id=ev.target.id;
+  if(id==="planfile"){
+    var f=ev.target.files&&ev.target.files[0];if(!f)return;
+    try{await addPlan(f);}catch(e){toast(e.message||"The plan didn't save. Check you're online.",true);}
+    return;
+  }
+  if(id!=="live"&&id!=="paused")return;
   var on=ev.target.checked;
   if(id==="live"&&on&&!confirm("Start sending real texts to clients after clean checks?")){ev.target.checked=false;return;}
-  try{ok(await S.sb.from("bait_settings").update(id==="live"?{texts_live:on}:{texts_paused:on}).eq("id",1).select("id"));await reload();}catch(e){toast(e.message,true);}
+  try{ok(await S.sb.from("bait_settings").update(id==="live"?{texts_live:on}:{texts_paused:on}).eq("id",1).select("id"));await refresh();}catch(e){toast(e.message,true);}
 });
+
+/* ---------- opened from a bait job on the calendar or Week Book: baits.html?job=..&show=plan|access&from=cal|week ---------- */
+async function fromLink(){
+  var q=new URLSearchParams(location.search),job=q.get("job"),id=q.get("site"),show=q.get("show");
+  if(!job&&!id)return false;
+  S.from=q.get("from")||"";
+  if(!id){
+    var hit=S.checks.find(function(c){var j=bk(c);return j&&j.job_id===job;});
+    if(hit)id=hit.site_id;
+    else if(!S.offline){var l=await S.sb.rpc("bait_link_job",{p_job:job});if(!l.error&&l.data){id=l.data;await reload();}}
+  }
+  try{history.replaceState(null,"",location.pathname);}catch(e){}
+  if(!id||!site(id)){toast("No bait site matches that job's address. Add it with + Add site.",true);return false;}
+  openSite(id);
+  if(show){var card=$("c-"+show);if(card)card.scrollIntoView();}
+  if(show==="plan"&&filesFor(id).length===1){try{await openPlan(filesFor(id)[0].id);}catch(e){toast(e.message,true);}}
+  return true;
+}
+
 /* ---------- sign in ---------- */
 function note(title,text){$("app").innerHTML='<div class="lg"><h1>'+esc(title)+'</h1><p>'+esc(text)+'</p><p><a href="home.html">Back to Home</a></p></div>';}
 function login(){
@@ -283,12 +551,13 @@ async function start(session){
   if(!session){login();return;}
   try{
     var me=ok(await S.sb.from("staff").select("id,name,role,active").eq("id",session.user.id).maybeSingle());
-    if(!me||me.role!=="master"||!me.active){note("This page is for Mitch","Your bait checks are in the Job Calendar.");return;}
-    S.me=me;await reload();
+    if(!me||!me.active){note("Not for this login","Ask Mitch to switch your staff login on.");return;}
+    S.me=me;S.master=me.role==="master";await reload();
   }catch(e){
-    if(/bait_(sites|checks|settings)/.test(e.message||""))note("One step to go","Run 52_bait_tracker.sql in Supabase, then reload this page.");
-    else note("Couldn't load",e.message||"Check you're online, then reload.");
+    if(/bait_(bookings|site_files|log)|schema cache/i.test(e.message||"")){note("One step to go","The shared Bait Tracker database update (56) hasn't been run yet.");return;}
+    if(!fromCache()){note("Couldn't load",e.message||"Check you're online, then reload.");return;}
   }
+  if(!await fromLink())render();
 }
 (function(){
   var c=window.LPC_SUPABASE;

@@ -2,13 +2,15 @@
 """Bait check texts. Runs on Mitch's Mac every few minutes (LaunchAgent com.lighthouse.bait-texts).
 
 Sends the "we've checked your bait stations" text from Mitch's number for checks the database has queued (bait_checks.text_status='queued', see
-52_bait_tracker.sql). Rules: only after the calendar job is marked done, 10 minutes after, weekdays 7am to 6pm, once per check, never to a number on
-the Job Book stop list, and only for real when "Send for real" is ticked in the Bait Tracker (otherwise it just records what it would have sent).
+52_bait_tracker.sql). Rules: only after the calendar job is marked done, 10 minutes after, weekdays 7am to 6pm, once per check, never to anyone on
+a stop list (the Job Book's, by client, or Lighthouse Quarterly's stop_list.csv, by mobile; if either can't be read the text is held), and only for real
+when "Send for real" is ticked in the Bait Tracker (otherwise it just records what it would have sent).
 Signs in the same way as pull_inbox.py (password in the Keychain, never in a file).
 
   python3 bait_texts.py           normal run
   python3 bait_texts.py --dry     show what it would do, change nothing, send nothing
 """
+import csv
 import datetime as dt
 import json
 import os
@@ -27,7 +29,8 @@ HOLD_MIN = 10
 TOO_OLD_DAYS = 3
 HOME = pathlib.Path.home()
 CHAT_DB = HOME / "Library" / "Messages" / "chat.db"
-STOPLIST = pathlib.Path(__file__).resolve().parent.parent / "jobbook-data" / "stoplist.json"
+STOPLIST = pathlib.Path(__file__).resolve().parent.parent / "jobbook-data" / "stoplist.json"   # by client id
+STOPCSV = HOME / "Documents" / "Lighthouse Quarterly" / "stop_list.csv"                       # by mobile
 LOG = HOME / "Library" / "Logs" / "lpc-bait-texts.log"
 
 SCRIPT = '''on run argv
@@ -62,13 +65,22 @@ def compose(template, site, staff):
             .replace("{street}", site.get("address", "").split(",")[0].strip()))
 
 
-def on_stoplist(mobile):
+def norm_mobile(v):
+    n = re.sub(r"\D", "", v or "")
+    return "0" + n[2:] if n.startswith("61") else n
+
+
+def stop_reason(mobile, client_id=None):
+    """Why this text must not go, or None. Fails safe: a list that can't be read holds the text."""
     try:
-        text = STOPLIST.read_text(encoding="utf-8")
-    except OSError:
-        return False
-    pattern = r"[\s\-]?".join(mobile[1:])
-    return re.search(r"(?:\+?61|0)[\s\-]?" + pattern, text) is not None
+        rows = json.loads(STOPLIST.read_text(encoding="utf-8"))["rows"]
+        with open(STOPCSV, newline="", encoding="utf-8-sig") as f:
+            numbers = {norm_mobile(r["mobile"]) for r in csv.DictReader(f)}
+    except (OSError, ValueError, KeyError, TypeError):
+        return "Couldn't check the stop list. Send it yourself if wanted."
+    if (client_id and client_id in rows) or norm_mobile(mobile) in numbers:
+        return "On the stop list."
+    return None
 
 
 def sent_state(to, body, since):
@@ -145,7 +157,7 @@ def run(db, dry=False, now=None, sender=send_text):
     utc = dt.datetime.now(dt.timezone.utc)
     cutoff = (utc - dt.timedelta(minutes=HOLD_MIN)).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows = db.get("bait_checks?text_status=eq.queued&done_at=lt." + urllib.parse.quote(cutoff) +
-                  "&select=id,done_at,text_to,result,job:jobs(status),site:bait_sites(contact_name,address,auto_text,status),staff:staff(name,role)")
+                  "&select=id,done_at,text_to,result,job:jobs(status),site:bait_sites(contact_name,address,auto_text,status,client_id),staff:staff(name,role)")
     out = []
     for c in rows:
         site, job, to = c.get("site") or {}, c.get("job") or {}, c.get("text_to") or ""
@@ -160,8 +172,8 @@ def run(db, dry=False, now=None, sender=send_text):
             hold = "Not set to send by itself."
         elif utc - done_at > dt.timedelta(days=TOO_OLD_DAYS):
             hold = "Waited too long to send. Send it yourself if still wanted."
-        elif on_stoplist(to):
-            hold = "On the stop list."
+        else:
+            hold = stop_reason(to, site.get("client_id"))
         if dry:
             log("DRY %s: %s" % (street, "hold, " + hold if hold else body))
         elif hold:

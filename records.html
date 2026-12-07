@@ -278,7 +278,7 @@ let UI={};           // little UI toggles (edit mode, add-product box...)
 let BASE="";         // snapshot of the form the last time it was "clean" (customer just picked, record loaded, or saved)
 let LEAVING=false;   // set once the badge's "Leave without saving?" has been answered yes, so the browser doesn't ask a second time
 let FROM_CAL=false;  // opened from a job (calendar, My Day or Week Book), so there is a Back button to there (otherwise Home)
-const BACKS={cal:["calendar.html","Back to calendar"],day:["day.html","Back to My Day"],week:["week.html","Back to Week Book"]};
+const BACKS={cal:["calendar.html","Back to calendar"],day:["day.html","Back to My Day"],week:["week.html","Back to Week Book"],baits:["baits.html","Back to Bait Tracker"]};
 let BACK="cal";
 function setBack(from){
   if(!BACKS[from]) return;

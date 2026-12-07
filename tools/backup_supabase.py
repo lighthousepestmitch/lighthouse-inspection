@@ -70,7 +70,7 @@ PARTIAL_PREFIX = ".partial_"
 PARTIAL_MARKER = ".lpc-backup-partial"
 LOCK_NAME = ".backup.lock"
 
-# Built from the SQL files in ~/lighthouse-supabase (01, 04, 08, 09, 14, 49, 52, 54). name, sort columns (the primary key), page size.
+# Built from the SQL files in ~/lighthouse-supabase (01, 04, 08, 09, 14, 49, 52, 54, 56). name, sort columns (the primary key), page size.
 # Small page sizes on the tables that hold big JSON so one page never gets huge.
 TABLES = [
     ("staff", "id", 1000),
@@ -98,8 +98,11 @@ TABLES = [
     ("bait_sites", "id", 1000),
     ("bait_checks", "id", 1000),
     ("bait_settings", "id", 1000),
+    # added 2026-12-07 (SQL 56, shared Bait Tracker)
+    ("bait_site_files", "id", 1000),
+    ("bait_log", "id", 1000),
 ]
-BUCKETS = ["job-photos", "inspection-photos"]
+BUCKETS = ["job-photos", "inspection-photos", "bait-plans"]
 
 # Links that are real database rules (foreign keys). An orphan here is a genuine problem.
 # (child table, child column, parent table, parent column)

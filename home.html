@@ -49,7 +49,7 @@ label.t.done span{text-decoration:line-through;color:var(--ink2)}
 <a class="b" href="calendar.html" data-tile="calendar"><b>Job Calendar</b><span>Who is where, when</span></a>
 <a class="b" href="day.html" data-tile="day" data-master hidden><b>My Day</b><span>Where next, ring, directions</span></a>
 <a class="b" href="week.html" data-tile="week" data-master hidden><b>Week Book</b><span>Free times, pencil in</span></a>
-    <a class="b" href="baits.html" data-tile="baits" data-master hidden><b>Bait Tracker</b><span>Runs, checks, texts</span></a>
+    <a class="b" href="baits.html" data-tile="baits"><b>Bait Tracker</b><span>Runs, checks, site plans</span></a>
 <a class="b" href="index.html" data-tile="capture"><b>Inspection Capture</b><span>Termite inspection</span></a>
 <a class="b" href="records.html" data-tile="records"><b>Service Records</b><span>Pesticide records</span></a>
 <a class="b" href="guides/index.html" data-tile="guides"><b>Field Guides</b><span>Job steps and checklists</span></a>
@@ -75,7 +75,7 @@ label.t.done span{text-decoration:line-through;color:var(--ink2)}
    This sits above the other scripts so it runs before the login library loads, and the master-only bits start hidden. */
 (function(){
   var KEY="lpc_role";
-  var TECH=["calendar","capture","hours","review","records","guides","sds"];                   // the field view, most used first
+  var TECH=["calendar","capture","baits","hours","review","records","guides","sds"];                   // the field view, most used first
   var MASTER=["day","week","baits","capture","calendar","hours","review","jobbook","rates","sds","guides","records"];       // Mitch's view: the usual order, Field Guides beside SDS Sheets
   function role(){try{return localStorage.getItem(KEY)||"";}catch(e){return "";}}
   function apply(){
