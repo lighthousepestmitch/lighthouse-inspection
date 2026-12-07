@@ -146,6 +146,11 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .btn:disabled{opacity:.5}
 a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .btns.stack{flex-direction:column}.btns.stack .btn{flex:none}
+.btn.q{border-color:#C62828;color:#C62828;font-size:.92rem}.btn.q[aria-pressed="true"]{background:#C62828;color:#fff}
+.xl{display:block;margin:12px 0 4px;font-size:.85rem;font-weight:700;color:var(--ink2)}
+.xi{width:100%;min-height:48px;border:1.5px solid var(--ink2);border-radius:12px;padding:10px 12px;background:#fff;color:#111;font-size:16px}
+textarea.xi{min-height:72px;resize:vertical}
+.xs{margin:4px 0 0;font-size:.8rem;color:var(--ink2)}
 .kv{display:grid;grid-template-columns:84px 1fr;gap:4px 8px;margin-top:8px}
 .kv dt{color:var(--ink2);font-size:.85rem}.kv dd{margin:0;word-break:break-word}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;display:none;font-size:.95rem}
@@ -159,7 +164,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 <div id="app"><div class="wrap"><p style="padding:30px 0;color:#4B5B57">Opening the week...</p></div></div>
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
-<script src="lpc-jobextras.js?v=1"></script>   <!-- report links and the quote words, matching the Job Calendar -->
+<script src="lpc-jobextras.js?v=2"></script>   <!-- report links, quote words, quote note and bait box wheel, matching the Job Calendar -->
 <script src="lpc-sw-banner.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
@@ -168,7 +173,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-07b";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-07c";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -177,11 +182,11 @@ var SS_BACK="lpc_week_back";      // the day being looked at, kept while a repor
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var LS_WHO="lpc_week_who",LS_DRAFT="lpc_week_draft";
 var FIELDS=["name","phone","email","job","address","notes"];
-var JOB_COLS="id,job_date,start_time,duration_min,staff_id,status,service_type,address,notes,services,proposal_barrier,proposal_baiting,client:clients(name)";
+var JOB_COLS="*, client:clients(name)";      // (every column, so the quote note comes along once the 55 database update is in)
 function quoteOf(j){return window.LPCJob?window.LPCJob.quoteText(j):"";}
 var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],ws:"",who:"both",view:"day",day:"",jump:true,keep:null,from:"",to:"",loaded:false,err:"",starting:false,draft:null};
 var LS_VIEW="lpc_week_view",PPM=0.85;      // PPM: pixels a minute in the Week view (0.85 = 51px an hour, 7am to 5pm is 510px: tall enough for a suburb to read down a block)
-var SH=null,toastT=0,lastVis=0;
+var SH=null,toastT=0,lastVis=0,JV=null;      // JV: the booked job the sheet is showing (its quote note and bait boxes save themselves)
 
 /* ---------- small helpers ---------- */
 function $(id){return document.getElementById(id);}
@@ -523,7 +528,7 @@ function blockHtml(e,col,ds){
     if(isTodo(j)){cls+=" todo";lines=[["m",noteLine(j.notes)||"To do"],["s","To do"]];}
     else lines=[["m",ad||cn||"No client"],["s",ad?cn:""],["s",shortSvc(j.service_type)]];
     if(j.status==="done")cls+=" done";
-    if(qt){cls+=" quote";lines.unshift(["m","Quote: "+qt]);}
+    if(qt){cls+=" quote";lines.unshift(["m","Quote: "+qt]);if(trim(j.proposal_note))lines.splice(1,0,["s",noteLine(j.proposal_note)]);}
   }else{
     var r=e.pen;act="pen";id=r.id;cls+=" pen";
     lines=[["m",r.name||noteLine(r.raw)||"Pencilled"],["s",briefAddr(r.address)],["s",r.job||""],["s","Pencilled in"]];
@@ -733,7 +738,7 @@ function render(){
 
 /* ---------- sheets ---------- */
 function openSheet(html){$("sheet").innerHTML=html;$("sheet").classList.add("on");$("shade").classList.add("on");document.documentElement.style.overflow="hidden";}
-function closeSheet(){acHide();SH=null;$("sheet").classList.remove("on");$("shade").classList.remove("on");$("sheet").innerHTML="";document.documentElement.style.overflow="";}
+function closeSheet(){acHide();flushJVNote(JV);JV=null;SH=null;$("sheet").classList.remove("on");$("shade").classList.remove("on");$("sheet").innerHTML="";document.documentElement.style.overflow="";}
 function toast(msg,act,label){
   var t=$("toast");clearTimeout(toastT);
   t.innerHTML='<span>'+esc(msg)+'</span>'+(act?'<button type="button" id="toast-a">'+esc(label||"Undo")+'</button>':"");
@@ -841,7 +846,77 @@ function openJob(id){
     var cap=window.LPCJob.captureHref(j,"week");
     links='<div class="btns stack">'+(cap?'<a class="btn pri" data-keep="1" href="'+esc(cap)+'">Start inspection report</a>':"")+'<a class="btn" data-keep="1" href="'+esc(window.LPCJob.recordsHref(j,"week"))+'">Service record</a></div>';
   }
-  openSheet('<div class="sh-h"><b>Booked job</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>'+(quoteOf(j)?'<div class="qt">Needs quote: '+esc(quoteOf(j))+'</div>':"")+'<dl class="kv">'+kv.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>';}).join("")+'</dl>'+links+'<div class="btns"><button type="button" class="btn" data-a="close">Close</button></div>');
+  var extra="";      // needs a quote, what it needs, bait boxes: the same three as the Job Calendar's job sheet
+  if(!isTodo(j)&&window.LPCJob){
+    var qb=function(kind,label){return '<button type="button" class="btn q" data-a="qflag" data-v="'+kind+'" aria-pressed="'+(j["proposal_"+kind]?"true":"false")+'">'+label+'</button>';};
+    extra='<div class="btns" role="group" aria-label="Needs a quote">'+qb("barrier","Needs barrier quote")+qb("baiting","Needs baiting quote")+'</div>'+
+      '<div id="xnotebox" hidden><label class="xl" for="xnote">What\'s needed for the quote</label><textarea class="xi" id="xnote" autocapitalize="sentences">'+esc(j.proposal_note||"")+'</textarea><p class="xs" id="xnotest" role="status"></p></div>'+
+      '<div id="xboxes" hidden><label class="xl" for="xbox">Rodent bait boxes supplied</label><select class="xi" id="xbox"></select><p class="xs" id="xboxst" role="status"></p></div>';
+  }
+  openSheet('<div class="sh-h"><b>Booked job</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div><div class="qt" id="xqt" hidden></div><dl class="kv">'+kv.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd'+(x[0]==="Job"?' id="xsvc"':"")+'>'+esc(x[1])+'</dd>';}).join("")+'</dl>'+links+extra+'<div class="btns"><button type="button" class="btn" data-a="close">Close</button></div>');
+  JV={id:j.id,noteVal:null,noteT:0,boxQty:0,busy:false,flag:{}};
+  paintQuote(j);
+  if(extra)loadJVBoxes(JV);
+}
+/* ----- the open job's quote ticks, note and bait boxes. Each saves itself. ----- */
+function jvJob(v){return v?S.jobs.filter(function(x){return x.id===v.id;})[0]:null;}
+function paintQuote(j){
+  var q=$("xqt");if(q){var t=quoteOf(j);q.hidden=!t;q.textContent=t?"Needs quote: "+t:"";}
+  Array.prototype.forEach.call(document.querySelectorAll('#sheet [data-a="qflag"]'),function(b){b.setAttribute("aria-pressed",j["proposal_"+b.getAttribute("data-v")]?"true":"false");});
+  var nb=$("xnotebox");if(nb)nb.hidden=!(("proposal_note" in j)&&(j.proposal_barrier||j.proposal_baiting||trim(j.proposal_note)||trim(val("xnote"))));
+}
+async function doQuoteFlag(kind){
+  var v=JV,j=jvJob(v);if(!j||v.flag[kind]||(kind!=="barrier"&&kind!=="baiting"))return;
+  var col="proposal_"+kind,old=!!j[col];
+  v.flag[kind]=true;j[col]=!old;paintQuote(j);render();
+  try{
+    var patch={};patch[col]=!old;
+    var r=await S.sb.from("jobs").update(patch).eq("id",v.id).select("id");
+    if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error("That job could not be changed.");
+  }catch(e){
+    var cur=jvJob(v)||j;cur[col]=old;if(JV===v)paintQuote(cur);render();toast("Couldn't save that. "+friendly(e));
+  }
+  v.flag[kind]=false;
+}
+function xsay(id,t,bad){var el=$(id);if(el){el.textContent=t||"";el.style.color=bad?"var(--over)":"";}}
+function onJVNote(el){
+  var v=JV;if(!v)return;
+  v.noteVal=el.value;xsay("xnotest","");
+  clearTimeout(v.noteT);v.noteT=setTimeout(function(){flushJVNote(v);},900);
+}
+async function flushJVNote(v){
+  if(!v||v.noteVal==null||!window.LPCJob)return;
+  clearTimeout(v.noteT);
+  var text=v.noteVal,j=jvJob(v);v.noteVal=null;
+  if(j&&trim(text)===trim(j.proposal_note))return;
+  try{
+    var r=await window.LPCJob.saveNote(S.sb,v.id,text);
+    if(!r.missing){var cur=jvJob(v);if(cur)cur.proposal_note=r.note;render();if(JV===v)xsay("xnotest","Saved");}
+  }catch(e){
+    if(JV===v){if(v.noteVal==null)v.noteVal=text;xsay("xnotest","Not saved. "+friendly(e)+" Keep typing to try again.",true);}
+    else toast("The quote note didn't save. "+friendly(e));
+  }
+}
+async function loadJVBoxes(v){
+  try{
+    var r=await window.LPCJob.getBoxes(S.sb,v.id);
+    if(JV!==v||r.missing)return;
+    var sel=$("xbox"),box=$("xboxes");if(!sel||!box)return;
+    v.boxQty=r.qty;sel.innerHTML=window.LPCJob.boxOptions(r.qty);box.hidden=false;
+  }catch(e){console.warn("The bait box count didn't load.",e);}
+}
+async function onJVBoxes(el){
+  var v=JV;if(!v||v.busy)return;
+  var q=Number(el.value),was=v.boxQty;v.busy=true;el.disabled=true;xsay("xboxst","Saving...");
+  try{
+    var r=await window.LPCJob.setBoxes(S.sb,v.id,q);
+    if(r.missing)throw new Error("The bait box wheel needs the 55 database update.");
+    v.boxQty=q;
+    var j=jvJob(v);if(j){j.services=r.services;j.service_type=r.service_type;}
+    render();
+    if(JV===v){var sv=$("xsvc");if(sv)sv.textContent=r.service_type||"";xsay("xboxst",(q?q+(q===1?" box":" boxes")+" saved on this job.":"Taken off this job.")+(j&&j.invoiced?" It's marked invoiced, so check the invoice.":""));}
+  }catch(e){el.value=String(was);if(JV===v)xsay("xboxst","Not saved. "+friendly(e),true);else toast("The bait boxes didn't save. "+friendly(e));}
+  v.busy=false;el.disabled=false;
 }
 function payload(){
   return {raw:trim(val("raw")),name:nn(val("f-name")),phone:nn(val("f-phone")),email:nn(val("f-email")),job:nn(val("f-job")),address:nn(val("f-address")),notes:nn(val("f-notes")),
@@ -996,6 +1071,7 @@ document.addEventListener("click",function(ev){
     var def=a.getAttribute("data-s")||(S.who!=="both"?S.who:(S.me?S.me.id:""));openNew({date:a.getAttribute("data-d"),staff:def});
   }else if(k==="pen")openEdit(a.getAttribute("data-id"));
   else if(k==="job")openJob(a.getAttribute("data-id"));
+  else if(k==="qflag")doQuoteFlag(v);
   else if(k==="close")closeSheet();
   else if(k==="acpick")acPick(+a.getAttribute("data-i"));
   else if(k==="chg"){var mo=$("more");if(mo){mo.hidden=!mo.hidden;a.setAttribute("aria-expanded",mo.hidden?"false":"true");a.textContent=mo.hidden?"Change":"Done";}}
@@ -1009,7 +1085,9 @@ document.addEventListener("click",function(ev){
   else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;showLogin();});}
 });
 document.addEventListener("input",function(ev){
-  var e=ev.target;if(!SH)return;
+  var e=ev.target;
+  if(e.id==="xnote"){onJVNote(e);return;}
+  if(!SH)return;
   if(e.id==="raw"){onRaw();}
   else if(e.id==="t-in"){      // any time of day: the phone's own time picker
     var tv=e.value;
@@ -1019,7 +1097,12 @@ document.addEventListener("input",function(ev){
   else if(e.getAttribute&&e.getAttribute("data-f")){var df=e.getAttribute("data-f");SH.touched[df]=true;tint(df,false);if(df==="address")acAsk("addr");}
 });
 $("shade").addEventListener("click",closeSheet);
-document.addEventListener("keydown",function(e){if(e.key==="Escape"&&SH)closeSheet();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&(SH||JV))closeSheet();});
+document.addEventListener("change",function(ev){
+  if(ev.target.id==="xbox")onJVBoxes(ev.target);
+  else if(ev.target.id==="xnote"){onJVNote(ev.target);flushJVNote(JV);}
+});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")flushJVNote(JV);});
 // swipe left / right for the next / previous day (week, in the Week view): mostly sideways, long enough, nothing open on top
 var sx=0,sy=0,st0=0;
 document.addEventListener("touchstart",function(e){sx=0;if(sheetOpen()||!e.touches||e.touches.length!==1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st0=Date.now();},{passive:true});

@@ -381,6 +381,8 @@ body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:non
 .btn.pbtn[aria-pressed="true"]{background:var(--prop);color:var(--propOn);border-color:var(--prop)}
 .btn.pbtn[aria-pressed="true"]:before{content:"\2713\00a0"}
 .btn.pbtn[disabled]{opacity:.6;pointer-events:none}
+#sh-pnote{min-height:72px}
+.prow .pmain span.pnote{color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
 /* the Proposals to do list (⋯ menu) */
 .prow{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:56px;text-align:left;padding:10px 12px;margin:0 0 8px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);box-shadow:inset 4px 0 0 var(--prop)}
 .prow:hover,.prow:focus-visible{background:var(--surface2)}
@@ -710,6 +712,7 @@ body.isdrag .tray.barok,body.isresize .tray.barok{outline:none}
 
 <script src="lpc-config.js?v=2"></script>   <!-- bump the v= number whenever lpc-config.js changes, or phones keep the old copy -->
 <script src="lpc-hours.js?v=2"></script>   <!-- the hours maths shared with hours.html (Andrew's Hours) -->
+<script src="lpc-jobextras.js?v=2"></script>   <!-- the quote note and bait box wheel, shared with week.html -->
 <script src="lpc-sw-banner.js?v=1" defer></script>   <!-- offline opening + the "new version is ready" banner (sw.js); see tools/offline-notes.md -->
 <!-- Pinned on purpose (2.117.2, the build the old @2 tag gave on 5 Oct 2026). To upgrade: change the version, re-hash with
      curl -s <url> | openssl dgst -sha384 -binary | openssl base64 -A, then test log in, week view, new/edit job, log out. -->
@@ -731,7 +734,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-07a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-07c";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -3234,7 +3237,7 @@ function openSheet(job,defaults){
     legacyPrice:(S.isMaster&&job&&job._price!=null&&!svc.length)?job._price:null,      // an old job with a price but no service: the only service ticked takes it (kept until the prices save)
     legacyHeld:"",      // the service that currently holds that price
     sites:[],sitesFor:null,sitesOk:false,sitesSeq:0,preferAddr:"",addrAuto:"",addrPick:null,gTok:null,pickSeq:0,addrPending:null,
-    asSeq:0,acSites:[],acG:[],acSDone:false,acGDone:false,propBusy:{}};      // asSeq / acSites / acG: the address list's two halves (clients' sites on file, Google's suggestions)
+    asSeq:0,acSites:[],acG:[],acSDone:false,acGDone:false,propBusy:{},noteVal:null,noteT:0,boxFor:null,boxQty:0,boxBusy:false};      // asSeq / acSites / acG: the address list's two halves (clients' sites on file, Google's suggestions)
   byId("sheet").innerHTML=sheetHtml();
   document.documentElement.classList.add("sheet-open");
   SH.prevFocus=document.activeElement;
@@ -3434,7 +3437,12 @@ function sheetHtml(){
     '<div class="btns" id="sh-props" role="group" aria-label="Needs a quote" hidden>'+
       '<button type="button" class="btn pbtn" data-sh="prop" data-k="barrier" aria-pressed="false">Needs barrier quote</button>'+
       '<button type="button" class="btn pbtn" data-sh="prop" data-k="baiting" aria-pressed="false">Needs baiting quote</button></div>'+
-    '<div class="hint" id="sh-prophint" hidden>'+(M?"Tick one and the job turns red until you untick it.":"Tick one to let Mitch know. The job turns red.")+'</div>';
+    '<div class="hint" id="sh-prophint" hidden>'+(M?"Tick one and the job turns red until you untick it.":"Tick one to let Mitch know. The job turns red.")+'</div>'+
+    // What the quote needs, and how many bait boxes were left there. Neither is part of Save: each one saves itself (flushNote, onBoxes).
+    '<div class="fld" id="sh-note" hidden><label class="fl" for="sh-pnote">What\'s needed for the quote</label>'+
+      '<textarea class="inp" id="sh-pnote" autocapitalize="sentences" placeholder="Slab edge, how many metres, anything to remember"></textarea><div class="hint" id="sh-notest" role="status"></div></div>'+
+    '<div class="fld" id="sh-boxes" hidden><label class="fl" for="sh-nbox">Rodent bait boxes supplied</label>'+
+      '<select class="inp" id="sh-nbox"></select><div class="hint" id="sh-boxst" role="status"></div></div>';
   // 1. the job address comes first: the Google lookup, and (master) the sites of clients already on file. Picking a client's site fills the client in too.
   h+='<div class="lbl">Job address</div>'+
     '<div class="fld"><label class="fl vh" for="f-addr">Job address</label>'+
@@ -3801,6 +3809,7 @@ function closeSheet(force,keepView){
   if(!force&&isDirty()&&!confirm("You have changes that are not saved. Close anyway?"))return false;
   clearTimeout(SH.sT);clearTimeout(SH.acT);if(SH.acAbort){try{SH.acAbort.abort();}catch(e){}}
   if(SH.bar){barClose(!!force,!!keepView);return true;}      // the booking bar: no backdrop, nothing to un-lock
+  flushNote(SH);      // a quote note still waiting for its pause goes now
   const pf=SH.prevFocus;
   SH=null;
   byId("sheet").innerHTML="";
@@ -5024,6 +5033,7 @@ async function saveSheet(extra,opts){
       priceMissed=true;console.warn("The job is booked, but its price didn't save.",priceErr);
     }
     if(SH===sh)sh.baseline=snap();
+    sh.boxFor=null;      // (the Save may have changed the bait box count: the wheel reads it again)
     if(sh.svc.length){sh.legacyPrice=null;sh.legacyHeld="";}      // the old price now lives on a saved service
     okSave=true;
     // The job is saved. If its address isn't one of the client's sites yet, add it. A failure here is logged and mentioned, never a failed save.
@@ -5225,6 +5235,88 @@ function updateProps(){
     b.setAttribute("aria-pressed",on?"true":"false");b.classList.toggle("on",on);
     b.disabled=!!(SH.propBusy&&SH.propBusy[k]);
   });
+  updateNoteBox();
+  loadBoxes();
+}
+/* ----- "What's needed" note and the bait box wheel (55_job_extras.sql, helpers in lpc-jobextras.js) ----- */
+// The note shows once a quote is ticked (or it already has words in it). It is never overwritten while it is being typed in.
+function updateNoteBox(){
+  const box=byId("sh-note"),ta=byId("sh-pnote");if(!box||!ta||!SH||SH.quick)return;
+  const j=SH.job,pr=propOf(j);
+  const show=!!(SH.jobId&&j&&("proposal_note" in j)&&window.LPCJob&&(pr.b||pr.t||trim(j.proposal_note)||SH.noteVal!=null));
+  box.hidden=!show;
+  if(show&&document.activeElement!==ta&&SH.noteVal==null&&ta.value!==(j.proposal_note||""))ta.value=j.proposal_note||"";
+}
+function noteMsg(t,bad){const el=byId("sh-notest");if(el){el.textContent=t||"";el.style.color=bad?"var(--over)":"";}}
+function onNoteInput(el){
+  const sh=SH;if(!sh||!sh.jobId)return;
+  sh.noteVal=el.value;noteMsg("");
+  clearTimeout(sh.noteT);sh.noteT=setTimeout(function(){flushNote(sh);},900);
+}
+async function flushNote(sh){
+  if(!sh||sh.noteVal==null||!sh.job||!sh.jobId||!window.LPCJob)return;
+  clearTimeout(sh.noteT);
+  const v=sh.noteVal,id=sh.jobId,job=sh.job;sh.noteVal=null;
+  if(trim(v)===trim(job.proposal_note))return;
+  S.pending++;
+  try{
+    const r=await window.LPCJob.saveNote(S.sb,id,v);
+    if(!r.missing){job.proposal_note=r.note;const live=S.byId[id];if(live)live.proposal_note=r.note;if(SH===sh)noteMsg("Saved");}
+  }catch(e){
+    if(SH===sh){if(sh.noteVal==null)sh.noteVal=v;noteMsg("Not saved. "+friendly(e)+" Keep typing to try again.",true);}
+    else toast("The quote note didn't save. "+friendly(e),true);
+  }finally{S.pending--;}
+}
+// The wheel: read the count once for each job the sheet shows (and again after a Save, which may have changed it on the price line)
+async function loadBoxes(){
+  const sh=SH,box=byId("sh-boxes"),sel=byId("sh-nbox");if(!sh||sh.quick||!box||!sel||!window.LPCJob)return;
+  if(!sh.jobId||!sh.job||isTodo(sh.job)){box.hidden=true;return;}
+  if(sh.boxFor===sh.jobId)return;
+  const id=sh.jobId;sh.boxFor=id;
+  try{
+    const r=await window.LPCJob.getBoxes(S.sb,id);
+    if(SH!==sh||sh.jobId!==id)return;
+    if(r.missing){box.hidden=true;return;}
+    sh.boxQty=r.qty;sel.innerHTML=window.LPCJob.boxOptions(r.qty);box.hidden=false;
+  }catch(e){if(SH===sh){box.hidden=true;sh.boxFor=null;console.warn("The bait box count didn't load.",e);}}
+}
+function boxMsg(t,bad){const el=byId("sh-boxst");if(el){el.textContent=t||"";el.style.color=bad?"var(--over)":"";}}
+async function onBoxes(el){
+  const sh=SH;if(!sh||!sh.jobId||!sh.job||sh.boxBusy||!window.LPCJob)return;
+  const q=Number(el.value),was=sh.boxQty||0,id=sh.jobId,job=sh.job;
+  sh.boxBusy=true;el.disabled=true;boxMsg("Saving...");
+  S.pending++;
+  let ok=false;
+  try{
+    const r=await window.LPCJob.setBoxes(S.sb,id,q);
+    if(r.missing)throw plainErr("The bait box wheel needs the 55 database update.");
+    job.services=r.services;job.service_type=r.service_type;
+    if(S.isMaster)await attachPrices([job]);
+    const live=S.byId[id];
+    if(live&&live!==job){live.services=job.services;live.service_type=job.service_type;if(S.isMaster)carryPrices(job,live);}
+    sh.boxQty=q;ok=true;
+    if(SH===sh){
+      patchBoxService(sh);
+      boxMsg((q?q+(q===1?" box":" boxes")+" saved on this job.":"Taken off this job.")+(S.isMaster&&job.invoiced?" It's marked invoiced, so check the invoice.":""));
+    }
+  }catch(e){
+    el.value=String(was);
+    const why=e&&e.code==="22023"?e.message:friendly(e);      // (22023: the database says why in plain words)
+    if(SH===sh)boxMsg("Not saved. "+why,true);else toast("The bait boxes didn't save. "+why,true);
+  }finally{S.pending--;sh.boxBusy=false;el.disabled=false;}
+  if(ok){renderBody();scheduleRefetch(300);}
+}
+// The open sheet's own copy of the services follows what was just written, so a later Save can't put the old count back
+function patchBoxService(sh){
+  const clean=!isDirty(),name=window.LPCJob.boxName(S.types);
+  const now=loadServices(sh.job).filter(function(e){return e.type===name;})[0];
+  const i=sh.svc.findIndex(function(e){return e.type===name;});
+  sh.svc=sh.svc.filter(function(e){return e.type!==name;});
+  if(now)sh.svc.splice(i<0?sh.svc.length:Math.min(i,sh.svc.length),0,now);
+  sh.svcBase=sh.svcBase.filter(function(n){return n!==name;});if(now)sh.svcBase.push(name);
+  delete sh.svcMemo[name];
+  renderSvcList();renderSvcDetails();updateLinks();
+  if(clean)sh.baseline=snap();
 }
 // The database has (or hasn't) the two columns: seen from any answer. Said by the rows that come back (a row has the keys only if the columns exist).
 function checkPropCols(rows){
@@ -5244,6 +5336,7 @@ function syncSheetProps(){
   const fresh=S.byId[SH.jobId];if(!fresh||fresh===SH.job)return;
   if("proposal_barrier" in fresh)SH.job.proposal_barrier=fresh.proposal_barrier;
   if("proposal_baiting" in fresh)SH.job.proposal_baiting=fresh.proposal_baiting;
+  if("proposal_note" in fresh)SH.job.proposal_note=fresh.proposal_note;
   updateProps();
 }
 async function toggleProposal(kind){
@@ -5283,7 +5376,7 @@ function propRowHtml(j){
   const a=trim(j.address),cn=trim(j.client&&j.client.name),pr=propOf(j);
   return '<button type="button" class="prow'+(j.status==="cancelled"?" cx":"")+'" data-svp="openjob" data-id="'+esc(j.id)+'" data-date="'+esc(j.job_date)+'">'+
     '<span class="pwhen">'+esc(propWhen(j))+(j.status==="cancelled"?'<br>Cancelled':j.status==="done"?'<br>Done':"")+'</span>'+
-    '<span class="pmain"><b>'+esc(a||cn||"No address or client name")+'</b>'+(a&&cn?'<span>'+esc(cn)+'</span>':"")+'</span>'+
+    '<span class="pmain"><b>'+esc(a||cn||"No address or client name")+'</b>'+(a&&cn?'<span>'+esc(cn)+'</span>':"")+(trim(j.proposal_note)?'<span class="pnote">'+esc(trim(j.proposal_note))+'</span>':"")+'</span>'+
     '<span class="ptags">'+(pr.b?'<span class="ptag big">Barrier</span>':"")+(pr.t?'<span class="ptag big">Baiting</span>':"")+'</span></button>';
 }
 function propListBodyHtml(){
@@ -5316,7 +5409,7 @@ async function loadPropList(){
   sv.rows=null;sv.err="";
   const b0=byId("pl-body");if(b0)b0.innerHTML=propListBodyHtml();
   try{
-    const r=await S.sb.from("jobs").select("id,job_date,start_time,address,status,proposal_barrier,proposal_baiting,client:clients(id,name)")
+    const r=await S.sb.from("jobs").select("*, client:clients(id,name)")      // (all the job's columns, so the note comes along once the 55 update is in)
       .or("proposal_barrier.eq.true,proposal_baiting.eq.true")
       .order("job_date",{ascending:false}).order("start_time",{ascending:false,nullsFirst:false}).limit(PROP_MAX+1);
     if(SV!==sv)return;
@@ -6410,6 +6503,7 @@ function onInput(e){
   if(SH&&(!SH.bar||inBar(e.target))){
     if(SH.quick)quickClearMsg();
     if(e.target.getAttribute&&e.target.getAttribute("data-sv")){onSvcField(e.target);return;}      // a service's price or invoice wording
+    if(id==="sh-pnote"){onNoteInput(e.target);return;}
     if(id==="f-name")onNameInput();
     else if(id==="f-addr")onAddrInput();
     else if(id==="f-cnotes")SH.cnTouched=true;
@@ -6425,6 +6519,8 @@ function onChange(e){
   if(SH&&(!SH.bar||inBar(e.target))){      // (with the bar open, the calendar's own date box still works)
     if(SH.quick)quickClearMsg();
     if(SH.bar&&id==="f-date")SH.dayHand=true;
+    if(id==="sh-nbox"){onBoxes(e.target);return;}
+    if(id==="sh-pnote"){onNoteInput(e.target);flushNote(SH);return;}
     if(e.target.getAttribute&&e.target.getAttribute("data-svc")!=null){onSvcTick(e.target);}
     else if(id==="doc-add"){const dfiles=e.target.files;addDocs(dfiles).catch(function(){}).then(function(){try{e.target.value="";}catch(x){}});}
     else if(id==="ph-cam"||id==="ph-lib"){const files=e.target.files;addPhotos(files).catch(function(){}).then(function(){try{e.target.value="";}catch(x){}});}
@@ -6488,6 +6584,7 @@ function wireGlobal(){
   document.addEventListener("click",onClick);
   document.addEventListener("submit",function(e){if(e.target&&e.target.id==="lg-form"){e.preventDefault();passwordLogin();}});
   document.addEventListener("input",onInput);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&SH&&!SH.quick)flushNote(SH);});
   document.addEventListener("change",onChange);
   document.addEventListener("keydown",onKey);
   document.addEventListener("focusin",onFocusIn);

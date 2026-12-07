@@ -15,7 +15,7 @@
    and reloads with it switched off on that device. ?nosw=0 switches it back on. More in tools/offline-notes.md. */
 "use strict";
 
-const VERSION = "2026-12-07b";
+const VERSION = "2026-12-07c";
 const APP = "lpc-app-" + VERSION;
 const THIRD = "lpc-3p-v1";
 const WAIT_MS = 4000;
