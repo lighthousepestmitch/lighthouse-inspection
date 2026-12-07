@@ -164,7 +164,7 @@ textarea.xi{min-height:72px;resize:vertical}
 <div id="app"><div class="wrap"><p style="padding:30px 0;color:#4B5B57">Opening the week...</p></div></div>
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
-<script src="lpc-jobextras.js?v=3"></script>   <!-- report links, quote words, quote note and bait box wheel, matching the Job Calendar -->
+<script src="lpc-jobextras.js?v=4"></script>   <!-- report links, quote words, quote note and bait box wheel, matching the Job Calendar -->
 <script src="lpc-sw-banner.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
@@ -173,7 +173,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-07d";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-08a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -433,7 +433,7 @@ async function loadWeeks(force){
     S.sb.from("jobs").select(JOB_COLS).gte("job_date",from).lte("job_date",to).neq("status","cancelled").order("job_date").order("start_time"),
     S.sb.from("pencilled").select("*").eq("status","open").order("job_date")]);
   if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
-  S.jobs=r[0].data||[];S.pen=r[1].data||[];S.from=from;S.to=to;S.loaded=true;S.err="";
+  S.jobs=r[0].data||[];S.pen=r[1].data||[];S.from=from;S.to=to;S.loaded=true;S.err="";if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);
 }
 async function reload(force){
   try{await loadWeeks(force);}catch(e){S.err=friendly(e);}
@@ -851,6 +851,7 @@ function openJob(id){
   if(!isTodo(j)&&window.LPCJob){
     var qb=function(kind,label){return '<button type="button" class="btn q" data-a="qflag" data-v="'+kind+'" aria-pressed="'+(j["proposal_"+kind]?"true":"false")+'">'+label+'</button>';};
     extra='<div class="btns" role="group" aria-label="Needs a quote">'+qb("barrier","Needs barrier quote")+qb("baiting","Needs baiting quote")+'</div>'+
+      '<div class="btns" id="xqadd" hidden><button type="button" class="btn" data-a="qphoto">Mud map and photos</button></div>'+
       '<div id="xnotebox" hidden><label class="xl" for="xnote">What\'s needed for the quote</label><textarea class="xi" id="xnote" autocapitalize="sentences">'+esc(j.proposal_note||"")+'</textarea><p class="xs" id="xnotest" role="status"></p></div>'+
       '<div id="xboxes" hidden><label class="xl" for="xbox">Rodent bait boxes supplied</label><select class="xi" id="xbox"></select><p class="xs" id="xboxst" role="status"></p></div>';
   }
@@ -864,6 +865,7 @@ function jvJob(v){return v?S.jobs.filter(function(x){return x.id===v.id;})[0]:nu
 function paintQuote(j){
   var q=$("xqt");if(q){var t=quoteOf(j);q.hidden=!t;q.textContent=t?"Needs quote: "+t:"";}
   Array.prototype.forEach.call(document.querySelectorAll('#sheet [data-a="qflag"]'),function(b){b.setAttribute("aria-pressed",j["proposal_"+b.getAttribute("data-v")]?"true":"false");});
+  var qa=$("xqadd");if(qa)qa.hidden=!(j.proposal_barrier||j.proposal_baiting);
   var nb=$("xnotebox");if(nb)nb.hidden=!(("proposal_note" in j)&&(j.proposal_barrier||j.proposal_baiting||trim(j.proposal_note)||trim(val("xnote"))));
 }
 async function doQuoteFlag(kind){
@@ -874,6 +876,7 @@ async function doQuoteFlag(kind){
     var patch={};patch[col]=!old;
     var r=await S.sb.from("jobs").update(patch).eq("id",v.id).select("id");
     if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error("That job could not be changed.");
+    if(!old&&JV===v&&window.LPCJob&&window.LPCJob.photoPop)window.LPCJob.photoPop(S.sb,jvJob(v)||j);      // just ticked: ask for the mud map
   }catch(e){
     var cur=jvJob(v)||j;cur[col]=old;if(JV===v)paintQuote(cur);render();toast("Couldn't save that. "+friendly(e));
   }
@@ -1073,6 +1076,7 @@ document.addEventListener("click",function(ev){
   }else if(k==="pen")openEdit(a.getAttribute("data-id"));
   else if(k==="job")openJob(a.getAttribute("data-id"));
   else if(k==="qflag")doQuoteFlag(v);
+  else if(k==="qphoto"){var qj=jvJob(JV);if(qj&&window.LPCJob)window.LPCJob.photoPop(S.sb,qj);}
   else if(k==="close")closeSheet();
   else if(k==="acpick")acPick(+a.getAttribute("data-i"));
   else if(k==="chg"){var mo=$("more");if(mo){mo.hidden=!mo.hidden;a.setAttribute("aria-expanded",mo.hidden?"false":"true");a.textContent=mo.hidden?"Change":"Done";}}

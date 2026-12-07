@@ -70,7 +70,7 @@ textarea.xi{min-height:72px;resize:vertical}
 <div id="app"><div class="wrap"><p style="padding:30px 0;color:#4B5B57">Opening your day...</p></div></div>
 <script src="lpc-config.js?v=2"></script>
 <script src="lpc-hours.js?v=2"></script>
-<script src="lpc-jobextras.js?v=3"></script>   <!-- report links and the quote words, matching the Job Calendar -->
+<script src="lpc-jobextras.js?v=4"></script>   <!-- report links and the quote words, matching the Job Calendar -->
 <script src="lpc-sw-banner.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
@@ -80,7 +80,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Offline: the last good list is kept on this phone and shown (with the time it is as at) when there is no signal. */
 (function(){
 "use strict";
-var BUILD="2026-12-07c";
+var BUILD="2026-12-08a";
 var DAYS_AHEAD=7,LS_WHO="lpc_day_who",LS_CACHE="lpc_day_cache";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],jobs:[],pen:[],props:[],hrs:null,who:"both",at:0,cached:false,err:"",noContact:false,starting:false,loaded:false,last:0};
@@ -179,6 +179,7 @@ function fromCache(){
 async function reload(){
   try{await load();}catch(e){S.err=friendly(e);if(!fromCache())S.jobs=S.jobs||[];}
   S.last=Date.now();render();
+  if(!S.err&&window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);      // quote photos that couldn't go before
 }
 
 /* ---------- screens ---------- */
@@ -298,6 +299,7 @@ function extrasHtml(j){
   var qb=function(kind,label){return '<button type="button" data-a="qflag" data-v="'+kind+'" aria-pressed="'+(j["proposal_"+kind]?"true":"false")+'">'+label+'</button>';};
   h+='<div class="xq" role="group" aria-label="Needs a quote">'+qb("barrier","Needs barrier quote")+qb("baiting","Needs baiting quote")+'</div>';
   if(X.flagMsg)h+='<p class="xs">'+esc(X.flagMsg)+'</p>';
+  if(j.proposal_barrier||j.proposal_baiting)h+='<button type="button" class="xb" data-a="qphoto">Mud map and photos</button>';
   if(("proposal_note" in j)&&(j.proposal_barrier||j.proposal_baiting||trim(j.proposal_note)||X.draft!=null))
     h+='<label class="xl" for="xnote">What\'s needed for the quote</label><textarea class="xi" id="xnote" autocapitalize="sentences">'+esc(X.draft!=null?X.draft:(j.proposal_note||""))+'</textarea><p class="xs" id="xnotest" role="status">'+esc(X.noteMsg)+'</p>';
   if(X.qty!=null)h+='<label class="xl" for="xbox">Rodent bait boxes supplied</label><select class="xi" id="xbox">'+window.LPCJob.boxOptions(X.qty)+'</select><p class="xs" id="xboxst" role="status">'+esc(X.boxMsg)+'</p>';
@@ -323,6 +325,7 @@ async function doFlag(kind){
     var r=await S.sb.from("jobs").update(patch).eq("id",id).select("id");
     if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error("That job could not be changed.");
     saveCache();
+    if(!old&&window.LPCJob&&window.LPCJob.photoPop)window.LPCJob.photoPop(S.sb,jobById(id)||j);      // just ticked: ask for the mud map
   }catch(e){var c=jobById(id);if(c)c[col]=old;x.flagMsg="Not saved. "+friendly(e);render();}
   x.busy=false;
 }
@@ -397,6 +400,7 @@ document.addEventListener("click",function(ev){
   if(k==="who"){S.who=v;try{localStorage.setItem(LS_WHO,v);}catch(e){}render();}
   else if(k==="more")toggleMore(v);
   else if(k==="qflag")doFlag(v);
+  else if(k==="qphoto"){var qj=jobById(X.id);if(qj&&window.LPCJob)window.LPCJob.photoPop(S.sb,qj);}
   else if(k==="retry"){if(S.me)reload();else{S.starting=false;S.loaded=false;S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);});}}
   else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;try{localStorage.removeItem(LS_CACHE);}catch(e){}showLogin();});}
 });

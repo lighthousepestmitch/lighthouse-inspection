@@ -719,7 +719,7 @@ body.isdrag .tray.barok,body.isresize .tray.barok{outline:none}
 
 <script src="lpc-config.js?v=2"></script>   <!-- bump the v= number whenever lpc-config.js changes, or phones keep the old copy -->
 <script src="lpc-hours.js?v=2"></script>   <!-- the hours maths shared with hours.html (Andrew's Hours) -->
-<script src="lpc-jobextras.js?v=3"></script>   <!-- the quote note and bait box wheel, shared with week.html -->
+<script src="lpc-jobextras.js?v=4"></script>   <!-- the quote note and bait box wheel, shared with week.html -->
 <script src="lpc-baitcheck.js?v=1"></script>   <!-- the bait station check card, shared with baits.html -->
 <script src="lpc-sw-banner.js?v=1" defer></script>   <!-- offline opening + the "new version is ready" banner (sw.js); see tools/offline-notes.md -->
 <!-- Pinned on purpose (2.117.2, the build the old @2 tag gave on 5 Oct 2026). To upgrade: change the version, re-hash with
@@ -742,7 +742,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-08a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-08b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -1654,6 +1654,7 @@ async function fetchJobs(silent){
     else{await Promise.all([loadSiteRows(rows),loadHours()]);if(seq!==S.fetchSeq)return;}      // (both need the access notes for the addresses on screen)
     setJobs(rows);S.range=range;S.loaded=true;S.loadErr="";
     offSave(rows,range);
+    if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);      // quote photos that couldn't go before
     checkPropCols(rows);syncSheetProps();
     renderBody();loadDocCounts();
   }catch(e){
@@ -3477,7 +3478,8 @@ function sheetHtml(){
     '<div class="hint" id="sh-prophint" hidden>'+(M?"Tick one and the job turns red until you untick it.":"Tick one to let Mitch know. The job turns red.")+'</div>'+
     // What the quote needs, and how many bait boxes were left there. Neither is part of Save: each one saves itself (flushNote, onBoxes).
     '<div class="fld" id="sh-note" hidden><label class="fl" for="sh-pnote">What\'s needed for the quote</label>'+
-      '<textarea class="inp" id="sh-pnote" autocapitalize="sentences" placeholder="Slab edge, how many metres, anything to remember"></textarea><div class="hint" id="sh-notest" role="status"></div></div>'+
+      '<textarea class="inp" id="sh-pnote" autocapitalize="sentences" placeholder="Slab edge, how many metres, anything to remember"></textarea><div class="hint" id="sh-notest" role="status"></div>'+
+      '<div class="btns"><button type="button" class="btn" id="sh-qadd" data-sh="qphotos">Add mud map or photos</button></div><div class="phgrid" id="sh-qph"></div></div>'+
     '<div class="fld" id="sh-boxes" hidden><label class="fl" for="sh-nbox">Rodent bait boxes supplied</label>'+
       '<select class="inp" id="sh-nbox"></select><div class="hint" id="sh-boxst" role="status"></div></div>';
   // 1. the job address comes first: the Google lookup, and (master) the sites of clients already on file. Picking a client's site fills the client in too.
@@ -4777,6 +4779,12 @@ function renderPhotos(){
   g.innerHTML=SH.photos.map(function(p){
     return p.url?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener"><img src="'+esc(p.url)+'" alt="'+esc(p.caption||"Job photo")+'" loading="lazy"></a>':"";
   }).join("");
+  const q=byId("sh-qph"),qb=byId("sh-qadd");      // the quote's own pictures sit with the quote, up the top
+  if(q&&window.LPCJob){
+    const mine=SH.photos.filter(function(p){return window.LPCJob.isQuotePhoto(p)&&p.url;});
+    q.innerHTML=mine.map(function(p){return '<a href="'+esc(p.url)+'" target="_blank" rel="noopener"><img src="'+esc(p.url)+'" alt="Quote photo" loading="lazy"></a>';}).join("");
+    if(qb)qb.textContent=mine.length?"Add more photos":"Add mud map or photos";
+  }
   const ps=byId("ph-stat");
   if(ps&&!SH.uploading)ps.textContent=SH.photos.length?SH.photos.length+" photo"+(SH.photos.length===1?"":"s")+" on this job.":"No photos yet.";
   updateMoreRow();
@@ -5374,6 +5382,11 @@ async function toggleProposal(kind){
   if(SH===sh)updateProps();
   renderBody();
   scheduleRefetch(300);
+  if(ok&&now&&SH===sh)openQuotePhotos();      // just ticked: ask for the mud map
+}
+function openQuotePhotos(){
+  const sh=SH;if(!sh||!sh.jobId||!sh.job||!window.LPCJob||!window.LPCJob.photoPop)return;
+  window.LPCJob.photoPop(S.sb,sh.job,function(){if(SH===sh)loadPhotos();});
 }
 /* ----- the Proposals to do list (master): the ⋯ menu opens it as a panel, like the Services panel (SV.kind is "props") ----- */
 function propWhen(j){
@@ -6378,6 +6391,7 @@ function handleSheetAction(a,e){
   else if(k==="sameclient"){sameClient();}
   else if(k==="retryphotos"){retryPhotos();}
   else if(k==="prop"){toggleProposal(a.getAttribute("data-k"));}
+  else if(k==="qphotos"){openQuotePhotos();}
   else if(k==="more"){toggleMore();}
   else if(k==="cnedit"||k==="cnadd"){openCNotes();}
   else if(k==="uselen"){setDur(usualLen(SH.svc));updateLenHint();updateLinks();}

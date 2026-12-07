@@ -73,6 +73,137 @@ async function saveNote(sb,id,text){
   if(!r.data||!r.data.length)throw new Error("That job could not be changed. It may have been moved or deleted.");
   return {note:t(text)||null};
 }
-root.LPCJob={isInspectionType:isInspectionType,types:types,fullName:fullName,askFor:askFor,recordsHref:recordsHref,captureHref:captureHref,quoteText:quoteText,
+/* ----- Mud map and photos for a quote (Mitch, 2026-12-08). Ticking "Needs barrier quote" or "Needs baiting quote" opens this, on the calendar, My Day and the
+   Week Book. The pictures go on the job like any job photo (private job-photos bucket + a job_photos row), captioned "For quote: ..." so they can be shown with
+   the quote. They are kept on the device first, in the same queue as the Job Calendar's photos, and only forgotten once they have gone up. */
+var QCAP="For quote",PQ_DB="lpc-cal-photos-v1",PQ_STORE="pendingPhotos",mem=[],going={},popEl=null,flushing=false;
+function isQuotePhoto(p){return String((p&&p.caption)||"").indexOf(QCAP)===0;}
+function pqRun(mode,fn){
+  return new Promise(function(res,rej){
+    if(!root.indexedDB){rej(new Error("no storage"));return;}
+    var rq=root.indexedDB.open(PQ_DB,1);
+    rq.onupgradeneeded=function(){var d=rq.result;if(!d.objectStoreNames.contains(PQ_STORE))d.createObjectStore(PQ_STORE,{keyPath:"id"});};
+    rq.onerror=function(){rej(rq.error);};
+    rq.onsuccess=function(){
+      var db=rq.result,out=null;
+      try{
+        var tx=db.transaction(PQ_STORE,mode);out=fn(tx.objectStore(PQ_STORE));
+        tx.oncomplete=function(){var v=out?out.result:undefined;db.close();res(v);};
+        tx.onerror=tx.onabort=function(){db.close();rej(tx.error);};
+      }catch(e){db.close();rej(e);}
+    };
+  });
+}
+async function pqPut(it){try{await pqRun("readwrite",function(s){return s.put(it);});}catch(e){mem.push(it);}}
+async function pqDel(id){mem=mem.filter(function(x){return x.id!==id;});try{await pqRun("readwrite",function(s){return s.delete(id);});}catch(e){}}
+async function pqAll(){var out=mem.slice();try{out=out.concat((await pqRun("readonly",function(s){return s.getAll();}))||[]);}catch(e){}return out;}
+function uuid(){
+  if(root.crypto&&root.crypto.randomUUID)return root.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g,function(){return Math.floor(Math.random()*16).toString(16);});
+}
+async function toJpeg(file){
+  var src=null;
+  try{if(root.createImageBitmap)src=await root.createImageBitmap(file,{imageOrientation:"from-image"});}catch(e){src=null;}
+  if(!src)src=await new Promise(function(res,rej){
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){URL.revokeObjectURL(u);res(im);};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error("Couldn't read that photo."));};im.src=u;
+  });
+  var w=src.width||src.naturalWidth,h=src.height||src.naturalHeight;if(!w||!h)throw new Error("Couldn't read that photo.");
+  var k=Math.min(1,1600/Math.max(w,h)),cv=root.document.createElement("canvas");cv.width=Math.max(1,Math.round(w*k));cv.height=Math.max(1,Math.round(h*k));
+  var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(src,0,0,cv.width,cv.height);
+  if(src.close){try{src.close();}catch(e){}}
+  var blob=await new Promise(function(res){cv.toBlob(res,"image/jpeg",0.82);});
+  if(!blob)throw new Error("Couldn't shrink that photo.");
+  return blob;
+}
+// one kept photo: send the file, add its row, then forget the kept copy. The path comes from the kept id, so a second go never doubles it up.
+async function uploadOne(sb,it){
+  if(going[it.id])return;
+  going[it.id]=1;
+  try{
+    var path=it.jobId+"/"+it.id+".jpg",up=await sb.storage.from("job-photos").upload(path,it.blob,{contentType:"image/jpeg",upsert:false});
+    if(up.error){
+      if(!(String(up.error.statusCode||up.error.status||"")==="409"||/already exists|duplicate/i.test(String(up.error.message||""))))throw up.error;
+      var ex=await sb.from("job_photos").select("id").eq("job_id",it.jobId).eq("path",path).limit(1);
+      if(ex.error)throw ex.error;
+      if(ex.data&&ex.data.length){await pqDel(it.id);return;}
+    }
+    var ins=await sb.from("job_photos").insert({job_id:it.jobId,path:path,caption:it.caption});
+    if(ins.error)throw ins.error;
+    await pqDel(it.id);
+  }finally{delete going[it.id];}
+}
+// send any quote photos still kept on this device. Quiet: whatever fails stays kept for next time.
+async function flushPhotos(sb){
+  if(flushing||!sb)return;
+  flushing=true;
+  try{
+    var all=(await pqAll()).filter(function(x){return x.quote;});
+    for(var i=0;i<all.length;i++){try{await uploadOne(sb,all[i]);}catch(e){}}
+  }catch(e){}
+  flushing=false;
+}
+var QCSS='.lpcq{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;background:rgba(10,20,18,.55);display:flex;align-items:flex-end;justify-content:center}'+
+  '.lpcq .p{box-sizing:border-box;width:100%;max-width:480px;max-height:92vh;overflow:auto;background:var(--surface,#fff);color:var(--ink,#14201E);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}'+
+  '@media(min-width:720px){.lpcq{align-items:center}.lpcq .p{border-radius:16px}}'+
+  '.lpcq h3{margin:0 0 4px;font-size:21px}.lpcq p{margin:0 0 14px;font-size:16px;line-height:1.4}'+
+  '.lpcq .r{display:flex;gap:10px}'+
+  '.lpcq .b{position:relative;flex:1 1 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-height:56px;margin:0;padding:8px;border:2px solid var(--deep,#0E4F54);border-radius:12px;background:var(--deep,#0E4F54);color:var(--deepInk,#fff);font-family:inherit;font-size:17px;font-weight:700;text-align:center;cursor:pointer}'+
+  '.lpcq .b input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0}'+
+  '.lpcq .s{margin:10px 0 0;font-size:15px;font-weight:600}'+
+  '.lpcq .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 0}.lpcq .g img{display:block;width:100%;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#DCE1DD)}'+
+  '.lpcq .done{width:100%;margin-top:12px;background:transparent;color:var(--ink,#14201E);border-color:var(--line,#DCE1DD)}';
+// The pop-up. sb = the page's Supabase client, job = the job (id and its two quote ticks), onClose = redraw the page behind if it needs to.
+function photoPop(sb,job,onClose){
+  var d=root.document;
+  if(popEl||!d||!sb||!job||!job.id)return;
+  var what=quoteText(job)||"Quote",jobId=job.id,busy=false,have=0;
+  if(!d.getElementById("lpcq-css")){var st=d.createElement("style");st.id="lpcq-css";st.textContent=QCSS;d.head.appendChild(st);}
+  var el=d.createElement("div");el.className="lpcq";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",what+" quote photos");
+  el.innerHTML='<div class="p"><h3></h3><p>Add your mud map and any photos for the quote.</p>'+
+    '<div class="r"><label class="b">Take photo<input type="file" data-q="cam" accept="image/*" capture="environment" multiple></label><label class="b">Choose photos<input type="file" data-q="lib" accept="image/*" multiple></label></div>'+
+    '<div class="s" role="status"></div><div class="g"></div><button type="button" class="b done">Not now</button></div>';
+  el.querySelector("h3").textContent=what+" quote";
+  var stat=el.querySelector(".s"),grid=el.querySelector(".g"),done=el.querySelector(".done");
+  async function show(){
+    try{
+      var r=await sb.from("job_photos").select("id,path,caption,created_at").eq("job_id",jobId).order("created_at",{ascending:true});
+      if(r.error)throw r.error;
+      var mine=(r.data||[]).filter(isQuotePhoto),urls={};
+      if(mine.length){var s=await sb.storage.from("job-photos").createSignedUrls(mine.map(function(p){return p.path;}),3600);if(!s.error)(s.data||[]).forEach(function(x){if(x&&x.signedUrl)urls[x.path]=x.signedUrl;});}
+      have=mine.length;grid.textContent="";
+      mine.forEach(function(p){
+        if(!urls[p.path])return;
+        var a=d.createElement("a"),im=d.createElement("img");a.href=urls[p.path];a.target="_blank";a.rel="noopener";im.src=urls[p.path];im.alt="Quote photo";a.appendChild(im);grid.appendChild(a);
+      });
+      if(have)done.textContent="Done";
+    }catch(e){}
+  }
+  async function add(input){
+    var list=Array.prototype.slice.call(input.files||[]);input.value="";
+    if(busy||!list.length)return;
+    busy=true;done.textContent="Done";
+    var ok=0,wait=0,bad=0;
+    for(var i=0;i<list.length;i++){
+      stat.textContent="Adding photo "+(i+1)+" of "+list.length+"...";
+      var it=null;
+      try{it={id:uuid(),jobId:jobId,caption:QCAP+": "+what,blob:await toJpeg(list[i]),ts:Date.now(),quote:true};await pqPut(it);}catch(e){bad++;continue;}
+      try{await uploadOne(sb,it);ok++;}catch(e){wait++;}
+    }
+    await show();
+    var m=[];
+    if(ok)m.push(ok+(ok===1?" photo added.":" photos added."));
+    if(wait)m.push(wait+" didn't send. Kept on this device, and sent next time you open this with signal.");
+    if(bad)m.push(bad+" couldn't be read.");
+    stat.textContent=m.join(" ");busy=false;
+  }
+  Array.prototype.forEach.call(el.querySelectorAll("input[type=file]"),function(i){i.addEventListener("change",function(){add(i);});});
+  done.addEventListener("click",function(){el.remove();popEl=null;if(onClose)onClose();});
+  // the page underneath must not react to taps and typing in here
+  ["click","change","input","keydown","touchstart","touchmove","touchend","pointerdown"].forEach(function(n){el.addEventListener(n,function(ev){ev.stopPropagation();},{passive:true});});
+  popEl=el;d.body.appendChild(el);
+  flushPhotos(sb).then(show);
+}
+root.LPCJob={isInspectionType:isInspectionType,types:types,fullName:fullName,askFor:askFor,photoPop:photoPop,flushPhotos:flushPhotos,isQuotePhoto:isQuotePhoto,recordsHref:recordsHref,captureHref:captureHref,quoteText:quoteText,
   boxName:boxName,boxOptions:boxOptions,getBoxes:getBoxes,setBoxes:setBoxes,saveNote:saveNote};
 })(typeof window!=="undefined"?window:this);
