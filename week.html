@@ -36,41 +36,48 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .bn{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--soonBg);color:var(--soon);font-size:.92rem}
 .bn.bad{background:var(--overBg);color:var(--over)}
 .bn button{font-weight:700;text-decoration:underline;margin-left:8px;min-height:36px}
-/* day cards */
-.day{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 10px 10px}
-.day.today{border:2px solid var(--deep)}
-.dh{display:flex;align-items:center;gap:8px;min-height:44px}
-.dh b{flex:1;font-size:1.02rem}
-.dh small{color:var(--ink2);font-size:.85rem}
-.dh .add{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);font-size:1.4rem;font-weight:700;color:var(--deep)}
-.cols{display:grid;gap:6px}.cols.c2{grid-template-columns:1fr 1fr}
-.col{min-width:0}
-.ch{display:flex;align-items:center;gap:6px;font-weight:700;font-size:.82rem;color:var(--ink2);margin:2px 0 0}
-.ch i{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--sc,#7E8D88)}
-.sq{display:block;width:100%;text-align:left;margin-top:6px;min-height:52px;padding:7px 10px;border:1px solid var(--line);border-left:6px solid var(--sc,#7E8D88);border-radius:10px;background:#fff;color:var(--ink)}
-.sq .tm{display:block;font-weight:700;font-size:.92rem}
-.sq .ad{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sq .jb{display:block;color:var(--ink2);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sq.done{opacity:.6}
-.sq.quote,.sq.quote.done,.c2 .sq.quote{background:#C62828;border-color:#C62828;border-left-color:var(--sc,#7E8D88);color:#fff;opacity:1}.sq.quote .jb{color:#fff;font-weight:700}
+/* the Day view: one day, a column a person, hours down the side */
+.dv{margin-top:6px}
+.dvh,.dvu,.dvg{display:grid;grid-template-columns:30px repeat(var(--n),minmax(0,1fr));column-gap:4px}
+.dvh{position:sticky;top:var(--toph,110px);z-index:4;background:var(--bg);padding:4px 0}
+.dvn{display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;padding:0 0 0 8px;background:var(--surface);border:1px solid var(--line);border-bottom:4px solid var(--sc,#7E8D88);border-radius:10px}
+.dvn b{font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dvn small{flex:1;min-width:0;color:var(--ink2);font-size:.74rem;white-space:nowrap;overflow:hidden}
+.dvn .add{flex:none;width:42px;min-height:40px;font-size:1.4rem;font-weight:700;color:var(--deep)}
+.dvu{margin-top:4px;align-items:start}
+.dvu>.nt{margin:0;align-content:flex-start}
+.dvu>.nt button{min-height:36px;border-radius:10px}
+.dvg{position:relative;margin-top:6px}
+.dvgut{position:relative;height:var(--h)}
+.dvgut span{position:absolute;right:1px;font-size:.68rem;line-height:1;color:var(--ink2);padding-top:2px}
+.dvc{position:relative;height:var(--h);min-width:0;border-radius:8px;overflow:hidden;background-color:#E6E9E7;background-image:linear-gradient(rgba(0,0,0,.1) 1px,transparent 1px);background-size:100% var(--hh)}
+.dvc.open{background-color:#fff}
+.dvc .fs{position:absolute;left:0;right:0;display:block;overflow:hidden;background:var(--okBg);border-top:1px solid rgba(39,107,89,.45);color:var(--ok);font-size:.74rem;text-align:left}
+.dvc .fs:active{background:rgba(39,107,89,.28)}
+.dvc .fs b{position:absolute;left:7px;top:3px;line-height:1.1}
+.dvc .fs i{position:absolute;left:7px;font-style:normal;font-size:.68rem;opacity:.65;line-height:1.1}
+.dvc .fs .mid{position:absolute;left:28px;right:0;border-top:1px dashed rgba(39,107,89,.4)}
+.dvc .fs .pt{position:absolute;right:4px;max-width:60%;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--pc,#7E8D88) 30%,#fff);color:#2b2f2e;font-size:.64rem;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dvc .wpl{position:absolute;left:0;width:3px;pointer-events:none}
+.dvc .past{position:absolute;left:0;right:0;top:0;background:rgba(90,90,90,.13);pointer-events:none}
+.dj{position:absolute;display:flex;flex-direction:column;justify-content:flex-start;padding:2px 5px;overflow:hidden;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--sc,#7E8D88);border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.14);font-size:.76rem;line-height:1.2;color:var(--ink);z-index:2}
+.dj span{display:block;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dj .t{font-weight:800}
+.dj .m{font-weight:700;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dj .s{color:var(--ink2)}
+.dj.sm{padding-top:1px;line-height:1.15}.dj.sm .m{-webkit-line-clamp:1}.dj.sm .s{display:none}
+.dj.done{opacity:.6}
+.dj.pen{border:2px dashed var(--ink2);border-left:5px dashed var(--sc,#7E8D88)}
+.dj.todo{border-style:dashed;background:#fafaf8}
+.dj.quote,.dj.quote.done{background:#C62828;border-color:#C62828;border-left-color:var(--sc,#7E8D88);color:#fff;opacity:1}
+.dj.quote .s{color:#fff}
+.dvnow{position:absolute;left:26px;right:0;border-top:2px solid var(--over);z-index:3;pointer-events:none}
+.dvnow::before{content:"";position:absolute;left:0;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--over)}
 .qt{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#C62828;color:#fff;font-weight:700;text-transform:uppercase}
-.sq.pen{border:2px dashed var(--ink2);border-left:6px dashed var(--sc,#7E8D88);background:#fff}
-.sq.todo{border-style:dashed;background:#fafaf8}
-.fb{margin-top:6px;border:2px dashed var(--ok);border-radius:10px;background:var(--okBg);overflow:hidden}
-.fb .fh{padding:7px 10px 5px;font-weight:700;font-size:.85rem;color:var(--ok)}
-.fb .fr{position:relative;display:block;width:100%;height:54px;padding:5px 10px 0;border-top:1px solid rgba(39,107,89,.45);color:var(--ok);font-size:.8rem;text-align:left}
-.fb .fr b{display:block;font-weight:700;line-height:1.1}
-.fb .fr i{position:absolute;left:10px;bottom:4px;font-style:normal;font-size:.72rem;opacity:.7}
-.fb .fr.sp::after{content:"";position:absolute;left:34px;right:0;top:50%;border-top:1px dashed rgba(39,107,89,.4)}
-.fb .fr:active{background:rgba(39,107,89,.22)}
-.fb .fr .pt{position:absolute;right:8px;top:5px;max-width:58%;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--pc,#7E8D88) 30%,#fff);color:#2b2f2e;font-size:.7rem;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fb .fr .pt.lo{top:auto;bottom:4px}
-.plan{margin:2px 0 0;font-size:.72rem;line-height:1.3;color:var(--ink2)}
-.c2 .fb .fr .pt{right:5px;font-size:.66rem;padding:1px 6px}
-.c2 .fb .fh{font-size:.75rem;padding:6px 7px 4px}.c2 .fb .fr{padding:4px 7px 0;font-size:.75rem;height:50px}.c2 .fb .fr i{left:7px}
-.c2 .sq{padding:6px 7px}.c2 .sq .tm{font-size:.82rem}.c2 .sq .ad,.c2 .sq .jb{font-size:.8rem}
+.plan{margin:4px 0 0;font-size:.72rem;line-height:1.3;color:var(--ink2)}
 .nt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .nt button{padding:6px 10px;border:1px solid var(--line);border-radius:99px;font-size:.82rem;background:var(--bg);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt button.quote{background:#C62828;border-color:#C62828;color:#fff;font-weight:700}
 .emp{color:var(--ink3);font-size:.85rem;margin:6px 0 2px}
 .foot{margin:18px 0 0;text-align:center;color:var(--ink2);font-size:.78rem}
 .foot button{text-decoration:underline;color:inherit;min-height:36px;padding:0 6px}
@@ -137,6 +144,8 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .btn.pri{background:var(--deep);color:#fff}
 .btn.bad{border-color:var(--over);color:var(--over)}
 .btn:disabled{opacity:.5}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.btns.stack{flex-direction:column}.btns.stack .btn{flex:none}
 .kv{display:grid;grid-template-columns:84px 1fr;gap:4px 8px;margin-top:8px}
 .kv dt{color:var(--ink2);font-size:.85rem}.kv dd{margin:0;word-break:break-word}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;display:none;font-size:.95rem}
@@ -154,21 +163,23 @@ button{background:none;border:0;padding:0;cursor:pointer}
 <script src="lpc-sw-banner.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
-/* Week Book (Mitch, 2026-11-18). A phone page: the week as simple squares (booked, pencilled, free chunks), and a one-box pencil pad.
+/* Week Book (Mitch, 2026-11-18). A phone page: one day at a time with everyone side by side (booked, pencilled, free), a whole week view, and a one-box pencil pad.
    Reads jobs, staff, service_types and plan_blocks; writes only pencilled (SQL 49) and, for the To do button, one job row of the same shape the
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-07a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-07b";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
+var PPM_DAY=1.3, MIN_BLOCK=24;      // Day view: 1.3 pixels a minute (78px an hour, so each half hour is a finger wide); a very short job is still drawn 24 minutes tall so it can be read
+var SS_BACK="lpc_week_back";      // the day being looked at, kept while a report is open so Back comes back to it
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var LS_WHO="lpc_week_who",LS_DRAFT="lpc_week_draft";
 var FIELDS=["name","phone","email","job","address","notes"];
-var JOB_COLS="id,job_date,start_time,duration_min,staff_id,status,service_type,address,notes,proposal_barrier,proposal_baiting,client:clients(name)";
+var JOB_COLS="id,job_date,start_time,duration_min,staff_id,status,service_type,address,notes,services,proposal_barrier,proposal_baiting,client:clients(name)";
 function quoteOf(j){return window.LPCJob?window.LPCJob.quoteText(j):"";}
-var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],ws:"",who:"both",view:"days",from:"",to:"",loaded:false,err:"",starting:false,draft:null};
+var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],ws:"",who:"both",view:"day",day:"",jump:true,keep:null,from:"",to:"",loaded:false,err:"",starting:false,draft:null};
 var LS_VIEW="lpc_week_view",PPM=0.85;      // PPM: pixels a minute in the Week view (0.85 = 51px an hour, 7am to 5pm is 510px: tall enough for a suburb to read down a block)
 var SH=null,toastT=0,lastVis=0;
 
@@ -451,8 +462,11 @@ async function onSession(session){
     await loadStatic();
     var w="";try{w=localStorage.getItem(LS_WHO)||"";}catch(e){}
     S.who=(w==="both"||staffById(w))?w:"both";
-    try{S.view=localStorage.getItem(LS_VIEW)==="week"?"week":"days";}catch(e){}
-    S.ws=mondayOf(today());
+    try{S.view=localStorage.getItem(LS_VIEW)==="week"?"week":"day";}catch(e){}
+    S.day=today();S.jump=true;      // opens on today, at the time it is now
+    try{var bk=JSON.parse(sessionStorage.getItem(SS_BACK)||"null");sessionStorage.removeItem(SS_BACK);      // (except coming Back from a report: the day that was being looked at)
+      if(bk&&bk.d&&Date.now()-bk.at<30*60000){S.day=bk.d;S.view=bk.v==="week"?"week":"day";S.keep=bk.m;S.jump=bk.m==null;}}catch(e){}
+    S.ws=mondayOf(S.day);
     try{var d=JSON.parse(localStorage.getItem(LS_DRAFT)||"null");if(d&&d.raw&&Date.now()-d.at<3*864e5)S.draft=d;}catch(e){}
     await reload(true);
   }catch(e){
@@ -479,75 +493,121 @@ function shortSvc(s){
 }
 function isTodo(j){return j.service_type==="To do";}
 function noteLine(s){return trim(String(s||"").split(/\r?\n/)[0]);}
-function jobSq(j){
-  var s=tm(j.start_time),b=s+(+j.duration_min||60),col=safeColour((staffById(j.staff_id)||{}).colour);
-  var cn=(j.client&&j.client.name)||"",ad=briefAddr(j.address);
-  var top=isTodo(j)?(noteLine(j.notes)||"To do"):(ad||cn||"No client"),sub=isTodo(j)?"To do":[shortSvc(j.service_type),ad?cn:""].filter(Boolean).join(" · ");
-  var qt=quoteOf(j);if(qt)sub="Quote: "+qt+(sub?" · "+sub:"");
-  return '<button type="button" class="sq'+(isTodo(j)?" todo":"")+(j.status==="done"?" done":"")+(qt?" quote":"")+'" style="--sc:'+col+'" data-a="job" data-id="'+esc(j.id)+'"><span class="tm">'+esc(fmtRange(s,b))+'</span><span class="ad">'+esc(top)+'</span><span class="jb">'+esc(sub)+'</span></button>';
+/* ---------- the Day view (Mitch, 2026-12-04): one day on the screen, a column a person side by side, hours down the side, swipe for the next day.
+   Green = free (tap the time to pencil in; the bottom half of an hour is the half past). Jobs that overlap sit side by side. Today has a red "now" line. ---------- */
+function nowMins(){var n=new Date();return n.getHours()*60+n.getMinutes();}
+function hasAny(d){return S.jobs.some(function(j){return j.job_date===d;})||S.pen.some(function(r){return r.job_date===d;});}
+function timed(p,d){
+  var out=[];
+  S.jobs.forEach(function(j){if(j.job_date!==d||j.staff_id!==p.id)return;var s=tm(j.start_time);if(s!=null)out.push({a:s,b:s+(+j.duration_min||60),job:j});});
+  S.pen.forEach(function(r){if(r.job_date!==d||r.staff_id!==p.id)return;var s=tm(r.start_time);if(s!=null)out.push({a:s,b:s+(+r.duration_min||60),pen:r});});
+  return out;
 }
-function penSq(r){
-  var s=tm(r.start_time),col=safeColour((staffById(r.staff_id)||{}).colour);
-  var top=r.name||noteLine(r.raw)||"Pencilled",sub=[r.job,briefAddr(r.address)].filter(Boolean).join(" · ");
-  return '<button type="button" class="sq pen" style="--sc:'+col+'" data-a="pen" data-id="'+esc(r.id)+'"><span class="tm">'+(s==null?"Pencilled":esc(fmtRange(s,s+(+r.duration_min||60)))+" · pencilled")+'</span><span class="ad">'+esc(top)+'</span><span class="jb">'+esc(sub)+'</span></button>';
+// jobs that overlap share the width: each gets a place (i) out of how many (n) in its bunch
+function sideBySide(list){
+  var bunch=[],ends=[],end=-1;
+  function shut(){bunch.forEach(function(e){e.n=ends.length;});bunch=[];ends=[];end=-1;}
+  list.sort(function(x,y){return x.a-y.a||y.b-x.b;}).forEach(function(e){
+    if(bunch.length&&e.a>=end)shut();
+    var i=0;while(i<ends.length&&ends[i]>e.a)i++;
+    var b=Math.max(e.b,e.a+MIN_BLOCK);
+    ends[i]=b;e.i=i;bunch.push(e);end=Math.max(end,b);
+  });
+  shut();return list;
 }
-// A free chunk is a green time ruler: a row for every half hour, and the row that is tapped is the start time ("tap the actual time of day", Mitch 2026-11-19)
-function slotLbl(m){if(m%60===0){var h=Math.floor(m/60)%24;return (h%12||12)+(h>=12?"pm":"am");}return m%30===0?":30":hm(m);}
-function freeSq(p,d,c){
-  var base=' data-a="free" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'" data-x="'+c[0]+'" data-y="'+c[1]+'"';
-  var rows='',m=c[0];
-  while(m<=c[1]-15){      // one green block per hour; the top half of a block is the hour, the bottom half is the half past
-    var hr0=Math.floor(m/60)*60,next=hr0+60,low=hr0+30,hasLow=(low>m&&low<=c[1]-15);
-    var pt="",mine=p.role==="master";      // Mitch's weekly plan, as a small tag on the block (a second one on the lower half if the plan changes at the half past)
-    if(mine){
-      var p1=planAt(d,m),p2=hasLow?planAt(d,low):null;
-      if(p1)pt+='<u class="pt" style="--pc:'+p1.c+'">'+esc(p1.t)+'</u>';
-      if(p2&&(!p1||p2.t!==p1.t))pt+='<u class="pt lo" style="--pc:'+p2.c+'">'+esc(p2.t)+'</u>';
-    }
-    rows+='<button type="button" class="fr'+(hasLow?" sp":"")+'"'+base+' data-at="'+m+'"'+(hasLow?' data-at2="'+low+'"':'')+' aria-label="Pencil in at '+esc(fmtT(m))+(hasLow?' or '+esc(fmtT(low)):'')+'"><b>'+esc(slotLbl(m))+'</b>'+(hasLow?'<i>:30</i>':'')+pt+'</button>';
-    m=next;
+function blockHtml(e,col,ds){
+  var cls="dj",act,id,lines,when=fmtRange(e.a,e.b),tall=Math.round(Math.max(e.b-e.a,MIN_BLOCK)*PPM_DAY)-2;
+  if(e.job){
+    var j=e.job,cn=(j.client&&j.client.name)||"",ad=briefAddr(j.address),qt=quoteOf(j);
+    act="job";id=j.id;
+    if(isTodo(j)){cls+=" todo";lines=[["m",noteLine(j.notes)||"To do"],["s","To do"]];}
+    else lines=[["m",ad||cn||"No client"],["s",ad?cn:""],["s",shortSvc(j.service_type)]];
+    if(j.status==="done")cls+=" done";
+    if(qt){cls+=" quote";lines.unshift(["m","Quote: "+qt]);}
+  }else{
+    var r=e.pen;act="pen";id=r.id;cls+=" pen";
+    lines=[["m",r.name||noteLine(r.raw)||"Pencilled"],["s",briefAddr(r.address)],["s",r.job||""],["s","Pencilled in"]];
   }
-  return '<div class="fb"><div class="fh">Free '+esc(fmtT(c[0]))+' to '+esc(fmtT(c[1]))+' · '+esc(fmtLen(c[1]-c[0]))+'. Tap the time.</div>'+rows+'</div>';
+  lines=lines.filter(function(l){return l[1];});
+  var tip=[when].concat(lines.map(function(l){return l[1];})).join(", ");
+  if(e.n>1)when=fmtT(e.a);      // side by side there is only room for the start time
+  if(tall<54)cls+=" sm";
+  return '<button type="button" class="'+cls+'" style="--sc:'+col+';top:'+Math.round((e.a-ds)*PPM_DAY)+'px;height:'+tall+'px;left:'+(e.i*100/e.n)+'%;width:calc('+(100/e.n)+'% - 1px)" data-a="'+act+'" data-id="'+esc(id)+'" aria-label="'+esc(tip)+'"><span class="t">'+esc(when)+'</span>'+
+    lines.map(function(l){return '<span class="'+l[0]+'">'+esc(l[1])+'</span>';}).join("")+'</button>';
 }
-function colFor(p,d,nowMin){
-  var items=[],nt=[],busy=[];
-  S.jobs.forEach(function(j){
-    if(j.job_date!==d||j.staff_id!==p.id)return;var s=tm(j.start_time);
-    if(s==null){nt.push(j);return;}busy.push([s,s+(+j.duration_min||60)]);items.push({a:s,h:jobSq(j)});
+// free time: one green block an hour. The row that is tapped is the start time ("tap the actual time of day", Mitch 2026-11-19)
+function slotLbl(m){if(m%60===0){var h=Math.floor(m/60)%24;return (h%12||12)+(h>=12?"pm":"am");}return m%30===0?":30":hm(m);}
+function slotsHtml(p,d,ds,chunks){
+  var h="";
+  chunks.forEach(function(c){
+    var m=c[0];
+    while(m<=c[1]-15){
+      var hr0=Math.floor(m/60)*60,next=Math.min(hr0+60,c[1]),low=hr0+30,hasLow=(low>m&&low<=c[1]-15),split=Math.round((low-m)*PPM_DAY),pt="";
+      if(p.role==="master"){      // Mitch's weekly plan, as a small tag (a second one on the lower half if the plan changes at the half past)
+        var p1=planAt(d,m),p2=hasLow?planAt(d,low):null;
+        if(p1)pt+='<u class="pt" style="--pc:'+p1.c+';top:3px">'+esc(p1.t)+'</u>';
+        if(p2&&(!p1||p2.t!==p1.t))pt+='<u class="pt" style="--pc:'+p2.c+';top:'+(split+3)+'px">'+esc(p2.t)+'</u>';
+      }
+      h+='<button type="button" class="fs" style="top:'+Math.round((m-ds)*PPM_DAY)+'px;height:'+Math.round((next-m)*PPM_DAY)+'px" data-a="free" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'" data-x="'+c[0]+'" data-y="'+c[1]+'" data-at="'+m+'"'+(hasLow?' data-at2="'+low+'" data-split="'+split+'"':'')+' aria-label="Pencil in at '+esc(fmtT(m))+(hasLow?' or '+esc(fmtT(low)):'')+'"><b>'+esc(slotLbl(m))+'</b>'+(hasLow?'<span class="mid" style="top:'+split+'px"></span><i style="top:'+(split+3)+'px">:30</i>':'')+pt+'</button>';
+      m=hr0+60;
+    }
   });
-  S.pen.forEach(function(r){
-    if(r.job_date!==d||r.staff_id!==p.id)return;var s=tm(r.start_time);
-    if(s==null){nt.push(r);return;}busy.push([s,s+(+r.duration_min||60)]);items.push({a:s,h:penSq(r)});
-  });
-  freeChunks(p,d,busy,nowMin).forEach(function(c){items.push({a:c[0]-0.5,h:freeSq(p,d,c)});});
-  items.sort(function(x,y){return x.a-y.a;});
-  return {items:items,nt:nt};
+  return h;
 }
 function ntChip(x){
-  if(x.service_type!==undefined&&x.job_date!==undefined&&x.client!==undefined)return '<button type="button" data-a="job" data-id="'+esc(x.id)+'">'+esc(isTodo(x)?(noteLine(x.notes)||"To do"):(briefAddr(x.address)||(x.client&&x.client.name)||"Job"))+'</button>';
+  if(x.service_type!==undefined&&x.job_date!==undefined&&x.client!==undefined){
+    var qt=quoteOf(x);
+    return '<button type="button"'+(qt?' class="quote"':"")+' data-a="job" data-id="'+esc(x.id)+'">'+esc((qt?"Quote: ":"")+(isTodo(x)?(noteLine(x.notes)||"To do"):(briefAddr(x.address)||(x.client&&x.client.name)||"Job")))+'</button>';
+  }
   return '<button type="button" data-a="pen" data-id="'+esc(x.id)+'">'+esc("Pencilled: "+(x.name||noteLine(x.raw)||"note"))+'</button>';
 }
-function dayHtml(d,people,nowMin){
-  var dd=parseYmd(d),wd=dd.getDay(),cols=people.map(function(p){return {p:p,c:colFor(p,d,nowMin)};});
-  var un=S.jobs.filter(function(j){return j.job_date===d&&!j.staff_id;}).concat(S.pen.filter(function(r){return r.job_date===d&&!r.staff_id;}));
-  var njobs=0;cols.forEach(function(x){njobs+=S.jobs.filter(function(j){return j.job_date===d&&j.staff_id===x.p.id;}).length;});
-  var used=njobs||un.length||cols.some(function(x){return x.c.nt.length||x.c.items.some(function(i){return i.h.indexOf("pen")>=0;});});
-  if(wd===0&&!used)return "";
-  var h='<section class="day'+(d===today()?" today":"")+'" id="d-'+esc(d)+'" aria-label="'+esc(dayLbl(d))+'"><div class="dh"><b>'+esc(dayLbl(d))+(d===today()?" · today":"")+'</b><small>'+(njobs?njobs+(njobs===1?" job":" jobs"):"nothing booked")+'</small><button type="button" class="add" data-a="add" data-d="'+esc(d)+'" aria-label="Pencil something in on '+esc(dayLbl(d))+'">+</button></div>';
-  if(un.length)h+='<div class="nt"><span class="emp" style="margin:0">Nobody yet:</span>'+un.map(ntChip).join("")+'</div>';
-  h+='<div class="cols'+(people.length>1?" c2":"")+'">';
-  cols.forEach(function(x){
-    h+='<div class="col" style="--sc:'+safeColour(x.p.colour)+'">'+(people.length>1?'<div class="ch"><i></i>'+esc(firstWord(x.p.name))+'</div>':"");
-    if(x.p.role==="master"){var pl=planLine(d);if(pl)h+='<div class="plan">Your plan: '+esc(pl)+'</div>';}      // Mitch's weekly template, visible even when the day is fully booked
-    if(x.c.nt.length)h+='<div class="nt">'+x.c.nt.map(ntChip).join("")+'</div>';
-    h+=x.c.items.length?x.c.items.map(function(i){return i.h;}).join(""):'<div class="emp">'+(d<today()?"Nothing":wd===0||wd===6?"Weekend: tap + to pencil something in.":"Fully booked.")+'</div>';
-    h+='</div>';
+// 7am to 5pm, stretched when a job falls outside it (and, today, to keep the "now" line on the page)
+function dayRange(d,ppl,nowMin){
+  var a=DAY_START,b=DAY_END;
+  ppl.forEach(function(p){timed(p,d).forEach(function(e){a=Math.min(a,e.a);b=Math.max(b,e.b,e.a+MIN_BLOCK);});});
+  if(d===today()&&nowMin>=5*60&&nowMin<=20*60){a=Math.min(a,nowMin);b=Math.max(b,nowMin+15);}
+  return [Math.floor(a/60)*60,Math.min(24*60,Math.ceil(b/60)*60)];
+}
+function dayViewHtml(d,ppl,nowMin){
+  var r=dayRange(d,ppl,nowMin),ds=r[0],de=r[1],H=Math.round((de-ds)*PPM_DAY),wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,past=d<today();
+  var h='<div class="dv" style="--n:'+ppl.length+'"><div class="dvh"><span></span>';
+  ppl.forEach(function(p){
+    var n=S.jobs.filter(function(j){return j.job_date===d&&j.staff_id===p.id&&!isTodo(j);}).length,who=firstWord(p.name);
+    h+='<div class="dvn" style="--sc:'+safeColour(p.colour)+'"><b>'+esc(who)+'</b><small>'+(n?n+(n===1?" job":" jobs"):"")+'</small><button type="button" class="add" data-a="add" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'" aria-label="Pencil something in for '+esc(who)+' on '+esc(dayLbl(d))+'">+</button></div>';
   });
-  return h+'</div></section>';
+  h+='</div>';
+  var un=S.jobs.filter(function(j){return j.job_date===d&&!j.staff_id;}).concat(S.pen.filter(function(x){return x.job_date===d&&!x.staff_id;}));
+  if(un.length)h+='<div class="nt"><span class="emp" style="margin:0">Nobody yet:</span>'+un.map(ntChip).join("")+'</div>';
+  var nts=ppl.map(function(p){
+    return S.jobs.filter(function(j){return j.job_date===d&&j.staff_id===p.id&&tm(j.start_time)==null;}).concat(S.pen.filter(function(x){return x.job_date===d&&x.staff_id===p.id&&tm(x.start_time)==null;}));
+  });
+  if(nts.some(function(a){return a.length;}))h+='<div class="dvu"><span class="emp" style="margin:0;font-size:.62rem">No time</span>'+nts.map(function(a){return '<div class="nt">'+a.map(ntChip).join("")+'</div>';}).join("")+'</div>';
+  if(ppl.some(function(p){return p.role==="master";})){var pl=planLine(d);if(pl)h+='<p class="plan">Your plan: '+esc(pl)+'</p>';}      // visible even when the day is fully booked
+  if(weekend&&!hasAny(d))h+='<p class="emp">Weekend. Tap + to pencil something in.</p>';
+  h+='<div class="dvg" data-ds="'+ds+'" style="--h:'+H+'px;--hh:'+(60*PPM_DAY)+'px"><div class="dvgut">';
+  for(var m=ds;m<de;m+=60)h+='<span style="top:'+Math.round((m-ds)*PPM_DAY)+'px">'+hr12(m)+'</span>';
+  h+='</div>';
+  var pastPx=d===today()?Math.max(0,Math.min(H,Math.round((nowMin-ds)*PPM_DAY))):0;
+  ppl.forEach(function(p){
+    var col=safeColour(p.colour),plan="";
+    if(p.role==="master"&&!weekend&&!past)planFor(d).forEach(function(b){var a=Math.max(b.a,ds),e=Math.min(b.b,de);if(e>a)plan+='<i class="wpl" style="top:'+Math.round((a-ds)*PPM_DAY)+'px;height:'+Math.round((e-a)*PPM_DAY)+'px;background:'+b.c+'"></i>';});
+    h+='<div class="dvc'+(weekend||past?"":" open")+'">'+slotsHtml(p,d,ds,freeChunks(p,d,busyFor(p,d),nowMin))+plan+(d===today()?'<i class="past" style="height:'+pastPx+'px"></i>':"")+
+      sideBySide(timed(p,d)).map(function(e){return blockHtml(e,col,ds);}).join("")+'</div>';
+  });
+  if(d===today()&&nowMin>=ds&&nowMin<=de)h+='<div class="dvnow" style="top:'+pastPx+'px"></div>';
+  return h+'</div><p class="wleg"><b style="color:var(--ok)">Green</b> = free, tap the time to pencil in. Solid = booked, dashed = pencilled. Swipe for the next day.</p></div>';
+}
+// where the page is scrolled, as a time of day, so a swipe keeps the same time on screen
+function stickyH(){var t=document.querySelector(".top"),n=document.querySelector(".dvh");return (t?t.offsetHeight:0)+(n?n.offsetHeight:0);}
+function topMin(){var g=document.querySelector(".dvg");if(!g)return null;var y=stickyH()-g.getBoundingClientRect().top;return y>0?(+g.getAttribute("data-ds"))+y/PPM_DAY:null;}
+function scrollToMin(m){var g=document.querySelector(".dvg");if(!g)return;window.scrollTo(0,Math.max(0,Math.round(g.getBoundingClientRect().top+window.pageYOffset+(m-(+g.getAttribute("data-ds")))*PPM_DAY-stickyH())));}
+function stepDay(dir){
+  var d=addDays(S.day,dir);if(parseYmd(d).getDay()===0&&!hasAny(d))d=addDays(d,dir);      // (an empty Sunday is skipped)
+  S.keep=topMin();S.day=d;S.ws=mondayOf(d);reload(false);
 }
 function weekRange(){var a=parseYmd(S.ws),b=parseYmd(addDays(S.ws,6));return DOW[a.getDay()]+" "+a.getDate()+(a.getMonth()!==b.getMonth()?" "+MON[a.getMonth()]:"")+" to "+DOW[b.getDay()]+" "+b.getDate()+" "+MON[b.getMonth()];}
 /* ---------- the Week view: the whole week on one screen. Days across, 7am to 5pm down. A lane is one person's day: green = free, a solid block = booked, a dashed block = pencilled.
-   Tap green to pencil in at that time, tap a block to see it, tap a day name to open that day in the Days view. ---------- */
+   Tap green to pencil in at that time, tap a block to see it, tap a day name to open that day in the Day view. ---------- */
 function busyFor(p,d){
   var b=[];
   S.jobs.forEach(function(j){if(j.job_date!==d||j.staff_id!==p.id)return;var s=tm(j.start_time);if(s!=null)b.push([s,s+(+j.duration_min||60)]);});
@@ -640,27 +700,35 @@ function weekGridHtml(ppl,nowMin){
   h+='</div><p class="wleg"><b style="color:var(--ok)">Green</b> = free. Tap a spot to zoom into that day, then tap the time. Solid = booked, dashed = pencilled.'+(ppl.length>1?' Left lane '+esc(firstWord(ppl[0].name))+', right lane '+esc(firstWord(ppl[1].name))+'.':'')+(ppl.some(function(p){return p.role==="master";})?' Colour stripe = your weekly plan.':'')+'</p></div>';
   return h;
 }
-// a tap on a spot in the Week view zooms into that day (the Days view, scrolled to it); the time is then tapped on the day itself, where the hour blocks are big enough for a finger (Mitch, 2026-11-19)
-function zoomDay(d){
-  S.view="days";try{localStorage.setItem(LS_VIEW,"days");}catch(e){}render();
-  var card=$("d-"+d);if(card)window.scrollTo(0,card.getBoundingClientRect().top+window.pageYOffset-120);
+// a tap on a spot in the Week view opens that day at that time; the time is then tapped on the day itself, where the hour blocks are big enough for a finger (Mitch, 2026-11-19)
+function zoomDay(d,m){
+  S.view="day";S.day=d;S.ws=mondayOf(d);if(m!=null){S.keep=m;S.jump=false;}else S.jump=true;
+  try{localStorage.setItem(LS_VIEW,"day");}catch(e){}window.scrollTo(0,0);render();
 }
-function wlTap(a){var d=a.getAttribute("data-d");if(d)zoomDay(d);}
+function wlTap(a,ev){
+  var d=a.getAttribute("data-d");if(!d)return;
+  var m=(ev&&ev.clientY)?DAY_START+(ev.clientY-a.getBoundingClientRect().top)/PPM:null;
+  zoomDay(d,m==null?null:Math.floor(m/60)*60);
+}
 function render(){
   if(!S.me)return;
   var y=window.pageYOffset,ppl=peopleShown(),now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
-  var h='<div class="top"><div class="in"><div class="r1"><a href="home.html" aria-label="Back to Home"><img src="logo/lpc-badge.png" alt="LPC"></a><div class="seg" role="group" aria-label="View"><button type="button" data-a="view" data-v="days" aria-pressed="'+(S.view==="days"?"true":"false")+'">Days</button><button type="button" data-a="view" data-v="week" aria-pressed="'+(S.view==="week"?"true":"false")+'">Week</button></div><span class="sp1"></span><div class="seg" role="group" aria-label="Whose time">';
+  var h='<div class="top"><div class="in"><div class="r1"><a href="home.html" aria-label="Back to Home"><img src="logo/lpc-badge.png" alt="LPC"></a><div class="seg" role="group" aria-label="View"><button type="button" data-a="view" data-v="day" aria-pressed="'+(S.view==="day"?"true":"false")+'">Day</button><button type="button" data-a="view" data-v="week" aria-pressed="'+(S.view==="week"?"true":"false")+'">Week</button></div><span class="sp1"></span><div class="seg" role="group" aria-label="Whose time">';
   activeStaff().forEach(function(s){h+='<button type="button" data-a="who" data-v="'+esc(s.id)+'" aria-pressed="'+(S.who===s.id?"true":"false")+'">'+esc(firstWord(s.name))+'</button>';});
   h+='<button type="button" data-a="who" data-v="both" aria-pressed="'+(S.who==="both"?"true":"false")+'">Both</button></div></div>'+
-    '<div class="r2"><button type="button" class="nv" data-a="prev" aria-label="Previous week">‹</button><div class="rng">'+esc(weekRange())+'</div><button type="button" class="tdy" data-a="today">Today</button><button type="button" class="nv" data-a="next" aria-label="Next week">›</button></div></div></div>';
+    '<div class="r2"><button type="button" class="nv" data-a="prev" aria-label="Previous '+(S.view==="week"?"week":"day")+'">‹</button><div class="rng">'+esc(S.view==="week"?weekRange():dayLbl(S.day)+(S.day===today()?" · today":""))+'</div><button type="button" class="tdy" data-a="today">Today</button><button type="button" class="nv" data-a="next" aria-label="Next '+(S.view==="week"?"week":"day")+'">›</button></div></div></div>';
   h+='<div class="wrap" id="wk">';
   if(S.err)h+='<div class="bn bad">'+esc(S.err)+' <button type="button" data-a="retry">Try again</button></div>';
   if(S.draft)h+='<div class="bn">Unsaved note from '+esc(fmtT((new Date(S.draft.at)).getHours()*60+(new Date(S.draft.at)).getMinutes()))+': '+esc(noteLine(S.draft.raw).slice(0,40))+' <button type="button" data-a="draftopen">Open</button><button type="button" data-a="draftbin">Bin it</button></div>';
   if(S.view==="week")h+=weekGridHtml(ppl,nowMin);
-  else for(var i=0;i<7;i++)h+=dayHtml(addDays(S.ws,i),ppl,nowMin);
+  else h+=dayViewHtml(S.day,ppl,nowMin);
   h+='<p class="foot">Build '+esc(BUILD)+' · <button type="button" data-a="logout">Log out</button></p></div>';
   $("app").innerHTML=h;
+  var tb=document.querySelector(".top");if(tb)document.documentElement.style.setProperty("--toph",tb.offsetHeight+"px");      // the names stick just under the top bar
   window.scrollTo(0,y);
+  if(S.view!=="day")return;
+  if(S.jump&&S.loaded){S.jump=false;S.keep=null;if(S.day===today())scrollToMin(nowMin-60);else window.scrollTo(0,0);}      // (an hour of what has just been stays in view above the line)
+  else if(S.keep!=null){scrollToMin(S.keep);S.keep=null;}
 }
 
 /* ---------- sheets ---------- */
@@ -768,7 +836,12 @@ function openJob(id){
   if(isTodo(j))kv.push(["To do",noteLine(j.notes)||"(no note)"]);
   else{kv.push(["Client",(j.client&&j.client.name)||"No client"],["Address",trim(j.address)||"No address"],["Job",j.service_type||""]);if(trim(j.notes))kv.push(["Notes",trim(j.notes).slice(0,300)]);}
   kv.push(["Status",j.status==="done"?"Done":"Booked"]);
-  openSheet('<div class="sh-h"><b>Booked job</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>'+(quoteOf(j)?'<div class="qt">Needs quote: '+esc(quoteOf(j))+'</div>':"")+'<dl class="kv">'+kv.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>';}).join("")+'</dl><div class="btns"><button type="button" class="btn" data-a="close">Close</button></div>');
+  var links="";      // the same two reports as the Job Calendar (lpc-jobextras.js)
+  if(!isTodo(j)&&window.LPCJob){
+    var cap=window.LPCJob.captureHref(j,"week");
+    links='<div class="btns stack">'+(cap?'<a class="btn pri" data-keep="1" href="'+esc(cap)+'">Start inspection report</a>':"")+'<a class="btn" data-keep="1" href="'+esc(window.LPCJob.recordsHref(j,"week"))+'">Service record</a></div>';
+  }
+  openSheet('<div class="sh-h"><b>Booked job</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>'+(quoteOf(j)?'<div class="qt">Needs quote: '+esc(quoteOf(j))+'</div>':"")+'<dl class="kv">'+kv.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>';}).join("")+'</dl>'+links+'<div class="btns"><button type="button" class="btn" data-a="close">Close</button></div>');
 }
 function payload(){
   return {raw:trim(val("raw")),name:nn(val("f-name")),phone:nn(val("f-phone")),email:nn(val("f-email")),job:nn(val("f-job")),address:nn(val("f-address")),notes:nn(val("f-notes")),
@@ -898,22 +971,29 @@ document.addEventListener("focusin",function(e){
 });
 
 /* ---------- events ---------- */
+function sheetOpen(){return $("sheet").classList.contains("on");}
 document.addEventListener("click",function(ev){
+  if(ev.target.closest&&ev.target.closest("a[data-keep]")){try{sessionStorage.setItem(SS_BACK,JSON.stringify({d:S.day,v:S.view,m:topMin(),at:Date.now()}));}catch(e){}return;}
   var a=ev.target.closest&&ev.target.closest("[data-a]");if(!a)return;
   var k=a.getAttribute("data-a"),v=a.getAttribute("data-v");
   if(k==="prev"||k==="next"||k==="today"){
-    S.ws=k==="today"?mondayOf(today()):addDays(S.ws,k==="next"?7:-7);window.scrollTo(0,0);reload(false);
+    if(S.view==="week"){S.ws=k==="today"?mondayOf(today()):addDays(S.ws,k==="next"?7:-7);window.scrollTo(0,0);reload(false);}
+    else if(k==="today"){S.day=today();S.ws=mondayOf(S.day);S.jump=true;reload(false);}
+    else stepDay(k==="next"?1:-1);
   }else if(k==="who"){S.who=v;try{localStorage.setItem(LS_WHO,v);}catch(e){}render();}
-  else if(k==="view"){S.view=v==="week"?"week":"days";try{localStorage.setItem(LS_VIEW,S.view);}catch(e){}window.scrollTo(0,0);render();}
+  else if(k==="view"){
+    var nv=v==="week"?"week":"day";
+    if(nv==="day"&&S.view==="week"){var t0=today();S.day=(t0>=S.ws&&t0<=addDays(S.ws,6))?t0:S.ws;S.jump=true;}
+    S.view=nv;try{localStorage.setItem(LS_VIEW,S.view);}catch(e){}window.scrollTo(0,0);render();}
   else if(k==="wkday")zoomDay(a.getAttribute("data-d"));
-  else if(k==="wl")wlTap(a);
+  else if(k==="wl")wlTap(a,ev);
   else if(k==="free"){
     var st=staffById(a.getAttribute("data-s"));
     var at=a.getAttribute("data-at"),at2=a.getAttribute("data-at2");
-    if(at2!=null){var rc=a.getBoundingClientRect();if(ev.clientY-rc.top>rc.height/2)at=at2;}      // (the bottom half of an hour block is the half past)
+    if(at2!=null){var rc=a.getBoundingClientRect(),sp=a.getAttribute("data-split");if(ev.clientY-rc.top>(sp!=null?+sp:rc.height/2))at=at2;}      // (the bottom half of an hour block is the half past)
     openNew({date:a.getAttribute("data-d"),staff:st?st.id:"",chunk:{a:+a.getAttribute("data-x"),b:+a.getAttribute("data-y")},start:at==null?null:+at});
   }else if(k==="add"){
-    var def=S.who!=="both"?S.who:(S.me?S.me.id:"");openNew({date:a.getAttribute("data-d"),staff:def});
+    var def=a.getAttribute("data-s")||(S.who!=="both"?S.who:(S.me?S.me.id:""));openNew({date:a.getAttribute("data-d"),staff:def});
   }else if(k==="pen")openEdit(a.getAttribute("data-id"));
   else if(k==="job")openJob(a.getAttribute("data-id"));
   else if(k==="close")closeSheet();
@@ -940,21 +1020,35 @@ document.addEventListener("input",function(ev){
 });
 $("shade").addEventListener("click",closeSheet);
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&SH)closeSheet();});
-// swipe left / right for the next / previous week (mostly sideways, long enough, no sheet open)
+// swipe left / right for the next / previous day (week, in the Week view): mostly sideways, long enough, nothing open on top
 var sx=0,sy=0,st0=0;
-document.addEventListener("touchstart",function(e){if(SH||!e.touches||e.touches.length!==1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st0=Date.now();},{passive:true});
+document.addEventListener("touchstart",function(e){sx=0;if(sheetOpen()||!e.touches||e.touches.length!==1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st0=Date.now();},{passive:true});
 document.addEventListener("touchend",function(e){
-  if(SH||!sx||!e.changedTouches)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=0;
+  if(sheetOpen()||!sx||!e.changedTouches)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=0;
   if(Date.now()-st0>900||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||!S.me)return;
-  S.ws=addDays(S.ws,dx<0?7:-7);window.scrollTo(0,0);reload(false);
+  if(S.view==="day")stepDay(dx<0?1:-1);else{S.ws=addDays(S.ws,dx<0?7:-7);window.scrollTo(0,0);reload(false);}
 },{passive:true});
-// coming back to the page: fetch again (jobs may have changed in the Job Calendar)
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&S.me&&!SH&&Date.now()-lastVis>8000){lastVis=Date.now();reload(true);}});
-
+// coming back to the page: fetch again (jobs may have changed in the Job Calendar). Away more than a few minutes: back to today, at the time it is now.
+var hiddenAt=0;
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState!=="visible"){hiddenAt=Date.now();return;}
+  if(!S.me||SH||Date.now()-lastVis<=8000)return;
+  lastVis=Date.now();
+  if(hiddenAt&&Date.now()-hiddenAt>3*60000&&!sheetOpen()){S.day=today();S.ws=mondayOf(S.day);S.jump=true;}
+  reload(true);
+});
+// the "now" line creeps down while the page is left open
+setInterval(function(){
+  var g=document.querySelector(".dvg"),n=document.querySelector(".dvnow");if(!g||!n||S.day!==today())return;
+  var px=Math.round((nowMins()-(+g.getAttribute("data-ds")))*PPM_DAY);
+  n.hidden=px>g.offsetHeight;n.style.top=px+"px";
+  Array.prototype.forEach.call(g.querySelectorAll(".past"),function(x){x.style.height=Math.min(px,g.offsetHeight)+"px";});
+},60000);
 window.lpcWeek={readNote:readNote,usualLen:usualLen,subtractSpans:subtractSpans,freeChunks:freeChunks,briefAddr:briefAddr,mergeSpans:mergeSpans,S:S};
 function boot(){
   var cfg=window.LPC_SUPABASE;
   if(!cfg||!cfg.url||!window.supabase||!window.supabase.createClient){$("app").innerHTML='<div class="lg"><h1>Week Book</h1><p>Couldn\'t load the login tools. Check you\'re online, then reload.</p></div>';return;}
+  try{history.scrollRestoration="manual";}catch(e){}
   S.sb=window.supabase.createClient(cfg.url,cfg.anonKey);
   S.sb.auth.onAuthStateChange(function(ev,session){if(ev==="SIGNED_OUT"&&S.me===null)return;});
   S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);}).catch(function(e){$("app").innerHTML='<div class="lg"><h1>Week Book</h1><p>'+esc(friendly(e))+'</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';});
