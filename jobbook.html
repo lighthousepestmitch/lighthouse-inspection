@@ -326,7 +326,7 @@ button.alertbar[aria-expanded="true"] .chev{transform:rotate(90deg)}
 <script>
 (function(){
 "use strict";
-const BUILD="2026-12-07c";
+const BUILD="2026-12-07e";
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const n=document.createElement(t);
   if(c)n.className=c; if(x!=null)n.textContent=x; return n;};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -816,11 +816,43 @@ async function fetchPrivate(){
     rows=rows.filter(x=>keep.has(x.name));
   }
   A.keep=keep;                                          // which rows belong to the current upload, for the history_N fetch later
+  A.upAt=(mf&&mf.data&&mf.data.at)||"";                 // when that upload finished
   if(rows.length&&(!keep||keep.has(HIST_INDEX_NAME))){  // optional: no index, or any trouble reading it, means no message history, nothing else changes
     try{ const hi=await SB.from("jobbook_files").select("name,data").eq("name",HIST_INDEX_NAME).maybeSingle();
       if(!hi.error&&hi.data&&hi.data.data) rows.push(hi.data); }catch(e){}
   }
+  A.up=new Map(rows.map(x=>[x.name,x.data]));
   return rows.length?{rows}:{empty:true};
+}
+/* ---------- is the Mac ahead of what's uploaded? (7 Dec 2026) ----------
+   On the Mac the page can read its own files, so it compares them with the upload (the history_N message files are skipped: history_index
+   changes whenever they do). Anywhere else it only has sync.json, which the refresh stamps with the time it ran (live once pushed). */
+const canon=v=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canon).join(",")+"]"
+  :"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}";
+async function checkMac(gen){
+  if(!isLocal||!A.up) return;
+  try{
+    const plan=await localPlan(), diff=[];
+    for(const n of plan.names){
+      if(/^history_\d+$/.test(n)) continue;
+      const d=await localJson(n);
+      if(d!=null&&(!A.up.has(n)||canon(d)!==canon(A.up.get(n)))) diff.push(n);
+    }
+    if(gen!==A.gen) return;
+    const before=aheadText();
+    S.macDiff=diff;
+    if(aheadText()!==before&&S.ready&&S.view==="today") render();
+  }catch(e){}                                           // no files here to compare: say nothing
+}
+function aheadText(){
+  if(isLocal){                                          // on the Mac: only what the file by file check found
+    const d=S.macDiff;
+    if(!d||!d.length) return "";
+    const inv=d.some(n=>/^(clients|properties|jobs|due|replies)_/.test(n)), msg=d.some(n=>!/^(clients|properties|jobs|due|replies)_/.test(n));
+    return "This Mac has newer "+(inv&&msg?"client, job and message files":inv?"client and job files":"message and contact files")+" than the Job Book. Tap to upload.";
+  }
+  const made=Date.parse((S.sync&&S.sync.made)||""), up=Date.parse(A.upAt||"");
+  return made&&up&&made>up+60000?"The Mac has newer invoices than this. Open the Job Book on the Mac and upload.":"";
 }
 async function loadAll(gen){
   const g=async f=>{ try{ const r=await fetch(DATA+f+".json?v="+BUILD);
@@ -833,6 +865,7 @@ async function loadAll(gen){
   const sync=await g("sync");
   if(gen!==A.gen) return;
   S.sync=sync||{lastSyncedDate:S.settings.seedDataEnds};
+  S.macDiff=null;
   const got=await fetchPrivate();                       // clients, properties, jobs, due, replies, review asks
   if(gen!==A.gen) return;
   const fam={clients:[],properties:[],jobs:[],due:[],replies:[]}; let asks=null, leadsF=null, campF=null, conF=null, hiF=null, nudF=null, stopF=null, laterF=null;
@@ -875,6 +908,7 @@ async function loadAll(gen){
   if(gen!==A.gen) return;
   S.ready=true; A.screen="app"; $("#nav").hidden=false; document.body.classList.remove("locked");
   applyHashOnce(); render();
+  checkMac(gen);
 }
 /* Deep links from the Lighthouse Tools home page: jobbook.html#due, #reviews, #clients pick that tab, once, after the login has
    settled and the data is in (so there is nothing to undo if the login fails). A hash with an "=" in it can carry a login token,
@@ -1925,6 +1959,8 @@ function viewToday(m,L){
   s.onkeydown=e=>{ if(e.key==="Enter"&&s.value.trim()){ S.q=s.value.trim(); S.view="clients"; window.scrollTo(0,0); render(); } };
   m.appendChild(s);
   const unc=unconfirmed(), rem=reminders().filter(x=>x.r.on<=TODAY), nTodo=L.filter(l=>band(l)==="todo").length;
+  const ahead=aheadText();
+  if(ahead){ const b=el("button","banner warn alertbar"); b.textContent=ahead; b.onclick=()=>{ if(!isLocal){ toast("Upload is done on the Mac: Job Book, Setup."); return; } S.view="sync"; window.scrollTo(0,0); render(); }; m.appendChild(b); }
   if(unc.length){ const b=el("button","banner warn alertbar"); b.textContent=unc.length+" message"+(unc.length===1?"":"s")+" opened but not confirmed sent. Tap to sort them out."; b.onclick=()=>openUnconfirmed(); m.appendChild(b); }
   if(rem.length){ const b=el("button","banner ok alertbar"); b.textContent=rem.length+" reminder"+(rem.length===1?"":"s")+" you set "+(rem.length===1?"has":"have")+" come around. Tap to open."; b.onclick=()=>openReminders(); m.appendChild(b); }
   if(nTodo){ const b=el("button","banner warn alertbar"); b.textContent=nTodo+" job"+(nTodo===1?" has":"s have")+" no repeat set. Tap to sort them."; b.onclick=()=>{ S.view="todo"; window.scrollTo(0,0); render(); }; m.appendChild(b); }

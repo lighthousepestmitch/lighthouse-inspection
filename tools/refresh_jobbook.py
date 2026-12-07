@@ -529,7 +529,8 @@ def main():
     settings["sections"] = SECTION
     settings["defaultIntervals"] = DEFAULT_INTERVAL
     json.dump(settings, open(os.path.join(DATA,"settings.json"),"w"), separators=(",",":"))
-    json.dump({"lastSyncedDate": last, "note": "refreshed from a Xero export"},
+    json.dump({"lastSyncedDate": last, "note": "refreshed from a Xero export",
+               "made": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
               open(os.path.join(DATA,"sync.json"),"w"))
 
     live = [d for d in due if d.get("nd")]

@@ -43,6 +43,8 @@ label.t.done span{text-decoration:line-through;color:var(--ink2)}
 
 <p class="note hint" id="hints" hidden><span id="signinNote" hidden>Sign in from Job Calendar or Capture.</span> <span id="backNote">To get back here from any tool, tap the LPC logo at the top.</span> <a href="start.html" style="color:var(--deep);font-weight:600">How to use these tools</a></p>
 
+<a href="index.html" id="obNote" hidden style="display:block;margin:0 0 10px;padding:12px 14px;border:2px solid #c0392b;border-radius:12px;color:#c0392b;font-weight:700;text-decoration:none"></a>
+
 <button class="strip" id="todayBtn" type="button" aria-haspopup="dialog"><span><b id="tline">Today's jobs</b><small id="tsub">Checking...</small></span><span class="chev" aria-hidden="true">&rsaquo;</span></button>
 
 <div class="g" id="tiles">
@@ -63,7 +65,7 @@ label.t.done span{text-decoration:line-through;color:var(--ink2)}
 <button class="strip" id="eodBtn" type="button" aria-haspopup="dialog" data-master hidden><span><b>End of day check</b><small id="eodsub">4 things to tick</small></span><span class="chev" aria-hidden="true">&rsaquo;</span></button>
 
 <p class="build"><a href="recover.html" style="margin:0;font-weight:700">Missing a report? Find it</a></p>
-<p class="build" id="lpc-build">Build 2026-12-03a <span id="lpc-sw-status"></span></p>   <!-- bump the build when this page changes -->
+<p class="build" id="lpc-build">Build 2026-12-07e <span id="lpc-sw-status"></span></p>   <!-- bump the build when this page changes -->
 
 <script>
 /* Who is using this device? Home needs to know so the technician (Andrew) never sees Mitch's tiles.
@@ -89,6 +91,10 @@ label.t.done span{text-decoration:line-through;color:var(--ink2)}
   }
   apply();
   window.addEventListener("pageshow",apply);   // coming back to Home with the back gesture shows the page as it was, so check again
+  // a report Capture could not send yet (it only goes while Capture is open, so say so here)
+  function waiting(){var n=0;try{n=+localStorage.getItem("lpc_outbox_n")||0;}catch(e){}var a=document.getElementById("obNote");a.hidden=!n;
+    a.textContent=n?(n===1?"1 report is":n+" reports are")+" waiting to send. Tap to open Capture.":"";}
+  waiting();window.addEventListener("pageshow",waiting);document.addEventListener("visibilitychange",waiting);
 })();
 </script>
 

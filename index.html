@@ -317,6 +317,9 @@
   .footbar .wrap{display:flex;gap:10px;align-items:center;padding:0 0}
   .footinfo{flex:1;font-size:.76rem;color:var(--muted)}
   .footinfo b{color:var(--ink)}
+  .footbar .obbar{justify-content:space-between;margin-bottom:9px;font-size:.84rem;color:#c0392b}
+  .footbar .obbar[hidden]{display:none}
+  .footbar .obbar .btn{padding:7px 12px;flex:none}
   .btn{font-weight:700;font-size:.92rem;border-radius:11px;padding:12px 18px;cursor:pointer;border:1px solid transparent}
   .btn.primary{background:var(--timber);color:#fff}
   .btn.ghost{background:transparent;border-color:var(--edge);color:var(--muted);font-weight:600;padding:12px 14px}
@@ -453,6 +456,7 @@
 <main class="wrap" id="main"></main>
 
 <div class="footbar">
+  <div class="wrap obbar" id="obbar" hidden></div>
   <div class="wrap">
     <div class="footinfo"><span class="savedot"></span><span id="saveinfo">Saved on this device</span><span id="syncinfo" style="margin-left:.4em"></span></div>
     <button class="btn ghost" id="jobsBtn" style="position:relative">Jobs<span class="jbadge" id="jbadge" hidden></span></button>
@@ -496,7 +500,7 @@
 "use strict";
 
 // Bump this whenever the tool changes, so Mitch can tell which copy a phone or iPad is running (shown quietly at the bottom of Jobs).
-const BUILD="2026-11-15b";
+const BUILD="2026-12-07e";
 
 /* ---------- section model (mirrors RSA STPIR regular inspection) ---------- */
 const BANK = {
@@ -1997,6 +2001,7 @@ async function deleteJob(id){
   // dbDel/dbSet say false when the phone refused (storage full, private mode...), so check before telling anyone it worked
   if(!await dbDel("job::"+id)){toast("Couldn't delete that job on this device. Nothing was removed. Try again",3800);return false;}
   try{dsMarkDeleted(id);}catch(e){}
+  try{await obRemove(id);}catch(e){}
   const list=(await loadJobsIndex()).filter(j=>j.id!==id);
   const listOk=await saveJobsIndex(list);
   let blank=false;
@@ -2026,7 +2031,7 @@ function localRow(j,pick){
   // headline = the full address, then a row of small tags, then who it's for and who did it, then the counts
   const title=localTitle(j);
   const chip=dayChip(j.date,j.updated);
-  const tags=(chip?`<span class="datechip">${escv(chip)}</span>`:"")+(j.rtype==="prepurchase"?'<span class="nowtag" style="background:var(--place-bg);color:var(--place)">Pre-purchase</span>':"")+(j.sent?`<span class="nowtag">${j.updated-j.sent>5000?"Changed since sent":"Sent "+fmtTime(j.sent)}</span>`:"")+(active?'<span class="nowtag">current</span>':"");
+  const tags=(chip?`<span class="datechip">${escv(chip)}</span>`:"")+(j.rtype==="prepurchase"?'<span class="nowtag" style="background:var(--place-bg);color:var(--place)">Pre-purchase</span>':"")+(j.sent?`<span class="nowtag">${j.updated-j.sent>5000?"Changed since sent":"Sent "+fmtTime(j.sent)}</span>`:"")+(OB.list.some(x=>x.id===j.id)?'<span class="nowtag tagnew">Waiting to send</span>':"")+(active?'<span class="nowtag">current</span>':"");
   const who=[j.client,j.inspector?"inspected by "+j.inspector:""].filter(Boolean).join(" · ");
   const meta=`${j.find} finding${j.find===1?'':'s'} · ${j.photos} photo${j.photos===1?'':'s'} · ${timeAgo(j.updated)}`;
   const inner=`<span class="jobaddr">${escv(title)}</span>${tags?`<span class="jobchips">${tags}</span>`:""}${who?`<span class="jobwho">${escv(who)}</span>`:""}<span class="jobmeta">${escv(meta)}</span>`;
@@ -2133,6 +2138,7 @@ async function runSelDelete(ids){
 async function openJobs(){
   if(STATE.id){await dbSet("job::"+STATE.id,STATE);await upsertJobMeta();}
   const list=(await loadJobsIndex()).sort((a,b)=>b.updated-a.updated);
+  await obLoad();
   JL.rows=list.map(j=>({j,h:localHay(j)}));JL.mode=null;JL.sel.clear();JL.armed=0;
   sheet.innerHTML=`<h3>Your jobs</h3>
     <p style="font-size:.85rem">Tap a job to open it. Everything's saved on this phone. Send it to the office (or Export it) so there's a backup off the device.</p>
@@ -2757,7 +2763,7 @@ function refreshConcSuggest(){
 const SB_LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js";
 const SB_SRI="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF";
 const SB_BUCKET="inspection-photos",REF="sbphoto:";
-let SB=null,ME=null,TEAM=[],TJ=[],teamTimer=null;
+let SB=null,ME=null,TEAM=[],TJ=[],teamTimer=null,SBME_ERR=null;
 function sbCfg(){const c=window.LPC_SUPABASE;return (c&&c.url&&c.anonKey)?c:null;}
 function sbHasSession(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^sb-.*-auth-token$/.test(k))return true;}}catch(e){}return false;}
 function loadSbLib(){return new Promise((res,rej)=>{if(window.supabase&&window.supabase.createClient)return res();
@@ -2765,10 +2771,14 @@ function loadSbLib(){return new Promise((res,rej)=>{if(window.supabase&&window.s
   s.onload=()=>res();s.onerror=()=>rej(new Error("Couldn't load the login tools. Failed to fetch"));document.head.appendChild(s);});}
 async function sbClient(){if(SB)return SB;const cfg=sbCfg();if(!cfg)throw new Error("Sending isn't set up on this copy");await loadSbLib();SB=window.supabase.createClient(cfg.url,cfg.anonKey);return SB;}
 async function sbMe(){
+  SBME_ERR=null;
   const sb=await sbClient();const g=await sb.auth.getSession();const u=g&&g.data&&g.data.session&&g.data.session.user;
+  SBME_ERR=(g&&g.error)||null;
   if(!u){ME=null;if(!sbHasSession())setCachedRole("");return null;}
   const r=await sb.from("staff").select("id,name,role,active").eq("id",u.id).maybeSingle();
   const s=r&&r.data;ME=(s&&s.active)?{id:s.id,name:s.name,role:s.role}:null;
+  if(r&&r.error)SBME_ERR=r.error;
+  if(ME){try{localStorage.setItem("lpc_me_id",ME.id);}catch(e){}}
   if(ME)setCachedRole(ME.role);else if(r&&!r.error)setCachedRole("");   // a failed lookup (no signal) keeps what we knew
   return ME;
 }
@@ -3022,6 +3032,7 @@ function afterSignIn(){
   if(ME&&!STATE.sentAt&&fillInspector(STATE.customer||(STATE.customer={}))){syncInspectorUI();scheduleSave();}
   updateSyncUI();
   try{if(ME&&STATE&&STATE.id&&(dsIsDirty(STATE.id)||!dsRev(STATE.id)))dsSchedule();}catch(e){}
+  obRun();
   if(ME&&ME.role==="master"){checkTeam();if(!teamTimer)teamTimer=setInterval(()=>{if(document.visibilityState==="visible"&&ME&&ME.role==="master")checkTeam();},60000);}
 }
 async function syncBoot(){
@@ -3035,10 +3046,132 @@ async function syncBoot(){
 function sendReport(){if(sbCfg())sendToOffice();else doExport();}
 function sendWord(){return ME?(ME.role==='master'?'Send to desktop':'Send to Mitch'):'Send';}
 function sendDest(){return ME&&ME.role==='master'?'your desktop':'Mitch';}
+/* >>> outbox */
+/* A report is on this list from the moment Send is pressed until the office has it. If there's no signal, or the app is closed part way,
+   Capture sends that same copy by itself next time it is open with signal. It only ever goes to the office, never to a customer. */
+const OB={list:[],sending:new Set(),running:false};   // list rows: {id,staffId,at,title,sig,err}; each report copy is stored under "outbox::<id>"
+const netErr=e=>/failed to fetch|networkerror|load failed|network request failed|fetch failed|timed? ?out|aborted/i.test(String((e&&e.message)||e||""));
+// what the person actually put in: empty boxes and the bits that fill themselves in don't count as a change
+const jobBits=v=>{if(v===""||v===null||v===false||v===undefined)return undefined;if(typeof v!=="object")return v;
+  const arr=Array.isArray(v),o=arr?[]:{};(arr?v.map((x,i)=>i):Object.keys(v).sort()).forEach(k=>{const x=jobBits(v[k]);if(x!==undefined){if(arr)o.push(x);else o[k]=x;}});
+  return Object.keys(o).length?o:undefined;};
+function jobSig(st){const c=Object.assign({},st.customer||{});delete c.inspector;delete c.inspectorOther;delete c.obstructions;return JSON.stringify(jobBits([c,st.sections||{},st.final||{}])||0);}
+async function obLoad(){if(db){const r=await dbGetStrict("outbox");if(r.ok)OB.list=Array.isArray(r.v)?r.v:[];}return OB.list;}
+async function obSave(){
+  if(db)await dbSet("outbox",OB.list);
+  try{if(OB.list.length)localStorage.setItem("lpc_outbox_n",String(OB.list.length));else localStorage.removeItem("lpc_outbox_n");}catch(e){}   // Home shows this
+  obDraw();
+}
+async function obAdd(item,packet){
+  if(!db||!await dbSet("outbox::"+item.id,packet))return false;
+  await obLoad();OB.list=OB.list.filter(x=>x.id!==item.id).concat([item]);await obSave();return true;
+}
+async function obRemove(id){
+  await obLoad();if(!OB.list.some(x=>x.id===id))return;
+  OB.list=OB.list.filter(x=>x.id!==id);if(db)await dbDel("outbox::"+id);await obSave();
+}
+async function obNote(id,e){
+  await obLoad();const it=OB.list.find(x=>x.id===id);if(!it)return;
+  it.err=netErr(e)||navigator.onLine===false?"no signal":sbErr(e);await obSave();
+}
+function obDraw(){
+  const bar=document.getElementById("obbar");if(!bar)return;
+  const n=OB.list.length;bar.hidden=!n;document.body.style.paddingBottom=n?"156px":"";   // room for the taller footer
+  if(!n){bar.innerHTML="";return}
+  const first=OB.list[0],going=OB.list.some(x=>OB.sending.has(x.id));
+  const signIn=!ME&&!!sbCfg()&&!sbHasSession();
+  bar.innerHTML=`<span><b>${n===1?escv(first.title):n+" reports"}</b> ${going?"sending…":"waiting to send"}${!going&&first.err?" ("+escv(first.err)+")":""}</span>`
+    +(going?"":`<button type="button" class="btn ghost" data-obnow>${signIn?"Sign in":"Send now"}</button>`);
+}
+// upload the photos that aren't there yet, then save the report. Throws if anything didn't make it.
+async function pushPacket(id,packet,say){
+  const sb=await sbClient();
+  fillInspector(packet.customer);      // queued with no signal: the name was not known yet
+  const urls=[];mapStr(packet,isDataImg,u=>{if(urls.indexOf(u)<0)urls.push(u);return u;});
+  const folder=ME.id+"/"+id;
+  const have=new Set();
+  const ls=await sb.storage.from(SB_BUCKET).list(folder,{limit:1000});
+  if(ls.error)throw ls.error;
+  (ls.data||[]).forEach(f=>have.add(f.name));
+  const pathOf=new Map();
+  for(const u of urls)pathOf.set(u,folder+"/"+(await hashOf(u))+(u.indexOf("data:image/png")===0?".png":".jpg"));
+  const todo=urls.filter(u=>!have.has(pathOf.get(u).split("/").pop()));
+  let next=0,done=0;
+  if(todo.length)say("Sending photo 1 of "+todo.length+"…");
+  const worker=async()=>{while(next<todo.length){const u=todo[next++];
+    const up=await sb.storage.from(SB_BUCKET).upload(pathOf.get(u),dataUrlToBlob(u),{contentType:dataUrlToBlob(u).type||"image/jpeg",upsert:false});
+    if(up.error&&!/already exists|duplicate|409/i.test(String(up.error.message||"")+String(up.error.statusCode||"")))throw up.error;
+    done++;say("Sent photo "+done+" of "+todo.length+"…");}};
+  await Promise.all([worker(),worker(),worker()]);
+  const light=mapStr(packet,isDataImg,u=>REF+pathOf.get(u));
+  const cust=packet.customer,nFind=packet.sections.filter(s=>s.status==="find").length;
+  // date (the report date as typed) is new on 2026-11-04 so the sent-in rows can show a day; older rows lack it and fall back to the sent time
+  const summary={address:cust.address||"",suburb:cust.suburb||"",client:cust.client||"",date:cust.date||"",rtype:cust.rtype||"regular",inspector:ME.name,find:nFind,photos:urls.length};
+  say("Saving the report…");
+  const row={id,data:{packet:light,summary,sentAt:new Date().toISOString()}};
+  if(cust.calJobId)row.job_id=cust.calJobId;
+  const r=await sb.from("inspections").upsert(row,{onConflict:"id"}).select("id,updated_at").single();
+  if(r.error)throw r.error;
+  return {summary,nFind,photos:urls.length,updatedAt:r.data.updated_at};
+}
+// mark the job on this device as sent, whether or not it's the one on screen
+async function afterSent(id,res){
+  if(STATE.id===id){STATE.sentAt=Date.now();scheduleSave();}
+  else if(db){
+    const st=await dbGet("job::"+id);
+    if(st){st.sentAt=Date.now();await dbSet("job::"+id,st);
+      const r=await dbGetStrict("jobs");
+      if(r.ok&&Array.isArray(r.v)){const m=r.v.find(j=>j.id===id);if(m){m.sent=st.sentAt;await saveJobsIndex(r.v);}}}
+  }
+  try{dsMarkSent(id);}catch(e){}
+  const seen=await getSeen();seen[id]=res.updatedAt;await dbSet("seen",seen);
+}
+// send whatever is waiting, quietly, one at a time
+async function obRun(){
+  if(OB.running||!sbCfg()||!db)return;
+  OB.running=true;
+  try{
+    await obLoad();obDraw();
+    if(!OB.list.length||navigator.onLine===false)return;
+    if(!ME){if(!sbHasSession())return;await sbMe();if(!ME)return;}
+    for(const it of OB.list.slice()){
+      if(OB.sending.has(it.id)||(it.staffId&&it.staffId!==ME.id))continue;
+      const got=await dbGetStrict("outbox::"+it.id);
+      if(!got.ok)continue;
+      if(!got.v){await obRemove(it.id);continue;}
+      if(OB.sending.has(it.id))continue;      // Send was pressed while we were reading it
+      OB.sending.add(it.id);obDraw();
+      try{
+        const res=await pushPacket(it.id,got.v,()=>{});
+        const job=STATE.id===it.id?STATE:await dbGet("job::"+it.id);
+        const changed=!!(job&&it.sig&&await hashOf(jobSig(job))!==it.sig);
+        await obLoad();const now=OB.list.find(x=>x.id===it.id);
+        if(now&&now.at===it.at)await obRemove(it.id);      // Send pressed again meanwhile: that newer copy stays on the list
+        await afterSent(it.id,res);
+        toast(changed?"Sent "+it.title+" as it was when you pressed Send. You've changed it since, so press Send again.":"Sent "+it.title+" to "+sendDest(),changed?9000:5000);
+      }catch(e){await obNote(it.id,e);if(netErr(e))break;}
+      finally{OB.sending.delete(it.id);obDraw();}
+    }
+  }catch(e){}
+  finally{OB.running=false;obDraw();}
+}
+document.addEventListener("click",e=>{
+  if(!e.target.closest("[data-obnow]"))return;
+  if(!ME&&!sbHasSession()){openSignIn(obRun);return}
+  if(navigator.onLine===false){toast("Still no signal. It'll go by itself.",2600);return}
+  obRun();
+});
+window.addEventListener("online",()=>{obRun();});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")obRun();});
+setInterval(()=>{if(document.visibilityState==="visible"&&OB.list.length)obRun();},60000);
+/* <<< outbox */
 async function sendToOffice(){
   if(!sbCfg()){toast("Sending isn't set up on this copy",2600);return}
-  if(!ME){try{await sbMe();}catch(e){}}
-  if(!ME){openSignIn(sendToOffice);return}
+  let why=null;
+  if(!ME){try{await sbMe();}catch(e){why=e;}}
+  // signed in already but no signal to check it: keep the report and send it later, don't ask for a password
+  const noSignal=!ME&&sbHasSession()&&(navigator.onLine===false||netErr(why)||netErr(SBME_ERR));
+  if(!ME&&!noSignal){openSignIn(sendToOffice);return}
   const sendingId=STATE.id;
   // a report always goes with an Inspector: if it's still blank, it's whoever is sending it
   if(fillInspector(STATE.customer)){syncInspectorUI();scheduleSave();}
@@ -3047,46 +3180,33 @@ async function sendToOffice(){
   modal.classList.add("show");
   document.getElementById("mCancel").onclick=closeModal;
   const say=t=>{const e=document.getElementById("sendMsg");if(e)e.textContent=t;};
+  let queued=false,claimed=false;
   try{
-    const sb=await sbClient();
     const packet=await buildPacket();
-    const urls=[];mapStr(packet,isDataImg,u=>{if(urls.indexOf(u)<0)urls.push(u);return u;});
-    const folder=ME.id+"/"+sendingId;
-    const have=new Set();
-    const ls=await sb.storage.from(SB_BUCKET).list(folder,{limit:1000});
-    if(ls.error)throw ls.error;
-    (ls.data||[]).forEach(f=>have.add(f.name));
-    const pathOf=new Map();
-    for(const u of urls)pathOf.set(u,folder+"/"+(await hashOf(u))+(u.indexOf("data:image/png")===0?".png":".jpg"));
-    const todo=urls.filter(u=>!have.has(pathOf.get(u).split("/").pop()));
-    let next=0,done=0;
-    if(todo.length)say("Sending photo 1 of "+todo.length+"…");
-    const worker=async()=>{while(next<todo.length){const u=todo[next++];
-      const up=await sb.storage.from(SB_BUCKET).upload(pathOf.get(u),dataUrlToBlob(u),{contentType:dataUrlToBlob(u).type||"image/jpeg",upsert:false});
-      if(up.error&&!/already exists|duplicate|409/i.test(String(up.error.message||"")+String(up.error.statusCode||"")))throw up.error;
-      done++;say("Sent photo "+done+" of "+todo.length+"…");}};
-    await Promise.all([worker(),worker(),worker()]);
-    const light=mapStr(packet,isDataImg,u=>REF+pathOf.get(u));
-    const cust=packet.customer,nFind=packet.sections.filter(s=>s.status==="find").length;
-    // date (the report date as typed) is new on 2026-11-04 so the sent-in rows can show a day; older rows lack it and fall back to the sent time
-    const summary={address:cust.address||"",suburb:cust.suburb||"",client:cust.client||"",date:cust.date||"",rtype:cust.rtype||"regular",inspector:ME.name,find:nFind,photos:urls.length};
-    say("Saving the report…");
-    const row={id:sendingId,data:{packet:light,summary,sentAt:new Date().toISOString()}};
-    if(cust.calJobId)row.job_id=cust.calJobId;
-    const r=await sb.from("inspections").upsert(row,{onConflict:"id"}).select("id,updated_at").single();
-    if(r.error)throw r.error;
-    if(STATE.id===sendingId){STATE.sentAt=Date.now();scheduleSave();}
-    try{dsMarkSent(sendingId);}catch(e){}
-    {const seen=await getSeen();seen[sendingId]=r.data.updated_at;await dbSet("seen",seen);}
-    sheet.innerHTML=`<h3>Sent</h3><p><b>${escv(addrTitle(summary.address,summary.suburb)||"(no address)")}</b><br>${nFind} finding${nFind===1?"":"s"} · ${urls.length} photo${urls.length===1?"":"s"}. ${ME.role==="master"?"It will appear in your Inspection Inbox folder on the Mac in about 5 minutes.":"It has gone to Mitch."} Send again any time if you add more.</p>
+    let mine="";try{mine=localStorage.getItem("lpc_me_id")||"";}catch(e){}
+    queued=await obAdd({id:sendingId,staffId:ME?ME.id:mine,at:Date.now(),title:addrTitle(packet.customer.address,packet.customer.suburb)||"(no address)",sig:await hashOf(jobSig(STATE))},packet);
+    if(!ME)throw new Error("Failed to fetch");
+    if(OB.sending.has(sendingId))throw new Error("An earlier copy is still going. This newer one follows it.");
+    OB.sending.add(sendingId);claimed=true;obDraw();
+    const res=await pushPacket(sendingId,packet,say);
+    await obRemove(sendingId);
+    await afterSent(sendingId,res);
+    const cust=packet.customer,summary=res.summary,nFind=res.nFind;
+    sheet.innerHTML=`<h3>Sent</h3><p><b>${escv(addrTitle(summary.address,summary.suburb)||"(no address)")}</b><br>${nFind} finding${nFind===1?"":"s"} · ${res.photos} photo${res.photos===1?"":"s"}. ${ME.role==="master"?"It will appear in your Inspection Inbox folder on the Mac in about 5 minutes.":"It has gone to Mitch."} Send again any time if you add more.</p>
       <div class="acts">${BACK||cust.calJobId?`<a class="btn ghost" href="${BACKS[BACK||"cal"][0]}">Back to ${BACKS[BACK||"cal"][1]}</a>`:""}<button class="btn primary" id="mCancel">Done</button></div>`;
     document.getElementById("mCancel").onclick=closeModal;
   }catch(e){
-    sheet.innerHTML=`<h3>Didn't send</h3><p>${escv(sbErr(e))}</p>
+    if(queued)await obNote(sendingId,e);
+    const net=netErr(e)||navigator.onLine===false;
+    const words=!queued?sbErr(e):net?"No signal. The report is saved here, and Capture will send it by itself next time it's open with signal."
+      :/earlier copy/.test(String(e.message))?e.message:sbErr(e)+" The report is saved here and Capture will keep trying.";
+    sheet.innerHTML=`<h3>${queued?"Not sent yet":"Didn't send"}</h3><p>${escv(words)}</p>
       <div class="acts"><button class="btn ghost" id="mCancel">Close</button><button class="btn ghost" id="mFile">Save the file instead</button><button class="btn primary" id="mRetry">Try again</button></div>`;
     document.getElementById("mCancel").onclick=closeModal;
     document.getElementById("mFile").onclick=()=>{closeModal();doExport();};
     document.getElementById("mRetry").onclick=()=>sendToOffice();
+  }finally{
+    if(claimed){OB.sending.delete(sendingId);obDraw();}
   }
 }
 
