@@ -30,6 +30,21 @@ function quoteText(j){
   var b=!!j.proposal_barrier,bt=!!j.proposal_baiting;
   return b&&bt?"Barrier + Baiting":b?"Barrier":bt?"Baiting":"";
 }
+// What is still to ask a client for: "full name and email", "full name", "email" or "" (Mitch, 2026-12-08, for Andrew's calendar).
+// A full name is two names or more. A bracket is not a surname ("Liz (Lennox Head)"), and neither is a second first name ("Sam & Kate").
+// c = null means the job has no client: then an email already typed into the job notes counts as done. A client copy with no email field at all
+// (the offline copy never keeps emails) is not asked for one.
+var HAS_EMAIL=/[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+/;
+function fullName(n){
+  var bare=t(n).replace(/\([^)]*\)?/g," ").trim();
+  var w=bare.split(/\s+/).filter(function(x){return x&&!/^(&|and|\+|mr|mrs|ms|miss|dr)\.?$/i.test(x);});
+  return w.length>=(/\s(&|and|\+)\s/i.test(bare)?3:2);
+}
+function askFor(c,notes){
+  if(!c)return HAS_EMAIL.test(t(notes))?"":"full name and email";
+  var name=!fullName(c.name),mail=("email" in c)&&!HAS_EMAIL.test(t(c.email));
+  return name&&mail?"full name and email":name?"full name":mail?"email":"";
+}
 /* ----- "What's needed" note and the rodent bait box wheel (55_job_extras.sql). The page passes its own Supabase client in. -----
    Both save straight away. The bait box count lives on the job's price line, which only Mitch can read, so it is read and written through two database functions
    that give back the number and never a price. Before the 55 update is run, every call answers {missing:true} and the page just hides the box. */
@@ -58,6 +73,6 @@ async function saveNote(sb,id,text){
   if(!r.data||!r.data.length)throw new Error("That job could not be changed. It may have been moved or deleted.");
   return {note:t(text)||null};
 }
-root.LPCJob={isInspectionType:isInspectionType,types:types,recordsHref:recordsHref,captureHref:captureHref,quoteText:quoteText,
+root.LPCJob={isInspectionType:isInspectionType,types:types,fullName:fullName,askFor:askFor,recordsHref:recordsHref,captureHref:captureHref,quoteText:quoteText,
   boxName:boxName,boxOptions:boxOptions,getBoxes:getBoxes,setBoxes:setBoxes,saveNote:saveNote};
 })(typeof window!=="undefined"?window:this);
