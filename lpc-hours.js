@@ -12,6 +12,8 @@
      - Time in lieu (the bank) is a DAILY running total from BANK_START to today (Mitch, 2026-12-07: "update daily"). Each filled day adds hours counted
        minus 7.6 on a weekday (less any unpaid time), or all the hours on a weekend. A day with nothing in it counts neither way until it is filled in
        (a day off has to go in as time off).
+     - Full days off are added up by reason (daysOff). Part days are not days off: they come out of time in lieu unless another reason is picked
+       (Mitch, 2026-12-08).
      - Only APPROVED time off counts. A request that is still waiting is shown but counts nothing.
    Change the numbers here and every page follows. */
 (function(root){
@@ -107,6 +109,22 @@ function bank(data,staffId,todayStr,startFrom){
   return {hours:round2(sum),days:days,missing:missing};
 }
 
+// Full days off, added up (Mitch, 2026-12-08): approved whole-day time off on weekdays, by reason. Public holidays aren't counted, part days aren't days off.
+// days and by = up to and including today, ahead = approved days still to come.
+function daysOff(data,staffId,todayStr){
+  var seen={},by={},done=0,ahead=0;
+  (data.off||[]).forEach(function(o){
+    if(o.staff_id!==staffId||o.status!=="approved"||o.start_time)return;
+    for(var d=String(o.date_from).slice(0,10),end=String(o.date_to).slice(0,10);d<=end;d=addDays(d,1)){
+      if(!isWeekday(d)||holidayOn(data,d)||seen[d])continue;
+      seen[d]=1;
+      if(d>todayStr){ahead++;continue;}
+      var k=KINDS[o.kind]?o.kind:"other";done++;by[k]=(by[k]||0)+1;
+    }
+  });
+  return {days:done,by:by,ahead:ahead};
+}
+
 // What to draw over a person's lane on one day: whole-day or timed blocks, for approved and waiting time off and for public holidays.
 // {allDay, s, e (minutes, when part of a day), label, status: "approved"|"requested"|"holiday", id}
 function leaveBlocks(data,staffId,date){
@@ -133,5 +151,5 @@ function fmtSigned(h){var s=fmtH(Math.abs(h));return h>0.0001?"+"+s:h<-0.0001?"-
 root.LPCHours={WEEK_H:WEEK_H,DAY_H:DAY_H,BANK_START:BANK_START,KINDS:KINDS,KIND_ORDER:KIND_ORDER,
   ymd:ymd,parseYmd:parseYmd,addDays:addDays,mondayOf:mondayOf,isWeekday:isWeekday,tm:tm,
   workedHours:workedHours,sheetFor:sheetFor,holidayOn:holidayOn,offOn:offOn,offHours:offHours,
-  daySummary:daySummary,weekSummary:weekSummary,bank:bank,leaveBlocks:leaveBlocks,fmtH:fmtH,fmtSigned:fmtSigned};
+  daySummary:daySummary,weekSummary:weekSummary,bank:bank,daysOff:daysOff,leaveBlocks:leaveBlocks,fmtH:fmtH,fmtSigned:fmtSigned};
 })(typeof window!=="undefined"?window:this);

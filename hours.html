@@ -70,7 +70,7 @@ textarea.in1{padding:10px 12px;min-height:70px}
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
 <script src="lpc-sw-banner.js?v=1" defer></script>
-<script src="lpc-hours.js?v=2"></script>
+<script src="lpc-hours.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
 /* Hours (Mitch, 2026-12-03). Start, finish and break for each day, the week against 38 hours, the running time in lieu total, and time off requests.
@@ -78,7 +78,7 @@ textarea.in1{padding:10px 12px;min-height:70px}
    Tables: timesheets, time_off, public_holidays (SQL 54). Nothing here sends a message to anyone. */
 (function(){
 "use strict";
-var H=window.LPCHours,BUILD="2026-12-07a";
+var H=window.LPCHours,BUILD="2026-12-08a";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],who:"",sheets:[],off:[],hols:[],pending:[],week:"",loaded:false,starting:false,err:"",needSql:false};
 var SH=null,toastT=0;
@@ -104,7 +104,7 @@ function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");clearTi
 async function load(){
   var from=H.addDays(H.mondayOf(H.BANK_START),-14);
   var q=[S.sb.from("timesheets").select("*").gte("work_date",from).order("work_date"),
-         S.sb.from("time_off").select("*").gte("date_to",from).order("date_from"),
+         S.sb.from("time_off").select("*").gte("date_to","2026-11-09").order("date_from"),      // from Andrew's first day, so full days off keep adding up
          S.sb.from("public_holidays").select("holiday_date,name")];
   var r=await Promise.all(q);
   for(var i=0;i<r.length;i++)if(r[i].error){var m=String(r[i].error.message||"");if(r[i].error.code==="PGRST205"||r[i].error.code==="42P01"||/could not find the table|does not exist/i.test(m)){S.needSql=true;S.sheets=[];S.off=[];S.hols=[];return;}throw r[i].error;}
@@ -165,6 +165,9 @@ function render(){
     h+='<div class="bn bad" style="margin:10px 0 0">Not filled in, so not counted: '+bk.missing.slice(-8).map(function(d){return canEdit(d)?'<button type="button" data-a="edit" data-d="'+d+'" style="text-decoration:underline;font-weight:700;color:inherit;margin-right:6px">'+esc(dayLbl(d))+'</button>':esc(dayLbl(d))+' ';}).join("")+(bk.missing.length>8?' and '+(bk.missing.length-8)+' earlier':'')+'</div>';
   }
   h+='</div>';
+  // full days off, added up (Mitch, 2026-12-08)
+  var od=H.daysOff(data(),who,t),op=H.KIND_ORDER.filter(function(k){return od.by[k];}).map(function(k){return od.by[k]+' '+kindLabel(k).toLowerCase();});
+  h+='<div class="card" style="margin-top:10px"><b>Full days off</b><div class="big">'+od.days+'</div><div class="sub">'+esc(op.length?op.join(' · '):'None taken yet')+(od.ahead?esc(' · '+od.ahead+' booked ahead'):'')+'. Half days and short days come out of time in lieu unless another reason is picked.</div></div>';
   // waiting requests (Mitch)
   if(isMaster()){
     var wait=S.off.filter(function(o){return o.status==="requested";}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
@@ -282,6 +285,7 @@ function openBook(){SH={kind:"book",kind2:"holiday",part:"all",busy:false};openS
 function setPart(v){
   SH.part=v;var tb=$("b-times"),s=$("b-s"),e=$("b-e");
   tb.hidden=v==="all";
+  if(!SH.kindPicked){SH.kind2=v==="all"?"holiday":"lieu";Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===SH.kind2?"true":"false");});}      // part of a day is time in lieu unless a reason has been tapped
   if(v==="am"){s.value="07:00";e.value="11:00";}else if(v==="pm"){s.value="11:30";e.value="15:30";}
   if(v!=="all")$("b-t").value=$("b-f").value;
   Array.prototype.forEach.call($("b-p").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});
@@ -330,7 +334,7 @@ document.addEventListener("click",function(ev){
   else if(k==="savesheet")saveSheet();
   else if(k==="delsheet")delSheet();
   else if(k==="book")openBook();
-  else if(k==="bk"&&SH){SH.kind2=v;Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});}
+  else if(k==="bk"&&SH){SH.kind2=v;SH.kindPicked=true;Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});}
   else if(k==="bp"&&SH)setPart(v);
   else if(k==="submitoff")submitOff();
   else if(k==="approve")decide(a.getAttribute("data-id"),"approved");
