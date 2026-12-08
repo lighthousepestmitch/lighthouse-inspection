@@ -804,7 +804,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-09c";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-09d";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -824,7 +824,7 @@ const DRAFT_MAX_AGE=24*60*60*1000;
 const STATE_ABBR={"New South Wales":"NSW","Victoria":"VIC","Queensland":"QLD","South Australia":"SA","Western Australia":"WA","Tasmania":"TAS","Northern Territory":"NT","Australian Capital Territory":"ACT"};
 // These two service types are the ones that get the Termite inspection button. Everything else gets the Service record button.
 const INSPECTION_TYPES=["Termite Inspection","Pre-Purchase Inspection"];
-const SVC_SHOW=9;           // services shown before "More services"
+const SVC_SHOW=10;          // services shown before "More services"
 const G_AUTO="https://places.googleapis.com/v1/places:autocomplete",G_PLACE="https://places.googleapis.com/v1/places/";      // address lookup (Google Places, the key is in lpc-config.js)
 const G_LAT=-28.65,G_LNG=153.56,G_RADIUS=50000;      // biased to the Northern Rivers (50 km is as wide as Google allows)
 const ADDR_MIN=4,ADDR_WAIT=250;                      // characters before a lookup, and ms of quiet after typing
@@ -833,13 +833,15 @@ const ADDR_HOLD=600;                                 // ms Google's rows wait fo
 const ADDR_SAVE_WAIT=2000;                           // ms a save (or More details) waits for a just-tapped address's details, then goes ahead with the address as typed
 const MORE_KEY="lpc_sheet_more_v1";     // the job sheet's "More" row: open or shut, remembered on this device
 const QUICK_KEY="lpc_quick_prefs_v1";   // the booking bar remembers who it was last booking for
-const QUICK_SVC=7;                      // service chips the booking bar shows before "More services"
+const QUICK_SVC=8;                      // service chips the booking bar shows before "More services"
 const QUICK_DUR=60;                     // minutes, same default as the full job sheet
 const TODO="To do";                     // a note to self on the calendar ("go look at the corkwork job"): an ordinary job whose only service is "To do", so it needs no client, address or price. The service row comes from ~/lighthouse-supabase/50_todo_service.sql.
 const CALLBACK="Callback";              // a free return visit (Mitch, 2026-12-09). Built in here: a job's services are free text, so it needs no database row.
 const PRECON="Pre-Construction Barrier";
 const CB_WHAT=["cockroaches","ants","spiders","rodents","termites","wasps","fleas"];
-function needsNoPrice(type){return type===CALLBACK||type===TODO;}      // a callback is free, a to-do is a note. Pre-con is settled visit by visit (a price, or "No price this visit" = 0)
+const BAITCHK="Bait Station Check";     // free too (Mitch, 2026-12-09): the yearly baiting renewal covers the checks. Its row comes from 52_bait_tracker.sql.
+function isFreeSvc(type){return type===CALLBACK||type===BAITCHK;}
+function needsNoPrice(type){return isFreeSvc(type)||type===TODO;}      // a callback or bait check is free, a to-do is a note. Pre-con is settled visit by visit (a price, or "No price this visit" = 0)
 function pcChip(i,e){const y=String(e.price).trim()==="0";
   return '<div class="cbk"><button type="button" class="chip'+(y?" on":"")+'" data-sh="pcfree" data-i="'+i+'" aria-pressed="'+(y?"true":"false")+'">No price this visit</button></div>';
 }
@@ -3548,6 +3550,8 @@ function setPay(v){
 function svcAllNames(){
   const names=S.types.map(function(t){return t.name;});
   if(names.indexOf(CALLBACK)<0)names.splice(1,0,CALLBACK);
+  const bi=names.indexOf(BAITCHK);      // up the front beside Callback, not behind "More services"
+  if(bi>=0){names.splice(bi,1);names.splice(names.indexOf(CALLBACK)+1,0,BAITCHK);}
   SH.svc.forEach(function(e){if(names.indexOf(e.type)<0)names.push(e.type);});
   return names;
 }
@@ -3578,8 +3582,8 @@ function renderSvcDetails(){
     const total=SH.svc.filter(function(x){return x.type===e.type;}).length,idx=SH.svc.slice(0,i).filter(function(x){return x.type===e.type;}).length;
     const dupBtns=M?'<div class="btns" style="margin:2px 0 0"><button type="button" class="linkbtn" data-sh="svcdup" data-i="'+i+'">+ Add another '+esc(e.type)+'</button>'+
       (idx>0?'<button type="button" class="linkbtn" data-sh="svcrm" data-i="'+i+'">Remove this one</button>':'')+'</div>':"";
-    const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",showMoney=M&&!(isCb&&trim(e.price)==="")&&!noVisit&&SH.pay!=="free";
-    return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(isCb?'<span class="fl2">free, no charge</span>':M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
+    const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",isFree=isFreeSvc(e.type),showMoney=M&&!(isFree&&trim(e.price)==="")&&!noVisit&&SH.pay!=="free";
+    return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(isFree?'<span class="fl2">free, no charge</span>':M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
       (isCb?cbChips(i,e):"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
       (showMoney?'<div class="g2 svpd" style="grid-template-columns:.65fr 1fr 1fr"><div class="fld"><label class="fl" for="sv-q-'+i+'">Qty</label>'+
       '<input class="inp" id="sv-q-'+i+'" data-sv="q" data-i="'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+esc(e.qty||"1")+'" placeholder="1"'+(lock?" disabled":"")+'></div>'+
@@ -3651,7 +3655,7 @@ function newSvcEntry(name){
     e={type:name,description:typeDesc(name),price:(S.isMaster&&!pricesLocked()&&t&&t._usual!=null)?String(t._usual):"",discount:"",qty:"1"};      // (the usual price is the master's, from service_prices; none while the price boxes are locked, as it could never be saved)
   }
   // an old job with a price but no service: the only service ticked takes that price. It stays on offer until the job saves, so a wrong tick that gets undone doesn't lose it.
-  if(name!==CALLBACK&&!SH.svc.length&&SH.legacyPrice!=null&&!SH.legacyHeld&&(!m||trim(m.price)==="")){e.price=String(SH.legacyPrice);SH.legacyHeld=name;}
+  if(!isFreeSvc(name)&&!SH.svc.length&&SH.legacyPrice!=null&&!SH.legacyHeld&&(!m||trim(m.price)==="")){e.price=String(SH.legacyPrice);SH.legacyHeld=name;}
   return e;
 }
 // "Other" (Mitch, 2026-12-03: type what it is, in case it is not listed): ticking it adds the service with no wording, and what is typed in the box (the booking bar's own box, or "What goes on the invoice" on the full sheet) becomes the invoice wording. A blank one will not save (see validate).
@@ -6200,7 +6204,8 @@ function quickRenderSvc(){
   el.innerHTML=h;
   const qc=byId("q-cb"),ci=SH.svc.findIndex(function(x){return x.type===CALLBACK;});
   const pi=S.isMaster&&!pricesLocked()?SH.svc.findIndex(function(x){return x.type===PRECON;}):-1;
-  if(qc)qc.innerHTML=(ci<0?"":'<div class="fl">Callback for what? <span class="fl2">(free)</span></div>'+cbChips(ci,SH.svc[ci]))+(pi<0?"":pcChip(pi,SH.svc[pi]));
+  const bait=SH.svc.some(function(x){return x.type===BAITCHK;});
+  if(qc)qc.innerHTML=(ci<0?"":'<div class="fl">Callback for what? <span class="fl2">(free)</span></div>'+cbChips(ci,SH.svc[ci]))+(bait?'<div class="fl">Bait check <span class="fl2">(free, no charge)</span></div>':"")+(pi<0?"":pcChip(pi,SH.svc[pi]));
   const ob=byId("q-other"),oe=SH.svc.find(function(x){return x.type==="Other";});
   if(ob){
     if(oe){
@@ -6283,7 +6288,7 @@ function quickToggleSvc(name){
   else{SH.svcMemo[name]=SH.svc[i];SH.svc.splice(i,1);}
   SH.svcTouched=true;
   autoLen();
-  if(name==="Other"||name===CALLBACK||name===PRECON)quickRenderSvc();      // draws or clears the "What's the Other job?" box and the callback buttons (quickRenderSvc ends with quickSync)
+  if(name==="Other"||name===CALLBACK||name===PRECON||name===BAITCHK)quickRenderSvc();      // draws or clears the "What's the Other job?" box and the callback buttons (quickRenderSvc ends with quickSync)
   else quickSync();
 }
 // "Change client", or typing in the name box after picking one: back to a blank client. (The full sheet has Rename here; the bar doesn't.)
