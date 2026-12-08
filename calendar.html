@@ -522,6 +522,21 @@ textarea.sdesc{min-height:64px}
 .jc.xn .cn{width:10px;height:10px;font-size:7px}
 .invm{display:inline-flex;align-items:center;flex:0 0 auto;margin-right:4px;padding:1px 4px;border-radius:7px;background:var(--okBg);color:var(--deep);border:1px solid var(--deep);font:700 9px/1.2 "Public Sans",system-ui,sans-serif;letter-spacing:.02em;text-transform:uppercase}      /* already invoiced */
 .jc.xn .invm{display:none}
+/* price in ($, green) or not ($?, orange). Not red: red means a quote is needed. */
+.dlr{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:13px;height:12px;padding:0 2px;margin-right:3px;border-radius:6px;font:800 9.5px/1 "Public Sans",system-ui,sans-serif;vertical-align:middle;pointer-events:none}
+.dlr.ok{background:#1E7F4F;color:#FFFFFF}
+.dlr.no{background:#E8870A;color:#FFFFFF}
+.jc .l1 .dlr{margin-right:0}
+.jc.nw .dlr{min-width:0;width:6px;height:6px;padding:0;font-size:0}
+/* pre-construction jobs are blue (Mitch, 2026-12-09). A job that needs a quote stays red. */
+.jc.precon:not(.hp),.jm.precon:not(.hp),.jt.precon:not(.hp){background:#A9CBF5;background:color-mix(in srgb,#2F7DD1 42%,var(--surface));box-shadow:inset 0 0 0 1.5px #1F5FA8}
+.cbk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.cbk .chip{min-height:36px;padding:5px 12px;font-size:13px}
+/* done jobs grey off as before, but the $ or $? stays in colour */
+.jc.st-done.haspr:not(.hp),.jm.st-done.haspr:not(.hp){opacity:1;filter:none;background:var(--surface);border-left-color:#9AA6A3}
+.jc.st-done.haspr:not(.hp)>.l1>:not(.dlr),.jc.st-done.haspr:not(.hp)>.ds,.jm.st-done.haspr:not(.hp)>:not(.nm){opacity:.6;filter:grayscale(.7)}
+.jc.st-done.haspr:not(.hp)>.nm,.jm.st-done.haspr:not(.hp)>.nm{color:var(--ink2)}
+.jt.st-done.haspr:not(.hp){opacity:1;filter:none}
 .jc.xn .l1{gap:2px}
 .jt .cn,.jm .nm .cn{margin-right:4px}
 .cnstrip{display:flex;gap:8px;align-items:flex-start;padding:8px 16px;background:var(--noteBg);color:var(--noteInk);border-bottom:1px solid var(--noteLine);font-size:14.5px;line-height:1.35}
@@ -778,7 +793,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-08g";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-09a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -798,7 +813,7 @@ const DRAFT_MAX_AGE=24*60*60*1000;
 const STATE_ABBR={"New South Wales":"NSW","Victoria":"VIC","Queensland":"QLD","South Australia":"SA","Western Australia":"WA","Tasmania":"TAS","Northern Territory":"NT","Australian Capital Territory":"ACT"};
 // These two service types are the ones that get the Termite inspection button. Everything else gets the Service record button.
 const INSPECTION_TYPES=["Termite Inspection","Pre-Purchase Inspection"];
-const SVC_SHOW=8;           // services shown before "More services"
+const SVC_SHOW=9;           // services shown before "More services"
 const G_AUTO="https://places.googleapis.com/v1/places:autocomplete",G_PLACE="https://places.googleapis.com/v1/places/";      // address lookup (Google Places, the key is in lpc-config.js)
 const G_LAT=-28.65,G_LNG=153.56,G_RADIUS=50000;      // biased to the Northern Rivers (50 km is as wide as Google allows)
 const ADDR_MIN=4,ADDR_WAIT=250;                      // characters before a lookup, and ms of quiet after typing
@@ -807,9 +822,23 @@ const ADDR_HOLD=600;                                 // ms Google's rows wait fo
 const ADDR_SAVE_WAIT=2000;                           // ms a save (or More details) waits for a just-tapped address's details, then goes ahead with the address as typed
 const MORE_KEY="lpc_sheet_more_v1";     // the job sheet's "More" row: open or shut, remembered on this device
 const QUICK_KEY="lpc_quick_prefs_v1";   // the booking bar remembers who it was last booking for
-const QUICK_SVC=6;                      // service chips the booking bar shows before "More services"
+const QUICK_SVC=7;                      // service chips the booking bar shows before "More services"
 const QUICK_DUR=60;                     // minutes, same default as the full job sheet
 const TODO="To do";                     // a note to self on the calendar ("go look at the corkwork job"): an ordinary job whose only service is "To do", so it needs no client, address or price. The service row comes from ~/lighthouse-supabase/50_todo_service.sql.
+const CALLBACK="Callback";              // a free return visit (Mitch, 2026-12-09). Built in here: a job's services are free text, so it needs no database row.
+const PRECON="Pre-Construction Barrier";
+const CB_WHAT=["cockroaches","ants","spiders","rodents","termites","wasps","fleas"];
+function needsNoPrice(type){return type===CALLBACK||type===TODO;}      // a callback is free, a to-do is a note. Pre-con is settled visit by visit (a price, or "No price this visit" = 0)
+function pcChip(i,e){const y=String(e.price).trim()==="0";
+  return '<div class="cbk"><button type="button" class="chip'+(y?" on":"")+'" data-sh="pcfree" data-i="'+i+'" aria-pressed="'+(y?"true":"false")+'">No price this visit</button></div>';
+}
+// "Free callback: ants, spiders" -> ["ants","spiders"]
+function cbWhat(desc){return String(desc||"").replace(/^\s*free\s+call\s?back\s*:?\s*/i,"").split(",").map(function(x){return x.trim();}).filter(Boolean);}
+function cbChips(i,e){
+  const on=cbWhat(e.description).map(function(x){return x.toLowerCase();});
+  return '<div class="cbk" role="group" aria-label="What the callback is for">'+CB_WHAT.map(function(w){const y=on.indexOf(w)>=0;
+    return '<button type="button" class="chip'+(y?" on":"")+'" data-sh="cbwhat" data-i="'+i+'" data-w="'+w+'" aria-pressed="'+(y?"true":"false")+'">'+w.charAt(0).toUpperCase()+w.slice(1)+'</button>';}).join("")+'</div>';
+}
 const QUICK_FIRST=6*60, QUICK_LAST=17*60, QUICK_STEP=30;      // time chips 6:00am to 5:00pm
 const NARROW="(max-width:719px)";       // phone width: below this the day view can show one person at a time
 
@@ -1234,6 +1263,9 @@ function svcLabel(j,max){
   // "Other" shows what was typed for it ("Other: bird spikes")
   const o=Array.isArray(j.services)?j.services.find(function(e){return e&&e.type==="Other"&&trim(e.description);}):null;
   if(o){const t=trim(o.description),s=t.length>24?t.slice(0,23)+"…":t;n=n.map(function(x){return x==="Other"?"Other: "+s:x;});}
+  // a callback shows what it is for
+  const cb=Array.isArray(j.services)?j.services.find(function(e){return e&&e.type===CALLBACK&&cbWhat(e.description).length;}):null;
+  if(cb){const t=cbWhat(cb.description).join(", "),w=t.length>28?t.slice(0,27)+"…":t;n=n.map(function(x){return x===CALLBACK?"Callback: "+w:x;});}
   // the same service twice shows once, with how many ("General Pest Treatment x2")
   const cnt={},uniq=[];n.forEach(function(x){if(!cnt[x]){cnt[x]=0;uniq.push(x);}cnt[x]++;});
   n=uniq.map(function(x){return cnt[x]>1?x+" x"+cnt[x]:x;});
@@ -2029,6 +2061,27 @@ function accessOf(j){
 // more than one address on file: the client note shows on all of them, and its label says so
 function multiOf(j){return !!j&&(typeof j.cmulti==="boolean"?j.cmulti:manyAddresses(S.siteRows[j.client_id]));}
 function noteMark(j){return (noteOf(j)||accessOf(j)?'<span class="cn" aria-hidden="true">!</span>':"")+(docN(j)?'<span class="cd" aria-hidden="true">doc</span>':"")+(S.isMaster&&j.invoiced?'<span class="invm" aria-hidden="true">inv</span>':"");}
+/* Has a price been put on this job? Master only (Mitch, 2026-12-09: show it on the week and day views).
+   "ok" = priced (a 0 counts, a free visit), "part" = only some services priced, "none" = nothing yet.
+   "" = say nothing: a worker, prices not loaded, cancelled, or already invoiced so there is nothing to chase. */
+function priceState(j){
+  if(!S.isMaster||S.noPriceTbl||!j||j._pOk!==true||j.status==="cancelled")return "";
+  const sv=loadServices(j),need=sv.filter(function(e){return !needsNoPrice(e.type);});
+  if(sv.length&&!need.length)return j._price>0?"ok":"";      // only a callback or to-do: nothing to chase
+  let st="none";
+  if(j._price!=null){
+    const n=need.filter(function(e){return e.price!=="";}).length;
+    if(n)st=n<need.length?"part":"ok";
+    else st=(Array.isArray(j._lines)?j._lines:[]).some(function(l){return l&&l.price!=null&&l.price!=="";})?"part":"ok";      // one old-style total counts
+  }
+  // pre-con marked "No price this visit": settled, with nothing to show
+  if(st==="ok"&&need.length&&!(j._price>0)&&need.every(function(e){return e.type===PRECON&&Number(e.price)===0;}))return "";
+  return st!=="ok"&&j.invoiced?"":st;
+}
+function priceMark(j){const st=priceState(j);return st?'<span class="dlr '+(st==="ok"?"ok":"no")+'" aria-hidden="true">'+(st==="ok"?"$":"$?")+'</span>':"";}
+function priceCls(j){const st=priceState(j);return st?(st==="ok"?" haspr":" haspr nopr"):"";}
+function preconCls(j){return svcNames(j).indexOf(PRECON)>=0?" precon":"";}
+function priceTip(j){const st=priceState(j);return st==="ok"?"Price is in":st==="part"?"Only some services have a price":st==="none"?"No price yet":"";}
 function oneLine(s,max){const t=String(s==null?"":s).replace(/\s+/g," ").trim();return t.length>max?t.slice(0,max-3)+"...":t;}
 // The small cards (the Unassigned list): time, then the address (or the client's name if there is no address), then the client's name and the services.
 function cardHtml(j,cls,style){
@@ -2037,9 +2090,9 @@ function cardHtml(j,cls,style){
   const time=s==null?"No time":fmtMin(s);
   const range=s==null?"":" to "+fmtMin(s+j.duration_min);
   const tip=jobTip(j);
-  return '<div class="'+cls+' st-'+esc(j.status)+hpCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+(style||"")+'">'+
+  return '<div class="'+cls+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+(style||"")+'">'+
     '<div class="l1"><span class="tm">'+esc(time)+'</span><span class="te">'+esc(range)+'</span>'+(done?IC.tick:"")+'</div>'+
-    '<div class="nm">'+noteMark(j)+propMarks(j,false)+esc(mainLine(j))+'</div>'+      // (in the name, not the time line: the slim no-time cards hide the time line)
+    '<div class="nm">'+priceMark(j)+noteMark(j)+propMarks(j,false)+esc(mainLine(j))+'</div>'+      // (in the name, not the time line: the slim no-time cards hide the time line)
     '<div class="ds">'+esc(sub)+'</div>'+
     (hasProp(j)?'<div class="ptagl" aria-hidden="true"><span class="ptag">'+esc(propTag(j))+'</span></div>':"")+
     '<span class="stl '+esc(j.status)+'">'+esc(stLabel(j.status))+'</span></div>';
@@ -2053,7 +2106,7 @@ function jobTip(j){
   const s=tmToMin(j.start_time),a=trim(j.address),c=clientNameOf(j)+(trim(j.client&&j.client.contact_name)?" (contact "+trim(j.client.contact_name)+")":""),sv=svcLabel(j,200);      // (svcLabel shows "Other: bird spikes", not just "Other")
   const who=[a,c].filter(Boolean);if(!who.length)who.push(isTodo(j)&&todoTitle(j,200)?todoTitle(j,200):"No address or client name");
   const when=s==null?"No start time":fmtMin(s)+" to "+fmtMin(s+j.duration_min);
-  return who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
+  return who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).concat([priceTip(j)]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
 }
 // What a timed card has room for (see the .jc CSS), from its height and width in px. Week lanes on a phone are very narrow.
 function cardFit(h,w){
@@ -2080,10 +2133,11 @@ function gridCardHtml(j,s,dur,fit,style,w){
     clOn=!!cl&&lines>used;if(clOn)used++;
     wkc=" wc"+(timeLine?"":" nl")+(a2?" a2":"")+(svOn&&lines>used&&sv.length>per?" s2":"");
   }
-  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+style+'">'+
+  const pmk=priceMark(j),noTimeLine=wk&&!timeLine;      // first thing on the card (the drive tags cover the top right): on the time line, or on the address when there is no time line
+  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+style+'">'+
     (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+
-    '<div class="l1"><span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
-    '<div class="nm">'+esc(main)+'</div>'+
+    '<div class="l1">'+(noTimeLine?"":pmk)+'<span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
+    '<div class="nm">'+(noTimeLine?pmk:"")+esc(main)+'</div>'+
     ((clOn||svOn)&&!nw?'<div class="ds">'+(clOn?'<span class="cl">'+esc(cl)+'</span>':"")+(clOn&&svOn?'<span class="sep"> · </span>':"")+(svOn?'<span class="sv">'+esc(sv)+'</span>':"")+'</div>':"")+
     (S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
 }
@@ -2091,8 +2145,8 @@ function gridCardHtml(j,s,dur,fit,style,w){
 // chars = about how many letters fit.
 function chipHtml(j,pre,label,chars){
   const tip=jobTip(j);
-  return '<div class="jt st-'+esc(j.status)+hpCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+'">'+
-    (pre?'<span class="ct">'+esc(pre)+'</span>':"")+noteMark(j)+propMarks(j,false)+esc(label||mainLine(j,chars||26))+'</div>';
+  return '<div class="jt st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+'">'+
+    (pre?'<span class="ct">'+esc(pre)+'</span>':"")+priceMark(j)+noteMark(j)+propMarks(j,false)+esc(label||mainLine(j,chars||26))+'</div>';
 }
 
 /* ---------- day totals: "5 jobs · 7 h" (timed and no-time jobs, cancelled ones left out) ---------- */
@@ -3417,6 +3471,7 @@ function sheetSub(){
 // every service type in sort order, plus any ticked name that isn't a known type (an older job)
 function svcAllNames(){
   const names=S.types.map(function(t){return t.name;});
+  if(names.indexOf(CALLBACK)<0)names.splice(1,0,CALLBACK);
   SH.svc.forEach(function(e){if(names.indexOf(e.type)<0)names.push(e.type);});
   return names;
 }
@@ -3447,15 +3502,17 @@ function renderSvcDetails(){
     const total=SH.svc.filter(function(x){return x.type===e.type;}).length,idx=SH.svc.slice(0,i).filter(function(x){return x.type===e.type;}).length;
     const dupBtns=M?'<div class="btns" style="margin:2px 0 0"><button type="button" class="linkbtn" data-sh="svcdup" data-i="'+i+'">+ Add another '+esc(e.type)+'</button>'+
       (idx>0?'<button type="button" class="linkbtn" data-sh="svcrm" data-i="'+i+'">Remove this one</button>':'')+'</div>':"";
-    return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
-      (M?'<div class="g2 svpd" style="grid-template-columns:.65fr 1fr 1fr"><div class="fld"><label class="fl" for="sv-q-'+i+'">Qty</label>'+
+    const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",showMoney=M&&!(isCb&&trim(e.price)==="")&&!noVisit;
+    return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(isCb?'<span class="fl2">free, no charge</span>':M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
+      (isCb?cbChips(i,e):"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
+      (showMoney?'<div class="g2 svpd" style="grid-template-columns:.65fr 1fr 1fr"><div class="fld"><label class="fl" for="sv-q-'+i+'">Qty</label>'+
       '<input class="inp" id="sv-q-'+i+'" data-sv="q" data-i="'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+esc(e.qty||"1")+'" placeholder="1"'+(lock?" disabled":"")+'></div>'+
       '<div class="fld"><label class="fl" for="sv-p-'+i+'">Price each (ex GST)</label>'+
       '<input class="inp" id="sv-p-'+i+'" data-sv="p" data-i="'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+esc(e.price)+'" placeholder="Leave blank if not sure"'+(lock?" disabled":"")+'></div>'+
       '<div class="fld"><label class="fl" for="sv-x-'+i+'">Discount ($ or %)</label>'+
       '<input class="inp" id="sv-x-'+i+'" data-sv="x" data-i="'+i+'" type="text" autocomplete="off" value="'+esc(e.discount)+'" placeholder="50 or 10%"'+(lock?" disabled":"")+'></div></div>'+
       '<div class="hint svnet" id="sv-n-'+i+'" role="status"></div>':"")+
-      '<div class="fld"><label class="fl" for="sv-d-'+i+'">What goes on the invoice</label>'+
+      '<div class="fld"><label class="fl" for="sv-d-'+i+'">'+(isCb?"What the callback is for":"What goes on the invoice")+'</label>'+
       '<textarea class="inp sdesc" id="sv-d-'+i+'" data-sv="d" data-i="'+i+'" autocapitalize="sentences">'+esc(e.description)+'</textarea></div>'+dupBtns+'</div>';
   }).join("");
   updateSvcMeta();
@@ -3470,9 +3527,9 @@ function updateSvcMeta(){
   let blank=0,sum=0,less=0,any=false;      // sum and less in whole cents: the net total, and the discounts taken off it
   SH.svc.forEach(function(e,i){
     const isBlank=trim(e.price)==="",c=lineCalc(e.price,e.discount,e.qty);
-    if(isBlank)blank++;
-    else if(c.price!=null){any=true;sum+=Math.round(c.net*100);less+=Math.round((c.disc||0)*100);}
-    const pf=byId("sv-pf-"+i);if(pf)pf.hidden=lock||!isBlank;
+    if(isBlank&&!needsNoPrice(e.type))blank++;
+    else if(!isBlank&&c.price!=null){any=true;sum+=Math.round(c.net*100);less+=Math.round((c.disc||0)*100);}
+    const pf=byId("sv-pf-"+i);if(pf)pf.hidden=lock||!isBlank||needsNoPrice(e.type);
     // under the price and discount boxes: the original price struck through, what came off, and the net price. A discount that can't be used says why.
     const nt=byId("sv-n-"+i);
     if(nt){
@@ -3512,7 +3569,7 @@ function newSvcEntry(name){
     e={type:name,description:typeDesc(name),price:(S.isMaster&&!pricesLocked()&&t&&t._usual!=null)?String(t._usual):"",discount:"",qty:"1"};      // (the usual price is the master's, from service_prices; none while the price boxes are locked, as it could never be saved)
   }
   // an old job with a price but no service: the only service ticked takes that price. It stays on offer until the job saves, so a wrong tick that gets undone doesn't lose it.
-  if(!SH.svc.length&&SH.legacyPrice!=null&&!SH.legacyHeld&&(!m||trim(m.price)==="")){e.price=String(SH.legacyPrice);SH.legacyHeld=name;}
+  if(name!==CALLBACK&&!SH.svc.length&&SH.legacyPrice!=null&&!SH.legacyHeld&&(!m||trim(m.price)==="")){e.price=String(SH.legacyPrice);SH.legacyHeld=name;}
   return e;
 }
 // "Other" (Mitch, 2026-12-03: type what it is, in case it is not listed): ticking it adds the service with no wording, and what is typed in the box (the booking bar's own box, or "What goes on the invoice" on the full sheet) becomes the invoice wording. A blank one will not save (see validate).
@@ -3696,7 +3753,7 @@ function updateMoreRow(){
   const b=byId("sh-morebtn"),p=byId("sh-more");if(!b||!p)return;
   const open=moreOpen();
   b.setAttribute("aria-expanded",open?"true":"false");b.classList.toggle("open",open);p.hidden=!open;
-  const blank=(S.isMaster&&!pricesLocked())?SH.svc.filter(function(e){return trim(e.price)==="";}).length:0;
+  const blank=(S.isMaster&&!pricesLocked())?SH.svc.filter(function(e){return trim(e.price)===""&&!needsNoPrice(e.type);}).length:0;
   const pf=byId("sh-morepf");if(pf){pf.hidden=!blank;pf.textContent=blank>1?blank+" prices to fill":"price to fill";}
   const sm=byId("sh-moresum"),n=SH.photos.length;
   if(sm)sm.textContent=(S.isMaster?"Prices and wording, ":"Invoice wording, ")+(n?n+(n===1?" photo":" photos"):"photos")+", more details"+(S.isMaster&&!SH.isNew?", cancel":"");
@@ -5960,7 +6017,7 @@ function quickHtml(){
       '<div class="fld"><label class="vh" for="f-email">Email</label>'+
         '<input class="inp" id="f-email" type="email" autocomplete="off" inputmode="email" autocapitalize="none" placeholder="Email (optional)"></div></div>'+
     '</div>'+
-    '<div class="qsv" id="q-svc" role="group" aria-label="Services"></div><div id="q-other"></div>'+
+    '<div class="qsv" id="q-svc" role="group" aria-label="Services"></div><div id="q-cb"></div><div id="q-other"></div>'+
     '<div class="barwho"><span class="lbl" id="q-wholbl">Who</span><div class="seg" id="q-who" role="group" aria-labelledby="q-wholbl">';
   activeStaff().forEach(function(s){h+='<button type="button" class="segb" data-sh="qwho" data-v="'+esc(s.id)+'" aria-pressed="false">'+esc(s.name)+'</button>';});
   h+='<button type="button" class="segb" data-sh="qwho" data-v="later" aria-pressed="false" title="Nobody yet. It goes in the Unassigned list.">Later</button></div>'+
@@ -6019,6 +6076,9 @@ function quickRenderSvc(){
     h+=chip(n);
   });
   el.innerHTML=h;
+  const qc=byId("q-cb"),ci=SH.svc.findIndex(function(x){return x.type===CALLBACK;});
+  const pi=S.isMaster&&!pricesLocked()?SH.svc.findIndex(function(x){return x.type===PRECON;}):-1;
+  if(qc)qc.innerHTML=(ci<0?"":'<div class="fl">Callback for what? <span class="fl2">(free)</span></div>'+cbChips(ci,SH.svc[ci]))+(pi<0?"":pcChip(pi,SH.svc[pi]));
   const ob=byId("q-other"),oe=SH.svc.find(function(x){return x.type==="Other";});
   if(ob){
     if(oe){
@@ -6101,7 +6161,7 @@ function quickToggleSvc(name){
   else{SH.svcMemo[name]=SH.svc[i];SH.svc.splice(i,1);}
   SH.svcTouched=true;
   autoLen();
-  if(name==="Other")quickRenderSvc();      // draws or clears the "What's the Other job?" box (quickRenderSvc ends with quickSync)
+  if(name==="Other"||name===CALLBACK||name===PRECON)quickRenderSvc();      // draws or clears the "What's the Other job?" box and the callback buttons (quickRenderSvc ends with quickSync)
   else quickSync();
 }
 // "Change client", or typing in the name box after picking one: back to a blank client. (The full sheet has Rename here; the bar doesn't.)
@@ -6492,6 +6552,22 @@ function handleSheetAction(a,e){
   else if(k==="svcrm"){      // take off one extra copy (the first copy goes by unticking the service)
     const i=+a.getAttribute("data-i"),e=SH.svc[i];
     if(e&&S.isMaster&&SH.svc.slice(0,i).some(function(x){return x.type===e.type;})){SH.svc.splice(i,1);SH.svcTouched=true;renderSvcDetails();updateLinks();autoLen();}
+  }
+  else if(k==="pcfree"){      // this pre-con visit has no price (saved as 0), or give it one again
+    const e=SH.svc[+a.getAttribute("data-i")];
+    if(e&&e.type===PRECON&&S.isMaster&&!pricesLocked()){
+      const on=trim(e.price)==="0";e.price=on?"":"0";if(!on){e.discount="";e.qty="1";}
+      SH.svcTouched=true;renderSvcDetails();if(SH.quick)quickRenderSvc();
+    }
+  }
+  else if(k==="cbwhat"){
+    const e=SH.svc[+a.getAttribute("data-i")],w=a.getAttribute("data-w");
+    if(e&&e.type===CALLBACK){
+      const list=cbWhat(e.description),at=list.map(function(x){return x.toLowerCase();}).indexOf(w);
+      if(at>=0)list.splice(at,1);else list.push(w);
+      e.description=list.length?"Free callback: "+list.join(", "):"";
+      SH.svcTouched=true;renderSvcDetails();if(SH.quick)quickRenderSvc();
+    }
   }
   else if(k==="svcmore"){
     SH.svcMore=!SH.svcMore;renderSvcList();
