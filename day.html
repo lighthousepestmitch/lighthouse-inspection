@@ -52,6 +52,7 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .jb a.pri{background:var(--deep);color:#fff;border-color:var(--deep)}
 .jb span{color:var(--ink3);background:#F1F4F1;font-weight:600}
 .xb{display:block;width:100%;min-height:46px;margin-top:8px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700;font-size:.92rem}
+.xb.ed{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .xq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .xq button{min-height:52px;padding:0 6px;border-radius:12px;border:1.5px solid #C62828;color:#C62828;background:#fff;font-weight:700;font-size:.92rem;line-height:1.15}
 .xq button[aria-pressed="true"]{background:#C62828;color:#fff}
@@ -212,6 +213,7 @@ async function onSession(session){
     S.who=(w==="both"||staffById(w))?w:"both";
     S.loaded=true;
     await reload();
+    goLive();
   }catch(e){
     S.loaded=true;S.err=friendly(e);
     if(fromCache())render();
@@ -274,7 +276,8 @@ function jobCard(j,nxt,both){
     (both?'<span class="tag">'+esc(personTag(j.staff_id))+'</span>':"")+(nxt?'<span class="tag nx">NEXT</span>':"")+(j.status==="done"?'<span class="tag dn">Done</span>':"")+'</div>';
   if(qt)h+='<div class="qt">Needs quote: '+esc(qt)+'</div>';
   if(qt&&trim(j.proposal_note)&&X.id!==j.id)h+='<div class="nt"><b>For the quote</b>'+esc(trim(j.proposal_note))+'</div>';
-  if(isTodo)return h+'<div class="jn">'+esc(jn.split(/\r?\n/)[0]||"To do")+'</div><div class="js">To do</div></article>';
+  var edit='<a class="xb ed" href="calendar.html?job='+encodeURIComponent(j.id)+'&amp;back=day">Move or edit job</a>';
+  if(isTodo)return h+'<div class="jn">'+esc(jn.split(/\r?\n/)[0]||"To do")+'</div><div class="js">To do</div>'+edit+'</article>';
   h+='<div class="jn">'+esc(nm||(addr?"":"No client"))+(ct?'<i>ask for '+esc(ct)+'</i>':"")+'</div>';
   if(addr)h+='<a class="ja" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">'+esc(addr)+'</a>';
   var sv=serviceText(j);if(sv)h+='<div class="js">'+esc(sv)+'</div>';
@@ -287,7 +290,7 @@ function jobCard(j,nxt,both){
     h+='<div class="jb rep">'+(cap?'<a class="pri" href="'+esc(cap)+'">Start inspection report</a>':"")+'<a href="'+esc(window.LPCJob.recordsHref(j,"day"))+'">Service record</a></div>';
     h+=extrasHtml(j);
   }
-  return h+'</article>';
+  return h+edit+'</article>';
 }
 /* ----- Quote or bait boxes: one card open at a time. X holds what is on screen, so a redraw (coming back to the app) loses nothing. Each part saves itself. ----- */
 var X={id:null,qty:null,draft:null,noteT:0,noteMsg:"",boxMsg:"",flagMsg:"",busy:false};
@@ -414,6 +417,26 @@ document.addEventListener("change",function(ev){
   else if(ev.target.id==="xnote"){onNote(ev.target);flushNote();}
 });
 window.addEventListener("pageshow",function(ev){if(ev.persisted)backToToday();});
+// Changes made in the Job Calendar or the Week Book show here by themselves (Mitch, 2026-12-09): live for booked jobs, and a look every minute for the rest
+// (the database doesn't send pencilled ones). Nothing is redrawn unless something changed, and a failed look is left alone.
+var liveT=0,liveCh=null,liveBusy=false;
+function liveRefresh(delay){clearTimeout(liveT);liveT=setTimeout(async function(){
+  if(!S.me||!S.me.id||document.visibilityState!=="visible")return;
+  if(liveBusy||X.busy){liveRefresh(2000);return;}
+  liveBusy=true;
+  try{
+    var snap=function(){return JSON.stringify([S.jobs,S.pen,S.props,S.hrs,S.err,S.cached]);},was=snap();
+    await load();S.last=Date.now();
+    if(snap()!==was)render();
+    else{var sp=document.querySelector(".top .sp"),a=new Date(S.at);if(sp)sp.textContent="as at "+fmtT(a.getHours()*60+a.getMinutes());}
+  }catch(e){}
+  liveBusy=false;
+},delay==null?600:delay);}
+function goLive(){
+  if(liveCh)return;
+  try{liveCh=S.sb.channel("lpc-day").on("postgres_changes",{event:"*",schema:"public",table:"jobs"},function(){liveRefresh();}).subscribe();}catch(e){liveCh=true;}
+  setInterval(function(){liveRefresh(0);},60000);
+}
 window.lpcDay={S:S};
 function boot(){
   var cfg=window.LPC_SUPABASE;

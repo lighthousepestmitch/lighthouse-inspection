@@ -474,6 +474,7 @@ async function onSession(session){
     S.ws=mondayOf(S.day);
     try{var d=JSON.parse(localStorage.getItem(LS_DRAFT)||"null");if(d&&d.raw&&Date.now()-d.at<3*864e5)S.draft=d;}catch(e){}
     await reload(true);
+    goLive();
   }catch(e){
     $("app").innerHTML='<div class="lg"><h1>Week Book</h1><p>'+esc(friendly(e))+' Can\'t open the week right now.</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';
   }
@@ -855,6 +856,7 @@ function openJob(id){
       '<div id="xnotebox" hidden><label class="xl" for="xnote">What\'s needed for the quote</label><textarea class="xi" id="xnote" autocapitalize="sentences">'+esc(j.proposal_note||"")+'</textarea><p class="xs" id="xnotest" role="status"></p></div>'+
       '<div id="xboxes" hidden><label class="xl" for="xbox">Rodent bait boxes supplied</label><select class="xi" id="xbox"></select><p class="xs" id="xboxst" role="status"></p></div>';
   }
+  links+='<div class="btns stack"><a class="btn" data-keep="1" href="calendar.html?job='+encodeURIComponent(j.id)+'&amp;back=week">Move or edit job</a></div>';
   openSheet('<div class="sh-h"><b>Booked job</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div><div class="qt" id="xqt" hidden></div><dl class="kv">'+kv.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd'+(x[0]==="Job"?' id="xsvc"':"")+'>'+esc(x[1])+'</dd>';}).join("")+'</dl>'+links+extra+'<div class="btns"><button type="button" class="btn" data-a="close">Close</button></div>');
   JV={id:j.id,noteVal:null,noteT:0,boxQty:0,busy:false,flag:{}};
   paintQuote(j);
@@ -1125,6 +1127,26 @@ document.addEventListener("visibilitychange",function(){
   if(hiddenAt&&Date.now()-hiddenAt>3*60000&&!sheetOpen()){S.day=today();S.ws=mondayOf(S.day);S.jump=true;}
   reload(true);
 });
+// Changes made in the Job Calendar or on another device show here by themselves (Mitch, 2026-12-09): live for booked jobs, and a look every minute for
+// pencilled ones (the database doesn't send those). It waits while a sheet is open, and redraws only if something changed.
+var liveT=0,liveCh=null,liveBusy=false;
+function liveRefresh(delay){clearTimeout(liveT);liveT=setTimeout(async function(){
+  if(!S.me||!S.loaded||document.visibilityState!=="visible")return;
+  if(liveBusy||SH||sheetOpen()){liveRefresh(3000);return;}
+  liveBusy=true;
+  try{
+    var snap=function(){return JSON.stringify([S.jobs,S.pen,S.err]);},was=snap(),ws=S.ws;
+    await loadWeeks(true);
+    if(S.ws!==ws)await reload(true);      // (moved to another week while it was looking)
+    else if(snap()!==was)render();
+  }catch(e){}
+  liveBusy=false;
+},delay==null?600:delay);}
+function goLive(){
+  if(liveCh)return;
+  try{liveCh=S.sb.channel("lpc-week").on("postgres_changes",{event:"*",schema:"public",table:"jobs"},function(){liveRefresh();}).subscribe();}catch(e){liveCh=true;}
+  setInterval(function(){liveRefresh(0);},60000);
+}
 // the "now" line creeps down while the page is left open
 setInterval(function(){
   var g=document.querySelector(".dvg"),n=document.querySelector(".dvnow");if(!g||!n||S.day!==today())return;

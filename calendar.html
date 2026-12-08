@@ -1519,6 +1519,25 @@ async function handlePencil(){
     prefillFromPencil(r.data);
   }catch(e){toast("Couldn't open that pencilled note.",true);}
 }
+/* "Move or edit job" from My Day or the Week Book: calendar.html?job=<id>&back=day|week opens that job's edit screen, and closing it goes back there.
+   The editing itself is the calendar's own, so there is only ever one set of rules. */
+async function handleJobLink(){
+  let id="",back="";
+  try{const q=new URLSearchParams(location.search);id=q.get("job")||"";back=q.get("back")||"";}catch(e){}
+  if(!id)return;
+  try{const u=new URL(location.href);u.searchParams.delete("job");u.searchParams.delete("back");history.replaceState(null,"",u.pathname+u.search+u.hash);}catch(e){}      // (a reload must not open it again)
+  back=back==="day"||back==="week"?back+".html":"";
+  try{
+    if(SH||SV){toast("Finish what's open first, then open the job again.",true);return;}
+    const r=await S.sb.from("jobs").select("id,job_date").eq("id",id).maybeSingle();
+    if(r.error||!r.data){toast("Couldn't open that job.",true);return;}
+    if(S.date!==r.data.job_date)gotoDate(r.data.job_date);
+    for(let i=0;i<80&&!S.byId[id];i++)await new Promise(function(ok){setTimeout(ok,100);});      // the day's jobs are still on their way
+    if(!S.byId[id]){toast("Couldn't open that job.",true);return;}
+    openJob(id);
+    if(SH&&back)SH.returnTo=back;      // (SH.back is already taken: it marks a press on the backdrop)
+  }catch(e){toast("Couldn't open that job.",true);}
+}
 function prefillFromPencil(p){
   const date=validYmd(p.job_date)?p.job_date:todayYmd();
   const staff=(p.staff_id&&S.staffById[p.staff_id]&&S.staffById[p.staff_id].active)?p.staff_id:"";
@@ -1594,6 +1613,7 @@ async function startApp(){
     await fetchJobs(false);
     offerDraft();
     await handlePencil();
+    await handleJobLink();
   }catch(e){
     S.starting=false;
     if(netErr(e)&&offShow(S.userId))return;      // no signal: this login's saved jobs, read only
@@ -4069,13 +4089,14 @@ function closeSheet(force,keepView){
   clearTimeout(SH.sT);clearTimeout(SH.acT);if(SH.acAbort){try{SH.acAbort.abort();}catch(e){}}
   if(SH.bar){barClose(!!force,!!keepView);return true;}      // the booking bar: no backdrop, nothing to un-lock
   flushNote(SH);      // a quote note still waiting for its pause goes now
-  const pf=SH.prevFocus;
+  const pf=SH.prevFocus,returnTo=SH.returnTo;
   SH=null;
   byId("sheet").innerHTML="";
   document.documentElement.classList.remove("sheet-open");
   const app=byId("app");app.removeAttribute("inert");app.removeAttribute("aria-hidden");
   if(S.dirtyRender)renderBody();
   if(pf&&pf.focus&&document.contains(pf)){try{pf.focus({preventScroll:true});}catch(e){}}
+  if(returnTo)setTimeout(function(){if(!SH)location.href=returnTo;},900);      // came from My Day or the Week Book (the pause lets a last note save)
   return true;
 }
 
