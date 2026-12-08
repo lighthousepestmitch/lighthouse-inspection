@@ -158,6 +158,8 @@ button.mi:hover,button.mi:focus-visible{background:var(--surface2)}
 .dropmark{position:absolute;left:2px;right:2px;border:2px dashed var(--deep);background:rgba(14,79,84,.14);
   border-radius:8px;pointer-events:none;z-index:3;font-size:12px;font-weight:700;color:var(--deep);padding:2px 6px;overflow:hidden;white-space:nowrap}
 .wk .dropmark{left:0;right:0;padding:1px 2px;font-size:11px;border-radius:5px}
+.isdrag .tbtn[data-act="prev"],.isdrag .tbtn[data-act="next"]{border:2px dashed var(--deep)}      /* hold a job here to turn the week */
+.isdrag .tbtn.dragnav{border-style:solid;background:var(--deep);color:var(--deepInk)}
 .dropover{outline:2px dashed var(--deep);outline-offset:-3px;background-color:rgba(14,79,84,.08)}
 
 /* job cards (day grid) */
@@ -773,7 +775,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-08d";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-08e";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -1926,7 +1928,7 @@ function bodyHtml(){
   return h;
 }
 function renderBody(){
-  if(S.dragging||S.pressing){S.dirtyRender=true;return;}     // a finger or mouse is down on a card: don't swap it out from under them
+  if((S.dragging||S.pressing)&&!(DR.navved&&DR.started)){S.dirtyRender=true;return;}     // a finger or mouse is down on a card: don't swap it out from under them
   S.dirtyRender=false;
   const cb=byId("cb");if(!cb||S.screen!=="cal")return;
   document.body.classList.toggle("wkfit",!!S.isMaster&&S.view==="week"&&!isNarrow());      // before anything is measured: thinner bars in the week view
@@ -1936,6 +1938,7 @@ function renderBody(){
   const key=S.date+"|"+S.view,sameDay=S.lastRenderKey===key;    // the tray only keeps its place on the same day and view
   S.lastRenderKey=key;
   S.winKey=window.innerWidth+"x"+window.innerHeight;
+  if(DR.navved&&DR.card&&cb.contains(DR.card))parkCard();
   cb.innerHTML=bodyHtml();
   let gw=byId("gw");
   if(gw){
@@ -1951,6 +1954,7 @@ function renderBody(){
   updateLive();
   S.rid++;barRefresh();      // the booking bar's green spots go on the grid that has just been drawn (and its status line is brought up to date)
   driveSoon();      // last: the drive-time labels go on top of what has just been drawn, on the next frame (not in this one)
+  if(DR.navved&&DR.started)updateDrag();      // a job is being carried to another week: put its drop mark on the new grid
 }
 /* ---------- fitting the grid to the screen ----------
    Pixels per minute = the height left on the screen under the top bar, toolbar, Unassigned row and the grid's own header (names, No time yet),
@@ -2926,6 +2930,7 @@ function setPhoneWho(v){v=v||"both";if(S.phoneWho===v)return;S.phoneWho=v;savePr
    DRAG AND DROP (Pointer Events: mouse, pen and touch)
    ===================================================================== */
 const DR={on:false,started:false,id:null,pid:null,sx:0,sy:0,lx:0,ly:0,offX:0,offY:0,w:0,h:0,card:null,ghost:null,mark:null,over:null,raf:0,zoneT:0,pageT:0,trayT:0,touch:false,armT:0,
+  job:null,navved:false,navBtn:null,navT:0,
   mode:"move",rzS:0,rzS0:0,rzTop0:0,top:false,rzOrig:0,rzOff:0,rzDur:0,rzMoved:false,lab:null};      // mode "resize": the job's bottom edge is being stretched (see startResize); with top:true it is the TOP edge (the start moves, the finish stays)
 const HOLD_MS=350;     // a finger has to rest on a card this long before it picks the job up; a quick swipe scrolls instead
 
@@ -2948,7 +2953,7 @@ function onDown(e){
   const rzb=!!t.closest(".rz")&&tmToMin(job.start_time)!=null;      // the stretch handle on a timed card's bottom edge
   const rzu=!rzb&&!!t.closest(".rzt")&&tmToMin(job.start_time)!=null;      // and on its top edge (the start moves, the finish stays)
   const rz=rzb||rzu;
-  DR.on=true;DR.started=false;DR.id=job.id;DR.pid=e.pointerId;DR.mode=rz?"resize":"move";DR.top=rzu;DR.pen=!!penId;
+  DR.job=job;DR.on=true;DR.started=false;DR.id=job.id;DR.pid=e.pointerId;DR.mode=rz?"resize":"move";DR.top=rzu;DR.pen=!!penId;
   S.pressing=true;       // from now until release, a refetch must not rebuild the cards
   DR.sx=DR.lx=e.clientX;DR.sy=DR.ly=e.clientY;
   DR.offX=e.clientX-r.left;DR.offY=e.clientY-r.top;DR.w=r.width;DR.h=r.height;DR.card=card;
@@ -3073,7 +3078,7 @@ function markTarget(t){
   if(t.kind==="col"){
     if(DR.over){DR.over.classList.remove("dropover");DR.over=null;}
     if(!DR.mark){DR.mark=document.createElement("div");DR.mark.className="dropmark";}
-    const j=DR.pen?penById(DR.id):S.byId[DR.id],g=S.grid,h=Math.min(Math.max(((j&&j.duration_min)||60)*g.ppm,16),(g.ge-t.min)*g.ppm);      // never taller than the column is under it
+    const j=(DR.pen?penById(DR.id):S.byId[DR.id])||DR.job,g=S.grid,h=Math.min(Math.max(((j&&j.duration_min)||60)*g.ppm,16),(g.ge-t.min)*g.ppm);      // never taller than the column is under it
     DR.mark.style.top=((t.min-g.gs)*g.ppm)+"px";DR.mark.style.height=h+"px";
     DR.mark.textContent=S.view==="week"?hm(t.min):fmtMin(t.min);
     if(DR.mark.parentNode!==t.el)t.el.appendChild(DR.mark);
@@ -3088,8 +3093,30 @@ function updateDrag(){
   DR.ghost.style.left=gx+"px";DR.ghost.style.top=gy+"px";
   markTarget(dropTarget(DR.lx,DR.ly,gy));
 }
+/* ----- carrying a job into another week (Mitch, 2026-12-08: "drag stuff from friday across the weekend to the next week"): hold it on the < or > button and the
+   calendar turns the page under it (a week in the week view, a day in the day view), again every second while it stays there. Nothing is saved until it is dropped. ----- */
+const NAV_HOLD=600,NAV_AGAIN=1100;
+function parkCard(){      // the held card is about to be redrawn away: keep it in the page, out of sight, so the browser still reports the release
+  const c=DR.card;c.removeAttribute("data-job");c.removeAttribute("data-pen");
+  c.style.cssText="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+  document.body.appendChild(c);
+}
+function navHover(){
+  const el=DR.mode==="move"?document.elementFromPoint(DR.lx,DR.ly):null;
+  const b=el&&el.closest?el.closest('[data-act="prev"],[data-act="next"]'):null;
+  if(b!==DR.navBtn){
+    if(DR.navBtn)DR.navBtn.classList.remove("dragnav");
+    if(b)b.classList.add("dragnav");
+    DR.navBtn=b;DR.navT=Date.now()+NAV_HOLD;
+  }
+  if(b&&Date.now()>=DR.navT){
+    DR.navT=Date.now()+NAV_AGAIN;DR.navved=true;clearMark();DR.mark=null;
+    go(b.getAttribute("data-act")==="next"?1:-1);
+  }
+}
 function tick(){
   if(!DR.started)return;
+  navHover();
   let moved=false;
   const gw=byId("gw");
   if(gw){
@@ -3156,6 +3183,9 @@ function endDrag(){
   if(DR.card)DR.card.classList.remove("dragging","resizing");
   if(DR.lab&&DR.lab.parentNode)DR.lab.parentNode.removeChild(DR.lab);
   document.body.classList.remove("isdrag","isresize");
+  if(DR.navBtn)DR.navBtn.classList.remove("dragnav");
+  if(DR.navved&&DR.card&&DR.card.parentNode===document.body)document.body.removeChild(DR.card);
+  DR.job=null;DR.navved=false;DR.navBtn=null;DR.navT=0;
   DR.ghost=null;DR.card=null;DR.lab=null;DR.on=false;DR.started=false;DR.touch=false;DR.mode="move";DR.top=false;DR.rzMoved=false;DR.pen=false;
   S.dragging=false;S.pressing=false;
   if(D.dirty)driveSoon();      // a drive-time answer (or a redraw of the labels) came in while the card was held: put it in now
@@ -3182,10 +3212,11 @@ function onUp(e){
     return;
   }
   // let go within about 10px of where it started: nothing was moved, so don't treat it as a drop
-  const moved=Math.hypot(e.clientX-DR.sx,e.clientY-DR.sy)>=10;
+  const turned=DR.navved,held=DR.job;
+  const moved=turned||Math.hypot(e.clientX-DR.sx,e.clientY-DR.sy)>=10;
   const t=(started&&moved)?dropTarget(e.clientX,e.clientY,e.clientY-DR.offY):null;
   endDrag();
-  if(started){S.noClickUntil=Date.now()+500;if(t){if(pen)applyPenDrop(id,t);else applyDrop(id,t);}}
+  if(started){S.noClickUntil=Date.now()+500;if(t){if(pen)applyPenDrop(id,t,held);else applyDrop(id,t,held);}else if(turned)toast("Not moved. Drop it on a day.");}
 }
 function onCancel(e){
   if(!DR.on||e.pointerId!==DR.pid)return;
@@ -3194,25 +3225,32 @@ function onCancel(e){
   if(started)S.noClickUntil=Date.now()+500;
   if(rz){S.noClickUntil=Date.now()+500;if(started)renderBody();}      // a stretch that was cut off: the card goes back to its saved length
 }
-function applyDrop(id,t){
-  const j=S.byId[id];if(!j)return;
+function applyDrop(id,t,held){
+  let j=S.byId[id];
+  const carried=!j&&!!held;if(carried)j=held;      // carried over from another week: it isn't among the jobs on screen
+  if(!j)return;
   const p={};
   if(t.kind==="col"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=minToTm(t.min);}
   else if(t.kind==="notime"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=null;}
   else if(t.kind==="tray"){p.staff_id=null;}
   Object.keys(p).forEach(function(k){if(p[k]===j[k]||(p[k]==null&&j[k]==null))delete p[k];});
   if(!Object.keys(p).length)return;
+  if(carried){S.jobs.push(j);S.byId[id]=j;}
   moveJob(j,p);
 }
 /* A pencilled note dragged to another time, person or day. Only the note moves: nothing is booked and nobody is told. */
-function applyPenDrop(id,t){
-  const r=penById(id);if(!r)return;
+function applyPenDrop(id,t,held){
+  let r=penById(id);
+  const carried=!r&&!!held&&S.isMaster;if(carried)r=held;
+  if(!r)return;
   const p={};
   if(t.kind==="col"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=minToTm(t.min);}
   else if(t.kind==="notime"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=null;}
   else if(t.kind==="tray"){p.staff_id=null;}
   Object.keys(p).forEach(function(k){if(sameField(k,p[k],r[k]))delete p[k];});
-  if(Object.keys(p).length)movePen(r,p);
+  if(!Object.keys(p).length)return;
+  if(carried){S.pen=(S.pen||[]).concat([r]);}
+  movePen(r,p);
 }
 async function movePen(r,patch,isUndo){
   const id=r.id,old={};
