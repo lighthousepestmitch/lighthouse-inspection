@@ -160,6 +160,9 @@ button.mi:hover,button.mi:focus-visible{background:var(--surface2)}
 .wk .dropmark{left:0;right:0;padding:1px 2px;font-size:11px;border-radius:5px}
 .isdrag .tbtn[data-act="prev"],.isdrag .tbtn[data-act="next"]{border:2px dashed var(--deep)}      /* hold a job here to turn the week */
 .isdrag .tbtn.dragnav{border-style:solid;background:var(--deep);color:var(--deepInk)}
+.dragtab{position:fixed;z-index:250;display:flex;align-items:center;justify-content:center;background:rgba(14,79,84,.6);color:#fff;font-weight:700;font-size:14px;border-radius:8px}      /* shown while a job is held: hold it here to turn the week */
+.dragtab span{writing-mode:vertical-rl;white-space:nowrap;letter-spacing:.04em}
+.dragtab.dragnav{background:var(--deep)}
 .dropover{outline:2px dashed var(--deep);outline-offset:-3px;background-color:rgba(14,79,84,.08)}
 
 /* job cards (day grid) */
@@ -775,7 +778,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-08e";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-08g";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -2930,7 +2933,7 @@ function setPhoneWho(v){v=v||"both";if(S.phoneWho===v)return;S.phoneWho=v;savePr
    DRAG AND DROP (Pointer Events: mouse, pen and touch)
    ===================================================================== */
 const DR={on:false,started:false,id:null,pid:null,sx:0,sy:0,lx:0,ly:0,offX:0,offY:0,w:0,h:0,card:null,ghost:null,mark:null,over:null,raf:0,zoneT:0,pageT:0,trayT:0,touch:false,armT:0,
-  job:null,navved:false,navBtn:null,navT:0,
+  job:null,navved:false,navBtn:null,navT:0,navDir:"",navDone:false,
   mode:"move",rzS:0,rzS0:0,rzTop0:0,top:false,rzOrig:0,rzOff:0,rzDur:0,rzMoved:false,lab:null};      // mode "resize": the job's bottom edge is being stretched (see startResize); with top:true it is the TOP edge (the start moves, the finish stays)
 const HOLD_MS=350;     // a finger has to rest on a card this long before it picks the job up; a quick swipe scrolls instead
 
@@ -3051,6 +3054,7 @@ function startDrag(){
   g.setAttribute("style",(DR.card.getAttribute("style")||"")+";position:fixed;left:0;top:0;right:auto;bottom:auto;margin:0;width:"+DR.w+"px;height:"+DR.h+"px;z-index:300;pointer-events:none");
   document.body.appendChild(g);DR.ghost=g;
   DR.card.classList.add("dragging");document.body.classList.add("isdrag");
+  dragTabs();
   DR.raf=requestAnimationFrame(tick);
 }
 function dropTarget(x,y,ghostTop){
@@ -3093,25 +3097,40 @@ function updateDrag(){
   DR.ghost.style.left=gx+"px";DR.ghost.style.top=gy+"px";
   markTarget(dropTarget(DR.lx,DR.ly,gy));
 }
-/* ----- carrying a job into another week (Mitch, 2026-12-08: "drag stuff from friday across the weekend to the next week"): hold it on the < or > button and the
-   calendar turns the page under it (a week in the week view, a day in the day view), again every second while it stays there. Nothing is saved until it is dropped. ----- */
-const NAV_HOLD=600,NAV_AGAIN=1100;
+/* ----- carrying a job into another week (Mitch, 2026-12-08: "drag stuff from friday across the weekend to the next week"): while a job is held, a strip shows down
+   each side ("Next week" / "Last week"). Hold the job on a strip, or on the < or > button, and the calendar turns ONE page (a week in the week view, a day in the day
+   view). Move off and back on to turn again: turning by itself over and over left only a loading screen. Nothing is saved until it is dropped. ----- */
+const NAV_HOLD=500;
 function parkCard(){      // the held card is about to be redrawn away: keep it in the page, out of sight, so the browser still reports the release
   const c=DR.card;c.removeAttribute("data-job");c.removeAttribute("data-pen");
   c.style.cssText="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
   document.body.appendChild(c);
 }
+function dragTabs(){
+  const gw=byId("gw");if(!gw)return;
+  const r=gw.getBoundingClientRect(),head=$(".gtop"),top=Math.round(r.top+(head?head.offsetHeight:0)),h=Math.round(Math.min(r.bottom,window.innerHeight)-top),w=S.view==="week"?"week":"day";
+  [["prev","\u2039 Last "+w,"left:0;width:"+Math.round(r.left+40)+"px"],["next","Next "+w+" \u203a","right:0;width:"+Math.max(38,Math.round(window.innerWidth-r.right+26))+"px"]].forEach(function(x){
+    const d=document.createElement("div");d.className="dragtab";d.setAttribute("data-dragnav",x[0]);d.setAttribute("aria-hidden","true");
+    d.style.cssText=x[2]+";top:"+top+"px;height:"+h+"px";d.innerHTML="<span>"+x[1]+"</span>";document.body.appendChild(d);
+  });
+}
+function turnPage(delta){      // the new week's grid goes up at once so there is somewhere to drop; its jobs fill in behind (no loading screen mid-drag)
+  S.date=addDays(S.date,(S.isMaster&&S.view==="week")?7*delta:delta);
+  S.scrollToWork=true;barFollowDay();renderToolbar();renderBody();fetchJobs(true);
+}
 function navHover(){
   const el=DR.mode==="move"?document.elementFromPoint(DR.lx,DR.ly):null;
-  const b=el&&el.closest?el.closest('[data-act="prev"],[data-act="next"]'):null;
+  const b=el&&el.closest?el.closest('[data-act="prev"],[data-act="next"],[data-dragnav]'):null;
+  const dir=b?(b.getAttribute("data-dragnav")||b.getAttribute("data-act")):"";
+  if(dir!==DR.navDir){DR.navDir=dir;DR.navT=Date.now()+NAV_HOLD;DR.navDone=false;}
   if(b!==DR.navBtn){
     if(DR.navBtn)DR.navBtn.classList.remove("dragnav");
     if(b)b.classList.add("dragnav");
-    DR.navBtn=b;DR.navT=Date.now()+NAV_HOLD;
+    DR.navBtn=b;
   }
-  if(b&&Date.now()>=DR.navT){
-    DR.navT=Date.now()+NAV_AGAIN;DR.navved=true;clearMark();DR.mark=null;
-    go(b.getAttribute("data-act")==="next"?1:-1);
+  if(dir&&!DR.navDone&&Date.now()>=DR.navT){
+    DR.navDone=true;DR.navved=true;clearMark();DR.mark=null;
+    turnPage(dir==="next"?1:-1);
   }
 }
 function tick(){
@@ -3185,7 +3204,8 @@ function endDrag(){
   document.body.classList.remove("isdrag","isresize");
   if(DR.navBtn)DR.navBtn.classList.remove("dragnav");
   if(DR.navved&&DR.card&&DR.card.parentNode===document.body)document.body.removeChild(DR.card);
-  DR.job=null;DR.navved=false;DR.navBtn=null;DR.navT=0;
+  $$all(".dragtab").forEach(function(n){n.parentNode.removeChild(n);});
+  DR.job=null;DR.navved=false;DR.navBtn=null;DR.navT=0;DR.navDir="";DR.navDone=false;
   DR.ghost=null;DR.card=null;DR.lab=null;DR.on=false;DR.started=false;DR.touch=false;DR.mode="move";DR.top=false;DR.rzMoved=false;DR.pen=false;
   S.dragging=false;S.pressing=false;
   if(D.dirty)driveSoon();      // a drive-time answer (or a redraw of the labels) came in while the card was held: put it in now
