@@ -15,7 +15,7 @@
    and reloads with it switched off on that device. ?nosw=0 switches it back on. More in tools/offline-notes.md. */
 "use strict";
 
-const VERSION = "2026-12-08g";
+const VERSION = "2026-12-08h";
 const APP = "lpc-app-" + VERSION;
 const THIRD = "lpc-3p-v1";
 const WAIT_MS = 4000;
@@ -172,7 +172,10 @@ async function imageFirst(e, req, key) {
 async function netFirst(e, req, key, isNav) {
   const cache = await caches.open(APP);
   const saved = function () { return cache.match(key, { ignoreVary: true }); };
-  const net = (isNav ? fetch(req) : fetch(req, { cache: "no-cache" })).then(function (res) {
+  // Pages ask the server every time too: GitHub Pages lets a browser keep a page for 10 minutes, so a refresh straight after a change showed the old one.
+  // (A page request can't be re-sent with new options, so ask by address; if that was redirected, hand the original request over as before.)
+  const page = function () { return fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(function (r) { return r.redirected ? fetch(req) : r; }); };
+  const net = (isNav ? page() : fetch(req, { cache: "no-cache" })).then(function (res) {
     if (good(res)) keep(e, cache, key, res.clone());
     return res;
   });
