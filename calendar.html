@@ -243,6 +243,16 @@ body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:non
 .jc.hp .rz:after,.jc.hp .rzt:after{background:var(--propOn)}
 .tcard.hp{box-shadow:inset 0 0 0 3px var(--prop),0 1px 3px rgba(20,32,30,.2);background:var(--propBg);background:color-mix(in srgb,var(--prop) 22%,var(--surface))}
 .jc.hp.st-done,.jm.hp.st-done,.jt.hp.st-done,.tcard.hp.st-done{opacity:1;filter:none}
+/* Andrew left a note or a photo that Mitch has not ticked off: solid yellow, black words, can't be missed (a quote job keeps its red outline) */
+.jc.tf,.jm.tf,.jt.tf{background:#FFD400!important;color:#14201E!important;box-shadow:0 0 0 2px #14201E,0 2px 8px rgba(20,32,30,.45)!important;z-index:3}
+.jc.tf .l1,.jc.tf .nm,.jc.tf .ds,.jm.tf .l1,.jm.tf .nm,.jm.tf .ds,.jt.tf .ct{color:#14201E!important}
+.jc.tf.hp,.jm.tf.hp,.jt.tf.hp{box-shadow:0 0 0 3px var(--prop),0 2px 8px rgba(20,32,30,.45)!important}
+.jc.tf,.jc.tf>*,.jc.tf>.l1>*,.jm.tf,.jm.tf>*,.jt.tf,.jt.tf>*{opacity:1!important;filter:none!important}
+.tfm{display:inline-block;flex:0 0 auto;margin-right:3px;padding:0 4px;border-radius:4px;background:#14201E;color:#FFD400;font:800 9.5px/13px "Public Sans",system-ui,sans-serif;letter-spacing:.03em;white-space:nowrap;vertical-align:middle}
+.jc.nw .tfm{padding:0 2px;font-size:8.5px}
+.tcard.tf{box-shadow:inset 0 0 0 4px #FFD400,0 1px 3px rgba(20,32,30,.2);opacity:1;filter:none}
+.tfbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px;padding:10px 12px;border-radius:10px;background:#FFD400;color:#14201E;font-weight:700}
+.tfbar .btn{margin-left:auto;min-height:36px;background:#14201E;color:#FFD400;border-color:#14201E}
 /* On a timed grid card the dots show, and the words take their place on the time line when the card is wide enough for them (a container query on the card's own width:
    pt1 = one proposal, pt2 = both). A one-line (tiny) card, a narrow lane, or a browser without container queries keeps the dots. */
 .jc{container-type:inline-size}
@@ -794,7 +804,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-09b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-09c";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -2122,6 +2132,16 @@ function priceMark(j){const p=payOf(j);if(p)return '<span class="dlr pay" aria-h
 function priceCls(j){if(payOf(j))return " haspr";const st=priceState(j);return st?(st==="ok"?" haspr":" haspr nopr"):"";}
 function preconCls(j){return svcNames(j).indexOf(PRECON)>=0?" precon":"";}
 function priceTip(j){const p=payOf(j);if(p)return p==="cash"?"Cash job":"Free, goodwill";const st=priceState(j);return st==="ok"?"Price is in":st==="part"?"Only some services have a price":st==="none"?"No price yet":"";}
+/* Andrew's notes and photos (58_tech_flags.sql): master only, until "Got it" is tapped. Short = what fits on a card. */
+function techFlag(j){
+  if(!S.isMaster||!j||j.status==="cancelled")return null;
+  const seen=j.tech_seen_at?Date.parse(j.tech_seen_at):0,nu=function(v){return !!v&&Date.parse(v)>seen;};
+  const n=nu(j.tech_note_at),p=nu(j.tech_photo_at);
+  if(!n&&!p)return null;
+  return {note:n,photo:p,short:n&&p?"NOTE+PIC":n?"NOTE":"PHOTO",long:"Andrew "+(n&&p?"left a note and a photo":n?"left a note":"added a photo")};
+}
+function tfCls(j){return techFlag(j)?" tf":"";}
+function tfMark(j){const t=techFlag(j);return t?'<span class="tfm" aria-hidden="true">'+t.short+'</span>':"";}
 function oneLine(s,max){const t=String(s==null?"":s).replace(/\s+/g," ").trim();return t.length>max?t.slice(0,max-3)+"...":t;}
 // The small cards (the Unassigned list): time, then the address (or the client's name if there is no address), then the client's name and the services.
 function cardHtml(j,cls,style){
@@ -2130,9 +2150,9 @@ function cardHtml(j,cls,style){
   const time=s==null?"No time":fmtMin(s);
   const range=s==null?"":" to "+fmtMin(s+j.duration_min);
   const tip=jobTip(j);
-  return '<div class="'+cls+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+(style||"")+'">'+
+  return '<div class="'+cls+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+tfCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+(style||"")+'">'+
     '<div class="l1"><span class="tm">'+esc(time)+'</span><span class="te">'+esc(range)+'</span>'+(done?IC.tick:"")+'</div>'+
-    '<div class="nm">'+priceMark(j)+noteMark(j)+propMarks(j,false)+esc(mainLine(j))+'</div>'+      // (in the name, not the time line: the slim no-time cards hide the time line)
+    '<div class="nm">'+tfMark(j)+priceMark(j)+noteMark(j)+propMarks(j,false)+esc(mainLine(j))+'</div>'+      // (in the name, not the time line: the slim no-time cards hide the time line)
     '<div class="ds">'+esc(sub)+'</div>'+
     (hasProp(j)?'<div class="ptagl" aria-hidden="true"><span class="ptag">'+esc(propTag(j))+'</span></div>':"")+
     '<span class="stl '+esc(j.status)+'">'+esc(stLabel(j.status))+'</span></div>';
@@ -2146,7 +2166,8 @@ function jobTip(j){
   const s=tmToMin(j.start_time),a=trim(j.address),c=clientNameOf(j)+(trim(j.client&&j.client.contact_name)?" (contact "+trim(j.client.contact_name)+")":""),sv=svcLabel(j,200);      // (svcLabel shows "Other: bird spikes", not just "Other")
   const who=[a,c].filter(Boolean);if(!who.length)who.push(isTodo(j)&&todoTitle(j,200)?todoTitle(j,200):"No address or client name");
   const when=s==null?"No start time":fmtMin(s)+" to "+fmtMin(s+j.duration_min);
-  return who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).concat([priceTip(j)]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(S.isMaster&&j._inote?". Invoice note: "+oneLine(j._inote,300):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
+  const tf=techFlag(j);
+  return (tf?tf.long+". ":"")+who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).concat([priceTip(j)]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(S.isMaster&&j._inote?". Invoice note: "+oneLine(j._inote,300):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
 }
 // What a timed card has room for (see the .jc CSS), from its height and width in px. Week lanes on a phone are very narrow.
 function cardFit(h,w){
@@ -2173,8 +2194,8 @@ function gridCardHtml(j,s,dur,fit,style,w){
     clOn=!!cl&&lines>used;if(clOn)used++;
     wkc=" wc"+(timeLine?"":" nl")+(a2?" a2":"")+(svOn&&lines>used&&sv.length>per?" s2":"");
   }
-  const pmk=priceMark(j),noTimeLine=wk&&!timeLine;      // first thing on the card (the drive tags cover the top right): on the time line, or on the address when there is no time line
-  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+style+'">'+
+  const pmk=tfMark(j)+priceMark(j),noTimeLine=wk&&!timeLine;      // first thing on the card (the drive tags cover the top right): on the time line, or on the address when there is no time line
+  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+tfCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+style+'">'+
     (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+
     '<div class="l1">'+(noTimeLine?"":pmk)+'<span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
     '<div class="nm">'+(noTimeLine?pmk:"")+esc(main)+'</div>'+
@@ -2185,8 +2206,8 @@ function gridCardHtml(j,s,dur,fit,style,w){
 // chars = about how many letters fit.
 function chipHtml(j,pre,label,chars){
   const tip=jobTip(j);
-  return '<div class="jt st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+'">'+
-    (pre?'<span class="ct">'+esc(pre)+'</span>':"")+priceMark(j)+noteMark(j)+propMarks(j,false)+esc(label||mainLine(j,chars||26))+'</div>';
+  return '<div class="jt st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+tfCls(j)+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+'">'+
+    (pre?'<span class="ct">'+esc(pre)+'</span>':"")+tfMark(j)+priceMark(j)+noteMark(j)+propMarks(j,false)+esc(label||mainLine(j,chars||26))+'</div>';
 }
 
 /* ---------- day totals: "5 jobs · 7 h" (timed and no-time jobs, cancelled ones left out) ---------- */
@@ -2638,9 +2659,10 @@ function techCard(j){
   const main=jaddr||cname||(isTodo(j)&&todoTitle(j,80))||"No client",second=jaddr?cname:caddr;
   const num=String(c.phone||"").replace(/[^\d+]/g,"");
   const pr=propOf(j);
-  let h='<div class="tcard st-'+esc(j.status)+hpCls(j)+'" style="--sc:'+staffColour(j.staff_id)+'">'+
+  let h='<div class="tcard st-'+esc(j.status)+hpCls(j)+tfCls(j)+'" style="--sc:'+staffColour(j.staff_id)+'">'+
     '<div class="tmain" data-job="'+esc(j.id)+'" role="button" tabindex="0">'+
     '<div class="ttime">'+(s==null?"No time set":esc(fmtMin(s)+" to "+fmtMin(s+j.duration_min)))+(j.status==="done"?" "+IC.tick:"")+'</div>'+
+    (techFlag(j)?'<div class="tfbar">'+techFlag(j).long+'. Tap to see.</div>':"")+
     '<div class="tname">'+esc(main)+'</div>'+
     (second?'<div class="taddr">'+esc(second)+'</div>':"")+
     (trim(c.contact_name)?'<div class="taddr">Ask for '+esc(trim(c.contact_name))+'</div>':"")+
@@ -3766,6 +3788,8 @@ function sheetHtml(){
       '<div class="g2"><div class="fld"><div class="fl">How long</div><div class="ro">'+esc(fmtDur(j.duration_min))+'</div></div>'+
       '<div class="fld"><div class="fl">Who</div><div class="ro">'+esc(who?who.name:"Unassigned")+'</div></div></div>';
   }
+  const tfs=techFlag(SH.job);
+  if(tfs)h+='<div class="tfbar" id="tf-bar" role="note">'+tfs.long+(tfs.photo?". Photos are under More":"")+'. <button type="button" class="btn" data-sh="tfseen">Got it</button></div>';
   h+='<div class="fld"><label class="fl" for="f-notes">Notes</label><textarea class="inp" id="f-notes" placeholder="Anything to remember about this job">'+esc(I.notes)+'</textarea></div>';
   // master only: how this one is paid, and anything to know when invoicing it (job_billing)
   if(M&&!S.noBillTbl&&!(SH.job&&SH.job._bOk===false)){
@@ -5416,6 +5440,16 @@ async function saveBilling(sh,f){
   if((pay||note)&&(!r.data||!r.data.length))throw plainErr("The job saved, but the invoice note didn't. Tap Save to try again.");
   setJobBill(job,pay,note,true);
 }
+// "Got it": the yellow goes until the worker writes or adds something again. Saves straight away, like the quote ticks.
+async function techSeen(){
+  const sh=SH,job=sh&&sh.job;if(!S.isMaster||!job||!job.id)return;
+  const stamp=[job.tech_note_at,job.tech_photo_at].filter(Boolean).sort(function(a,b){return Date.parse(a)-Date.parse(b);}).pop();if(!stamp)return;
+  let r;try{r=await S.sb.from("jobs").update({tech_seen_at:stamp}).eq("id",job.id).select("id");}catch(e){r={error:e};}
+  if(r.error||!r.data||!r.data.length){toast("That did not save. "+(r.error?friendly(r.error):""),true);return;}
+  job.tech_seen_at=stamp;const live=S.byId[job.id];if(live)live.tech_seen_at=stamp;
+  const bar=byId("tf-bar");if(bar&&SH===sh)bar.remove();
+  renderBody();
+}
 function refreshSheetHead(){
   const t=byId("sh-title"),s=byId("sh-sub");
   if(t)t.textContent=sheetTitle();if(s)s.textContent=sheetSub();
@@ -6649,6 +6683,7 @@ function handleSheetAction(a,e){
     }
   }
   else if(k==="pay"){if(S.isMaster)setPay(a.getAttribute("data-v")||"");}
+  else if(k==="tfseen"){techSeen();}
   else if(k==="cbwhat"){
     const e=SH.svc[+a.getAttribute("data-i")],w=a.getAttribute("data-w");
     if(e&&e.type===CALLBACK){
