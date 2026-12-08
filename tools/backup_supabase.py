@@ -81,6 +81,7 @@ TABLES = [
     ("service_prices", "service_type_id", 1000),
     ("jobs", "id", 1000),
     ("job_prices", "job_id", 1000),
+    ("job_billing", "job_id", 1000),      # added 2026-12-09 (SQL 57)
     ("job_photos", "id", 1000),
     ("service_records", "id", 100),
     ("inspections", "id", 25),
