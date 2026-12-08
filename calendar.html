@@ -542,6 +542,10 @@ textarea.sdesc{min-height:64px}
 /* pre-construction jobs are blue (Mitch, 2026-12-09). A job that needs a quote stays red. */
 .jc.precon:not(.hp),.jm.precon:not(.hp),.jt.precon:not(.hp){background:#A9CBF5;background:color-mix(in srgb,#2F7DD1 42%,var(--surface));box-shadow:inset 0 0 0 1.5px #1F5FA8}
 .cbk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.baitlist{max-height:240px;overflow:auto;border:1px solid var(--line2);border-radius:10px;background:var(--surface);margin:4px 0 8px}
+.baitrun{padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase}
+.baitlist .acitem.on{background:var(--surface2);border-left:3px solid var(--deep)}
+.baiton{margin:4px 0 8px}
 .cbk .chip{min-height:36px;padding:5px 12px;font-size:13px}
 /* done jobs grey off as before, but the $ or $? stays in colour */
 .jc.st-done.haspr:not(.hp),.jm.st-done.haspr:not(.hp){opacity:1;filter:none;background:var(--surface);border-left-color:#9AA6A3}
@@ -804,7 +808,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-09d";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-09e";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -852,6 +856,78 @@ function cbChips(i,e){
   return '<div class="cbk" role="group" aria-label="What the callback is for">'+CB_WHAT.map(function(w){const y=on.indexOf(w)>=0;
     return '<button type="button" class="chip'+(y?" on":"")+'" data-sh="cbwhat" data-i="'+i+'" data-w="'+w+'" aria-pressed="'+(y?"true":"false")+'">'+w.charAt(0).toUpperCase()+w.slice(1)+'</button>';}).join("")+'</div>';
 }
+/* BAIT SITE LIST (Mitch, 2026-12-09): with Bait Station Check ticked, the master sees the Bait Tracker's sites. Tapping one fills the address, the client and the usual job note.
+   Which site is picked is just what is in the address box, matched the same way the database ties a job to a site (street number and first word of the street). */
+function baitKey(a){const m=String(a||"").toLowerCase().match(/(\d+[a-z]?)\s+([a-z]+)/);return m?m[1]+" "+m[2]:"";}
+function baitNote(s){return "Quarterly bait check ("+(s.system||"Other")+")."+(s.stations>0?" "+s.stations+" stations.":"");}      // the same words a booked run gets
+function loadBaitSites(){
+  if(!S.isMaster||S.baitSites||S.baitLoading)return;
+  S.baitLoading=true;S.baitErr="";
+  Promise.all([
+    S.sb.from("bait_sites").select("id,client_id,client_name,address,system,stations,status,run,run_order").neq("status","stopped").order("run",{ascending:true,nullsFirst:false}).order("run_order",{ascending:true}),
+    S.sb.rpc("bait_bookings")
+  ]).then(function(r){
+    if(r[0].error)throw r[0].error;
+    const booked={},today=todayYmd();
+    (r[1].data||[]).forEach(function(b){if(b.status==="booked"&&b.job_date>=today&&!booked[b.site_id])booked[b.site_id]=b;});
+    S.baitBooked=booked;S.baitSites=r[0].data||[];
+  }).catch(function(e){S.baitErr="Couldn't get your bait sites. Type the address instead.";console.warn("bait sites",e);})
+  .then(function(){S.baitLoading=false;renderBaitPick();if(SH&&SH.quick)barRefitSoon();});
+}
+function baitPickHtml(){
+  if(!S.baitSites)return '<div class="hint">'+esc(S.baitErr||"Getting your bait sites...")+'</div>';
+  const when=function(b){if(!b||b.job_id===SH.jobId)return "";const d=parseYmd(b.job_date);return "booked "+DOW[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()];};
+  const k=baitKey(val("f-addr"));
+  const here=k?S.baitSites.find(function(s){return baitKey(s.address)===k;}):null;
+  if(here&&!SH.baitAll){
+    const w=when(S.baitBooked[here.id]);
+    return '<div class="baiton"><div class="hint">Bait site: <b>'+esc(here.address)+'</b>. '+esc(here.system||"")+(here.stations>0?", "+here.stations+" stations":"")+(w?". Already "+w:"")+'</div><button type="button" class="linkbtn" data-sh="baitall">Pick another site</button></div>';
+  }
+  let h='<div class="fl">Which bait site?</div><div class="baitlist">',run=null;
+  S.baitSites.forEach(function(s,i){
+    const r=s.run==null?"":String(s.run);
+    if(r!==run){run=r;h+='<div class="baitrun">'+(r?"Run "+esc(r):"No run")+'</div>';}
+    h+='<button type="button" class="acitem'+(here&&here.id===s.id?" on":"")+'" data-sh="baitsite" data-i="'+i+'"><b>'+esc(s.address)+'</b><span>'+esc([s.client_name,s.status==="held"?"on hold":"",when(S.baitBooked[s.id])].filter(Boolean).join(" · "))+'</span></button>';
+  });
+  return h+'</div>';
+}
+function renderBaitPick(){
+  if(!SH||!S.isMaster)return;
+  const el=byId(SH.quick?"bait-q":"bait-s");if(!el)return;
+  const h=baitPickHtml();
+  if(el.baitHtml!==h){el.baitHtml=h;el.innerHTML=h;}      // only redrawn when it changes, so the list keeps its place while you scroll
+  if(SH.quick&&SH.baitShow&&el.querySelector(".baitlist,.baiton")){
+    SH.baitShow=false;
+    setTimeout(function(){const b=byId("q-body");if(b&&el.isConnected)b.scrollTop+=el.getBoundingClientRect().top-b.getBoundingClientRect().top-6;},60);      // (after the bar has been fitted)
+  }
+}
+async function pickBaitSite(i){
+  const sh=SH,s=sh&&S.baitSites&&S.baitSites[i];
+  if(!s||sh.busy)return;
+  const seq=sh.baitSeq=(sh.baitSeq||0)+1;
+  sh.baitAll=false;
+  setVal("f-addr",s.address);sh.addrTouched=true;sh.addrAuto="";sh.addrPick=null;sh.pickSeq++;hideAddrList();hideAddrOffer();
+  if(sh.quick){const b=byId("q-body");if(b)b.scrollTop=0;}      // back to the top, to see what it filled in
+  const nt=byId("f-notes");
+  if(nt&&(!trim(nt.value)||/^Quarterly bait check \(/.test(trim(nt.value))))nt.value=baitNote(s);
+  updateLinks();renderSites();renderBaitPick();if(sh.quick)quickSync();
+  if(!s.client_id)return;
+  const gone=function(){return SH!==sh||seq!==sh.baitSeq;};
+  if(s.client_id!==sh.clientId){
+    let r;try{r=await S.sb.from("clients").select(clientCols()).eq("id",s.client_id).maybeSingle();}catch(e){r={error:e};}
+    if(gone())return;
+    if(r.error||!r.data){showMsg("The address is in, but the client didn't load. Type the name.","bad");return;}
+    applyClient(r.data,false,s.address);sh.offerAddr=false;      // the site is where the work is: don't offer their home address instead
+    if(sh.quick)quickSync();
+  }
+  // write the address the way it is already saved for this client, so it isn't saved a second time and its access notes show
+  const f=await fetchSites(s.client_id,sh.client);
+  if(gone()||!f.ok||val("f-addr")!==s.address)return;
+  const hit=sitesAt(s.address,f.list.filter(function(x){return x.id;}));
+  if(hit&&hit[0]){setVal("f-addr",siteLine(hit[0]));updateLinks();renderSites();renderBaitPick();if(sh.quick)quickSync();}
+}
+// a bait check booked here is tied to its site straight away, so the Bait Tracker shows it as booked and won't book it twice
+function linkBaitJob(id){S.sb.rpc("bait_link_job",{p_job:id}).then(function(r){S.baitSites=null;if(r&&r.error)console.warn("bait link",r.error);},function(e){console.warn("bait link",e);});}
 const QUICK_FIRST=6*60, QUICK_LAST=17*60, QUICK_STEP=30;      // time chips 6:00am to 5:00pm
 const NARROW="(max-width:719px)";       // phone width: below this the day view can show one person at a time
 
@@ -1638,7 +1714,7 @@ function stopApp(){
   if(S.channel){try{S.sb.removeChannel(S.channel);}catch(e){}S.channel=null;}
   if(S.priceChan){try{S.sb.removeChannel(S.priceChan);}catch(e){}S.priceChan=null;}
   S.noPriceTbl=false;S.priceNoted=false;S.priceFailNoted=false;S.usualFail=false;S.noPropCols=false;      // the next person to log in finds out for themselves
-  S.siteRows={};S.noAccessCol=false;
+  S.siteRows={};S.noAccessCol=false;S.baitSites=null;S.baitLoading=false;S.baitErr="";S.baitBooked={};
   S.live="";S.jobs=[];S.byId={};S.loaded=false;S.range=null;S.starting=false;
   S.plan=null;S.notes=null;S.noPlanTbl=false;S.noNotesTbl=false;S.pen=null;S.noPenTbl=false;closeDayNote();
   D.q=[];D.want={};clearTimeout(D.pumpT);D.pumpT=0;clearTimeout(D.fbT);D.fbT=0;if(D.rafT){try{cancelAnimationFrame(D.rafT);}catch(e){}D.rafT=0;}
@@ -3584,7 +3660,7 @@ function renderSvcDetails(){
       (idx>0?'<button type="button" class="linkbtn" data-sh="svcrm" data-i="'+i+'">Remove this one</button>':'')+'</div>':"";
     const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",isFree=isFreeSvc(e.type),showMoney=M&&!(isFree&&trim(e.price)==="")&&!noVisit&&SH.pay!=="free";
     return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(isFree?'<span class="fl2">free, no charge</span>':M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
-      (isCb?cbChips(i,e):"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
+      (isCb?cbChips(i,e):"")+(M&&e.type===BAITCHK&&idx===0?'<div id="bait-s"></div>':"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
       (showMoney?'<div class="g2 svpd" style="grid-template-columns:.65fr 1fr 1fr"><div class="fld"><label class="fl" for="sv-q-'+i+'">Qty</label>'+
       '<input class="inp" id="sv-q-'+i+'" data-sv="q" data-i="'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+esc(e.qty||"1")+'" placeholder="1"'+(lock?" disabled":"")+'></div>'+
       '<div class="fld"><label class="fl" for="sv-p-'+i+'">Price each (ex GST)</label>'+
@@ -3596,6 +3672,7 @@ function renderSvcDetails(){
       '<textarea class="inp sdesc" id="sv-d-'+i+'" data-sv="d" data-i="'+i+'" autocapitalize="sentences">'+esc(e.description)+'</textarea></div>'+dupBtns+'</div>';
   }).join("");
   updateSvcMeta();
+  if(M&&byId("bait-s")){loadBaitSites();renderBaitPick();}
 }
 // Master only: prices can't be typed in (so not saved) while the 08 tables are missing, or when this job's prices didn't load.
 function pricesLocked(){return !!S.isMaster&&(S.noPriceTbl||!!(SH&&SH.job&&SH.job._pOk===false));}
@@ -5324,6 +5401,7 @@ async function saveSheet(extra,opts){
       if(r.error)throw r.error;
       row=r.data;
       sh.isNew=false;sh.jobId=row.id;
+      if(sh.svc.some(function(e){return e.type===BAITCHK;}))linkBaitJob(row.id);
       if(sh.pencilId){markPencilMoved(sh.pencilId,row.id);sh.pencilId=null;}      // (a booking that came from a pencilled note in Week Book: the note is done)
     }else if(Object.keys(patch).length){
       const r=await colRetry(function(){return S.sb.from("jobs").update(patch).eq("id",sh.jobId).select(jobCols());});
@@ -6205,8 +6283,9 @@ function quickRenderSvc(){
   const qc=byId("q-cb"),ci=SH.svc.findIndex(function(x){return x.type===CALLBACK;});
   const pi=S.isMaster&&!pricesLocked()?SH.svc.findIndex(function(x){return x.type===PRECON;}):-1;
   const bait=SH.svc.some(function(x){return x.type===BAITCHK;});
-  if(qc)qc.innerHTML=(ci<0?"":'<div class="fl">Callback for what? <span class="fl2">(free)</span></div>'+cbChips(ci,SH.svc[ci]))+(bait?'<div class="fl">Bait check <span class="fl2">(free, no charge)</span></div>':"")+(pi<0?"":pcChip(pi,SH.svc[pi]));
+  if(qc)qc.innerHTML=(ci<0?"":'<div class="fl">Callback for what? <span class="fl2">(free)</span></div>'+cbChips(ci,SH.svc[ci]))+(bait?'<div class="fl">Bait check <span class="fl2">(free, no charge)</span></div>'+(S.isMaster?'<div id="bait-q"></div>':""):"")+(pi<0?"":pcChip(pi,SH.svc[pi]));
   const ob=byId("q-other"),oe=SH.svc.find(function(x){return x.type==="Other";});
+  if(bait&&S.isMaster){loadBaitSites();renderBaitPick();}
   if(ob){
     if(oe){
       if(!byId("f-other")){
@@ -6262,6 +6341,7 @@ function quickSync(){
   const on={};SH.svc.forEach(function(e){on[e.type]=1;});
   $$all('#bar [data-sh="qsvc"]').forEach(function(b){setPressed(b,!!on[b.getAttribute("data-v")]);});
   const dl=byId("q-daylbl");if(dl)dl.textContent=validYmd(d)?niceDate(d):"Pick a day";
+  renderBaitPick();
   barRefresh();
   barRefitSoon();      // (the bar's height may have changed: if so the grid is fitted to the room above it again)
 }
@@ -6288,6 +6368,7 @@ function quickToggleSvc(name){
   else{SH.svcMemo[name]=SH.svc[i];SH.svc.splice(i,1);}
   SH.svcTouched=true;
   autoLen();
+  if(name===BAITCHK){SH.baitShow=i<0;SH.baitAll=false;}
   if(name==="Other"||name===CALLBACK||name===PRECON||name===BAITCHK)quickRenderSvc();      // draws or clears the "What's the Other job?" box and the callback buttons (quickRenderSvc ends with quickSync)
   else quickSync();
 }
@@ -6713,6 +6794,8 @@ function handleSheetAction(a,e){
   else if(k==="uselen"){setDur(usualLen(SH.svc));updateLenHint();updateLinks();}
   else if(k==="qwho"||k==="qday"||k==="qtime"){quickSet(k,a);}
   else if(k==="qsvc"){quickToggleSvc(a.getAttribute("data-v"));}
+  else if(k==="baitsite"){pickBaitSite(+a.getAttribute("data-i"));}
+  else if(k==="baitall"){SH.baitAll=true;renderBaitPick();if(SH.quick)barRefitSoon();}
   else if(k==="qsvcmore"){SH.svcMore=!SH.svcMore;quickRenderSvc();}
   else if(k==="pnto"){pencilSend(a.getAttribute("data-v"));}
   else if(k==="pnhide"){const pn=byId("q-pnote");if(pn)pn.innerHTML="";}
