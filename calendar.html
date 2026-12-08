@@ -526,6 +526,7 @@ textarea.sdesc{min-height:64px}
 .dlr{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:13px;height:12px;padding:0 2px;margin-right:3px;border-radius:6px;font:800 9.5px/1 "Public Sans",system-ui,sans-serif;vertical-align:middle;pointer-events:none}
 .dlr.ok{background:#1E7F4F;color:#FFFFFF}
 .dlr.no{background:#E8870A;color:#FFFFFF}
+.dlr.pay{background:#5B4B8A;color:#FFFFFF}
 .jc .l1 .dlr{margin-right:0}
 .jc.nw .dlr{min-width:0;width:6px;height:6px;padding:0;font-size:0}
 /* pre-construction jobs are blue (Mitch, 2026-12-09). A job that needs a quote stays red. */
@@ -793,7 +794,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-09a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-09b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -899,7 +900,7 @@ const S={hashErr:"",screen:"boot",sb:null,user:null,userId:null,me:null,isMaster
   uploads:0,pendingPhotos:[],lastRenderKey:"",tbDateT:0,tbDateV:"",tbDateFocus:false,addrCache:new Map(),phoneWho:"both",gBlockUntil:0,noPlaceId:false,noNotesCol:false,noLenCol:false,noAddonCol:false,menuOpen:false,whoOpen:false,
   noAccessCol:false,siteRows:{},      // access notes per address: the column isn't in the database yet (51) / each client's saved addresses (with their access notes) for the jobs on screen
   noPropCols:false,      // the proposal flag columns (10_proposal_flags.sql) aren't in the database: the Barrier / Baiting buttons and the Proposals to do list stay hidden
-  noPriceTbl:false,priceNoted:false,priceFailNoted:false,usualFail:false,priceChan:null,      // prices (master only): the 08 tables are missing / that was said once / a price load failed and was said / usual prices didn't load / the realtime channel for the two price tables
+  noBillTbl:false,noPriceTbl:false,priceNoted:false,priceFailNoted:false,usualFail:false,priceChan:null,      // prices (master only): the 08 tables are missing / that was said once / a price load failed and was said / usual prices didn't load / the realtime channel for the two price tables
 
   rid:0,barH:0,barPrevView:null};      // rid: counts body redraws (the booking bar's green spots are drawn again after each). barH: room the bar takes at the foot of the screen. barPrevView: the view to go back to when the bar closes (it was switched to Week).
 let SH=null;     // the open job sheet, or null
@@ -1248,7 +1249,8 @@ function priceSnap(job){
 }
 // the prices a job just saved (or loaded) carries in memory
 function setJobPrices(job,price,lines,ok){if(job){job._price=price;job._lines=lines;job._pOk=ok!==false;}}
-function carryPrices(from,to){if(from&&to&&from!==to)setJobPrices(to,from._price==null?null:from._price,from._lines||[],from._pOk!==false);}
+function setJobBill(job,pay,note,ok){if(job){job._pay=pay||"";job._inote=note||"";job._bOk=ok!==false;}}
+function carryPrices(from,to){if(from&&to&&from!==to){setJobPrices(to,from._price==null?null:from._price,from._lines||[],from._pOk!==false);setJobBill(to,from._pay,from._inote,from._bOk!==false);}}
 function svcNames(j){
   if(Array.isArray(j.services)&&j.services.length){
     const a=j.services.map(function(e){return trim(e&&e.type);}).filter(Boolean);
@@ -1451,6 +1453,8 @@ function fillSheet(F,o){
   if(F.contact!=null)vals["f-contact"]=F.contact;
   if(F.cnotes!=null){vals["f-cnotes"]=F.cnotes;SH.cnTouched=true;}      // a typed (or kept) client note; without one the box just mirrors the client's saved notes
   if(S.isMaster){vals["f-date"]=F.date;vals["f-time"]=F.time;vals["f-staff"]=F.staff;}
+  if(F.invnote!=null)vals["f-invnote"]=F.invnote;
+  if(S.isMaster&&F.pay!=null){SH.pay=F.pay;const pr=byId("pay-row");if(pr)pr.innerHTML=payChips();}
   Object.keys(vals).forEach(function(id){if(byId(id))setVal(id,vals[id]);});
   if(S.isMaster&&F.dur>0)setDur(F.dur);      // (the How long list is in 15 minute steps: a length like 80 min is added to it)
   if(S.isMaster){SH.clientId=o.clientId||null;SH.client=o.client?Object.assign({},o.client):null;}
@@ -1752,7 +1756,22 @@ async function loadSiteRows(rows){
 // Fills j._price, j._lines and j._pOk on each job in rows from job_prices: ONE query for the jobs in view (in chunks of 100 ids). A job with no row has no price entered.
 // If the table is missing prices are switched off (noPriceTables). If the answer fails for another reason the jobs are marked j._pOk=false: they show blank prices, and
 // savePrices won't write over what it couldn't read.
-async function attachPrices(rows){
+async function attachPrices(rows){await Promise.all([attachPriceRows(rows),attachBilling(rows)]);}
+// How each job is paid (cash, or free as goodwill) and its invoice note: job_billing (57_job_billing.sql), master only. No row = invoice as normal.
+// If the table is not there yet the two boxes are simply not shown.
+async function attachBilling(rows){
+  rows.forEach(function(j){setJobBill(j,"","",true);});
+  if(!S.isMaster||S.noBillTbl||!rows.length)return;
+  const byJob={},ids=rows.map(function(j){byJob[j.id]=j;return j.id;});
+  try{
+    for(let i=0;i<ids.length;i+=100){
+      const r=await S.sb.from("job_billing").select("job_id,pay,invoice_note").in("job_id",ids.slice(i,i+100));
+      if(r.error){if(missingTable(r.error,"job_billing")){S.noBillTbl=true;return;}throw r.error;}
+      (r.data||[]).forEach(function(x){const j=byJob[x.job_id];if(j)setJobBill(j,x.pay,x.invoice_note,true);});
+    }
+  }catch(e){rows.forEach(function(j){j._bOk=false;});console.warn("Invoice notes did not load.",e);}
+}
+async function attachPriceRows(rows){
   rows.forEach(function(j){setJobPrices(j,null,[],true);});
   if(!S.isMaster||S.noPriceTbl||!rows.length)return;
   const byJob={},ids=rows.map(function(j){byJob[j.id]=j;return j.id;});
@@ -2064,8 +2083,9 @@ function noteMark(j){return (noteOf(j)||accessOf(j)?'<span class="cn" aria-hidde
 /* Has a price been put on this job? Master only (Mitch, 2026-12-09: show it on the week and day views).
    "ok" = priced (a 0 counts, a free visit), "part" = only some services priced, "none" = nothing yet.
    "" = say nothing: a worker, prices not loaded, cancelled, or already invoiced so there is nothing to chase. */
+function payOf(j){return S.isMaster&&j&&j._bOk===true&&j.status!=="cancelled"?(j._pay||""):"";}
 function priceState(j){
-  if(!S.isMaster||S.noPriceTbl||!j||j._pOk!==true||j.status==="cancelled")return "";
+  if(!S.isMaster||S.noPriceTbl||!j||j._pOk!==true||j.status==="cancelled"||payOf(j))return "";
   const sv=loadServices(j),need=sv.filter(function(e){return !needsNoPrice(e.type);});
   if(sv.length&&!need.length)return j._price>0?"ok":"";      // only a callback or to-do: nothing to chase
   let st="none";
@@ -2078,10 +2098,10 @@ function priceState(j){
   if(st==="ok"&&need.length&&!(j._price>0)&&need.every(function(e){return e.type===PRECON&&Number(e.price)===0;}))return "";
   return st!=="ok"&&j.invoiced?"":st;
 }
-function priceMark(j){const st=priceState(j);return st?'<span class="dlr '+(st==="ok"?"ok":"no")+'" aria-hidden="true">'+(st==="ok"?"$":"$?")+'</span>':"";}
-function priceCls(j){const st=priceState(j);return st?(st==="ok"?" haspr":" haspr nopr"):"";}
+function priceMark(j){const p=payOf(j);if(p)return '<span class="dlr pay" aria-hidden="true">'+(p==="cash"?"cash":"free")+'</span>';const st=priceState(j);return st?'<span class="dlr '+(st==="ok"?"ok":"no")+'" aria-hidden="true">'+(st==="ok"?"$":"$?")+'</span>':"";}
+function priceCls(j){if(payOf(j))return " haspr";const st=priceState(j);return st?(st==="ok"?" haspr":" haspr nopr"):"";}
 function preconCls(j){return svcNames(j).indexOf(PRECON)>=0?" precon":"";}
-function priceTip(j){const st=priceState(j);return st==="ok"?"Price is in":st==="part"?"Only some services have a price":st==="none"?"No price yet":"";}
+function priceTip(j){const p=payOf(j);if(p)return p==="cash"?"Cash job":"Free, goodwill";const st=priceState(j);return st==="ok"?"Price is in":st==="part"?"Only some services have a price":st==="none"?"No price yet":"";}
 function oneLine(s,max){const t=String(s==null?"":s).replace(/\s+/g," ").trim();return t.length>max?t.slice(0,max-3)+"...":t;}
 // The small cards (the Unassigned list): time, then the address (or the client's name if there is no address), then the client's name and the services.
 function cardHtml(j,cls,style){
@@ -2106,7 +2126,7 @@ function jobTip(j){
   const s=tmToMin(j.start_time),a=trim(j.address),c=clientNameOf(j)+(trim(j.client&&j.client.contact_name)?" (contact "+trim(j.client.contact_name)+")":""),sv=svcLabel(j,200);      // (svcLabel shows "Other: bird spikes", not just "Other")
   const who=[a,c].filter(Boolean);if(!who.length)who.push(isTodo(j)&&todoTitle(j,200)?todoTitle(j,200):"No address or client name");
   const when=s==null?"No start time":fmtMin(s)+" to "+fmtMin(s+j.duration_min);
-  return who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).concat([priceTip(j)]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
+  return who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).concat([priceTip(j)]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(S.isMaster&&j._inote?". Invoice note: "+oneLine(j._inote,300):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
 }
 // What a timed card has room for (see the .jc CSS), from its height and width in px. Week lanes on a phone are very narrow.
 function cardFit(h,w){
@@ -3424,10 +3444,11 @@ function openSheet(job,defaults){
     address:job?(job.address||""):"",notes:job?(job.notes||""):"",cnotes:c?(c.notes||""):"",
     date:job?job.job_date:defaults.date,
     time:job?(job.start_time?minToHM(tmToMin(job.start_time)):""):(defaults.time||""),
-    dur:job?job.duration_min:60,staff:job?(job.staff_id||""):(defaults.staff||"")
+    dur:job?job.duration_min:60,staff:job?(job.staff_id||""):(defaults.staff||""),
+    invnote:job?(job._inote||""):""
   };
   const svc=loadServices(job);
-  SH={isNew:isNew,job:job?job:null,jobId:job?job.id:null,client:c?Object.assign({},c):null,clientId:job?(job.client_id||null):null,
+  SH={pay:job?(job._pay||""):"",isNew:isNew,job:job?job:null,jobId:job?job.id:null,client:c?Object.assign({},c):null,clientId:job?(job.client_id||null):null,
     init:init,addrTouched:!!(job&&job.address),baseline:"",busy:false,
     recs:{service:null,insp:null},photos:[],sSeq:0,sT:0,acT:0,acSeq:0,acAbort:null,acResults:[],nameResults:[],nameMatch:{},dupDeclined:"",back:false,uploading:false,
     unlinked:null,renameTo:null,pendingN:0,
@@ -3467,6 +3488,19 @@ function sheetSub(){
   if(j.status==="done"&&j.done_at)t+=" "+fmtStamp(j.done_at);
   return t;
 }
+/* ----- how it is paid (master): invoice as normal, cash, or free as goodwill ----- */
+function payChips(){
+  return [["","Invoice"],["cash","Cash"],["free","Free (goodwill)"]].map(function(p){const on=(SH.pay||"")===p[0];
+    return '<button type="button" class="chip'+(on?" on":"")+'" data-sh="pay" data-v="'+p[0]+'" aria-pressed="'+(on?"true":"false")+'">'+p[1]+'</button>';}).join("");
+}
+function setPay(v){
+  const was=SH.pay||"";if(v===was)return;
+  // a job saved as free holds 0 prices: moving it off free blanks them, so it asks for a price again
+  if(was==="free"&&SH.job&&SH.job._pay==="free")SH.svc.forEach(function(e){if(trim(e.price)==="0"&&!needsNoPrice(e.type))e.price="";});
+  SH.pay=v;
+  const row=byId("pay-row");if(row)row.innerHTML=payChips();
+  renderSvcDetails();
+}
 /* ----- services: tick list, then a price and invoice wording box for each ticked one ----- */
 // every service type in sort order, plus any ticked name that isn't a known type (an older job)
 function svcAllNames(){
@@ -3502,7 +3536,7 @@ function renderSvcDetails(){
     const total=SH.svc.filter(function(x){return x.type===e.type;}).length,idx=SH.svc.slice(0,i).filter(function(x){return x.type===e.type;}).length;
     const dupBtns=M?'<div class="btns" style="margin:2px 0 0"><button type="button" class="linkbtn" data-sh="svcdup" data-i="'+i+'">+ Add another '+esc(e.type)+'</button>'+
       (idx>0?'<button type="button" class="linkbtn" data-sh="svcrm" data-i="'+i+'">Remove this one</button>':'')+'</div>':"";
-    const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",showMoney=M&&!(isCb&&trim(e.price)==="")&&!noVisit;
+    const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",showMoney=M&&!(isCb&&trim(e.price)==="")&&!noVisit&&SH.pay!=="free";
     return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(isCb?'<span class="fl2">free, no charge</span>':M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
       (isCb?cbChips(i,e):"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
       (showMoney?'<div class="g2 svpd" style="grid-template-columns:.65fr 1fr 1fr"><div class="fld"><label class="fl" for="sv-q-'+i+'">Qty</label>'+
@@ -3524,6 +3558,11 @@ function updateSvcMeta(){
   if(!SH)return;
   if(!S.isMaster){updateMoreRow();return;}      // a worker has no prices: nothing to count or show
   const off=S.noPriceTbl,lock=pricesLocked();      // lock: no price can be typed in (the 08 tables are missing, or this job's prices didn't load), so nothing is "to fill" either
+  if(SH.pay==="free"){      // goodwill: nothing to price
+    SH.svc.forEach(function(e,i){const pf=byId("sv-pf-"+i);if(pf)pf.hidden=true;});
+    updateMoreRow();const tf=byId("sv-total");if(tf){tf.className="hint";tf.textContent="Free job (goodwill). Nothing to bill.";}
+    return;
+  }
   let blank=0,sum=0,less=0,any=false;      // sum and less in whole cents: the net total, and the discounts taken off it
   SH.svc.forEach(function(e,i){
     const isBlank=trim(e.price)==="",c=lineCalc(e.price,e.discount,e.qty);
@@ -3556,6 +3595,7 @@ function updateSvcMeta(){
   const parts=[];
   if(any)parts.push("Total (ex GST): "+money(sum/100)+(less?" (less "+money(less/100)+" discount)":""));
   if(blank)parts.push("Price to fill"+(blank>1?" on "+blank+" services":""));
+  if(SH.pay==="cash")parts.push("Cash, no invoice");
   t.className="hint"+(blank?" new":"");
   t.textContent=parts.join(" · ");
 }
@@ -3707,6 +3747,12 @@ function sheetHtml(){
       '<div class="fld"><div class="fl">Who</div><div class="ro">'+esc(who?who.name:"Unassigned")+'</div></div></div>';
   }
   h+='<div class="fld"><label class="fl" for="f-notes">Notes</label><textarea class="inp" id="f-notes" placeholder="Anything to remember about this job">'+esc(I.notes)+'</textarea></div>';
+  // master only: how this one is paid, and anything to know when invoicing it (job_billing)
+  if(M&&!S.noBillTbl&&!(SH.job&&SH.job._bOk===false)){
+    h+='<div class="fld"><div class="fl" id="pay-lbl">How it is paid</div><div class="cbk" id="pay-row" role="group" aria-labelledby="pay-lbl">'+payChips()+'</div></div>'+
+      '<div class="fld"><label class="fl" for="f-invnote">Invoice note <span class="fl2">Claude reads this when invoicing</span></label>'+
+      '<textarea class="inp cnta" id="f-invnote" placeholder="e.g. Bill this to someone else, not the client">'+esc(I.invnote)+'</textarea></div>';
+  }
   // master only: tick once the invoice is done (saved on the job as jobs.invoiced, shown as a small "inv" mark on the cards)
   if(M&&!SH.isNew)h+='<label class="svrow'+(SH.job&&SH.job.invoiced?" on":"")+'" style="margin:6px 0 10px"><input type="checkbox" id="f-inv"'+(SH.job&&SH.job.invoiced?" checked":"")+'><span>Already invoiced</span></label>';
   // paperwork
@@ -3925,7 +3971,10 @@ function readForm(){
     contact:byId("f-contact")?trim(val("f-contact")):null,      // null = no contact box on this sheet (a worker's): leave the saved one alone
     phone:trim(val("f-phone")),email:trim(val("f-email")),street:trim(val("f-street")),suburb:trim(val("f-suburb")),
     state:trim(val("f-state")),postcode:trim(val("f-postcode")),address:trim(val("f-addr")),
-    services:SH.svc.map(function(e){return {type:e.type,description:e.description,price:trim(e.price),discount:M?trim(e.discount):"",qty:M&&trim(e.qty)?trim(e.qty):"1"};}),
+    services:SH.svc.map(function(e){const fr=M&&SH.pay==="free"&&!needsNoPrice(e.type)&&!pricesLocked();      // free: every price saves as 0
+      return {type:e.type,description:e.description,price:fr?"0":trim(e.price),discount:M&&!fr?trim(e.discount):"",qty:M&&trim(e.qty)?trim(e.qty):"1"};}),
+    pay:byId("pay-row")?(SH.pay||""):null,      // null = no paid-by or invoice note boxes on this sheet: leave what is saved alone
+    invnote:byId("f-invnote")?String(val("f-invnote")||"").replace(/\r\n/g,"\n"):null,
     invoiced:M?!!(byId("f-inv")&&byId("f-inv").checked):!!(SH.job&&SH.job.invoiced),
     notes:String(val("f-notes")||"").replace(/\r\n/g,"\n"),
     cnotes:byId("f-cnotes")?String(val("f-cnotes")||"").replace(/\r\n/g,"\n"):null,      // null = no notes box on this sheet (the booking bar, or the database has no clients.notes yet)
@@ -5234,13 +5283,13 @@ async function saveSheet(extra,opts){
       row=r.data[0];
     }
     if(row){
-      if(S.isMaster){if(sh.job)carryPrices(sh.job,row);else setJobPrices(row,null,[],true);}      // the row that comes back has no prices in it: it keeps the ones the old copy had (savePrices brings them up to date next)
+      if(S.isMaster){if(sh.job)carryPrices(sh.job,row);else{setJobPrices(row,null,[],true);setJobBill(row,"","",true);}}      // the row that comes back has no prices in it: it keeps the ones the old copy had (savePrices brings them up to date next)
       sh.job=row;if(row.client)sh.client=Object.assign({},row.client);
     }
     else if(sh.job&&sh.client){sh.job.client=Object.assign({},sh.job.client||{},sh.client);}
     // Master only: the job is saved, now its prices (job_prices). If that fails the job stays saved, the calendar shows it, and the sheet stays open and says so.
     let priceErr=null;
-    if(S.isMaster&&sh.job){try{await savePrices(sh,f,pOld);}catch(e){priceErr=e;}}
+    if(S.isMaster&&sh.job){try{await savePrices(sh,f,pOld);await saveBilling(sh,f);}catch(e){priceErr=e;}}
     if(sh.job)upsertLocal(sh.job);       // the calendar shows what was written, whether or not this sheet is still open
     if(priceErr){
       // The booking bar: the job IS booked, so a price that didn't save is a warning, not a failed save. (A failed save would put Who, the day and the time back, and the next
@@ -5327,6 +5376,24 @@ async function savePrices(sh,f,old){
   }
   if(!empty&&(!r.data||!r.data.length))throw plainErr("The job saved, but its prices didn't. Tap Save to try again.");
   setJobPrices(job,empty?null:np.price,empty?[]:np.lines,true);
+}
+// Master only: paid-by and invoice note, written only when changed. Neither = no row.
+async function saveBilling(sh,f){
+  if(!S.isMaster||S.noBillTbl||f.pay==null)return;
+  const job=sh.job;if(!job||!job.id||job._bOk===false)return;
+  const pay=f.pay||"",note=String(f.invnote||"").trim();
+  if(pay===(job._pay||"")&&note===(job._inote||""))return;
+  let r;
+  try{
+    r=(!pay&&!note)?await S.sb.from("job_billing").delete().eq("job_id",job.id).select("job_id")
+      :await S.sb.from("job_billing").upsert({job_id:job.id,pay:pay||null,invoice_note:note||null},{onConflict:"job_id"}).select("job_id");
+  }catch(e){r={error:e};}
+  if(r.error){
+    if(missingTable(r.error,"job_billing")){S.noBillTbl=true;throw plainErr("The job saved, but cash/free and the invoice note need the 57 database update first.");}
+    throw plainErr("The job saved, but the invoice note didn't. "+friendly(r.error)+" Tap Save to try again.");
+  }
+  if((pay||note)&&(!r.data||!r.data.length))throw plainErr("The job saved, but the invoice note didn't. Tap Save to try again.");
+  setJobBill(job,pay,note,true);
 }
 function refreshSheetHead(){
   const t=byId("sh-title"),s=byId("sh-sub");
@@ -6560,6 +6627,7 @@ function handleSheetAction(a,e){
       SH.svcTouched=true;renderSvcDetails();if(SH.quick)quickRenderSvc();
     }
   }
+  else if(k==="pay"){if(S.isMaster)setPay(a.getAttribute("data-v")||"");}
   else if(k==="cbwhat"){
     const e=SH.svc[+a.getAttribute("data-i")],w=a.getAttribute("data-w");
     if(e&&e.type===CALLBACK){
