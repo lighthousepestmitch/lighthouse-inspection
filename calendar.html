@@ -309,7 +309,7 @@ body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:non
 .wkline{flex-direction:column;align-items:stretch;gap:8px}
 .wkline .gridwrap{flex:none;width:100%}
 .grid.wk{min-width:0}      /* the week fits the width of the screen: no sideways scrolling */
-.wk .wrow{display:grid;grid-template-columns:var(--gut) repeat(var(--n),minmax(0,1fr))}
+.wk .wrow{display:grid;grid-template-columns:var(--gut) var(--cols,repeat(var(--n),minmax(0,1fr)))}
 .wdh{border-left:1px solid var(--line);padding:3px 5px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;min-width:0;cursor:pointer;line-height:1.25;min-height:36px;color:inherit}
 .wdh:hover{background:var(--surface2)}
 .wdh b{font-size:13.5px;white-space:nowrap}
@@ -340,6 +340,25 @@ body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:non
 .pb span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
 .wday .pb{font-size:11px;padding:2px 4px;border-radius:4px}
 .wlh.pgap{flex:.62 1 0;cursor:default;border-top-color:var(--line2)}
+/* Week view, readable (Mitch, 2026-12-08: see the address and what he's doing). Computer and iPad only, a phone is unchanged: taller hours (PPM_WEEK), the Plan column
+   is a slim strip with sideways words, an empty weekend day shrinks (--cols in weekHtml), and cards wrap the address and put the job straight under it. */
+@media(min-width:720px){
+  .wday .pcol,.wlh.pgap{flex:0 0 24px}
+  .wlh.pgap .lt,.wdl.slim .lt{visibility:hidden}
+  .wday .pb{left:1px;right:1px;padding:4px 0;display:flex;justify-content:center;align-items:flex-start}
+  .wday .pb span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-height:100%;font-size:11.5px;line-height:1.1}
+  .wk .jc:not(.nw):not(.tiny){line-height:1.16}
+  .wk .jc:not(.nw):not(.tiny) .l1{font-size:10.5px;line-height:1.1}
+  .wk .jc:not(.nw) .nm{font-size:12px}
+  .wk .jc:not(.nw) .ds{font-size:11.5px}
+  .wk .jc.mid:not(.nw) .nm,.wk .jc.full:not(.nw) .nm,.wk .jc.mid:not(.nw) .ds .sv,.wk .jc.full:not(.nw) .ds .sv{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word}
+  .wk .jc.mid:not(.nw) .ds,.wk .jc.full:not(.nw) .ds{display:flex;flex-direction:column;white-space:normal}
+  .wk .jc:not(.nw) .ds .sv{order:-1;color:var(--ink);font-weight:600;flex:0 0 auto}
+  .wk .jc:not(.nw) .ds .cl{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto}
+  .wk .jc:not(.nw) .ds .sep{display:none}
+  .wk .jc.hp:not(.nw) .ds .sv{color:var(--propOn)}
+  .wk .jc.sv1:not(.nw) .ds .sv{-webkit-line-clamp:1}
+}
 .wnr .gut,.dnrow .gut{background:var(--surface2);color:var(--ink2);font-size:10.5px;line-height:1.1;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px}
 .wnc{border-left:1px solid var(--line);min-width:0;background:var(--surface2);display:flex}
 .mnote{display:block;flex:1;width:100%;text-align:left;font:inherit;font-size:11px;line-height:1.25;padding:3px 5px;border:0;background:transparent;color:var(--ink2);cursor:pointer;min-height:22px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:pre-line;overflow-wrap:anywhere}
@@ -738,11 +757,12 @@ body.isdrag .tray.barok,body.isresize .tray.barok{outline:none}
 /* ---------- settings ---------- */
 const WORK_START=6*60, WORK_END=17*60;   // the day and week grids always show 6am to 5pm, and grow (to the hour) to take in any job outside that
 const PPM_FLOOR=0.6, PPM_MAX=3;          // pixels per minute: fitted to the screen (fitPpm), but never under 0.6 so a 30 min job can still be tapped
+const PPM_WEEK=1.3;            // the week on a computer or iPad: never squashed under this, so a 1 hour job has room for the address and the job (it scrolls instead)
 const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open: there the whole 7am to 5pm day fits above it on a computer, and a green spot is what gets tapped
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-08b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-08c";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -1940,7 +1960,7 @@ function fitPpm(gw){
   const bar=Math.max(0,gw.offsetHeight-gw.clientHeight-2);      // a sideways scroll bar (lots of people on a small screen)
   const span=Math.max(60,S.grid.ge-S.grid.gs);
   const room=viewH()-top-hh-bar-2-gapUnderGrid(gw);
-  return Math.max(barTakesRoom()?PPM_FLOOR_BAR:PPM_FLOOR,Math.min(PPM_MAX,Math.floor(room/span*1000)/1000));
+  return Math.max(barTakesRoom()?PPM_FLOOR_BAR:(S.view==="week"&&!isNarrow())?PPM_WEEK:PPM_FLOOR,Math.min(PPM_MAX,Math.floor(room/span*1000)/1000));
 }
 function sizeGrid(gw){
   const top=gw.getBoundingClientRect().top+(window.pageYOffset||0);
@@ -1960,6 +1980,11 @@ function workScroll(){
     const jobs=visibleJobs().filter(function(j){return j.job_date===S.date&&tmToMin(j.start_time)!=null;});
     if(S.date===todayYmd()){const n=new Date();t=n.getHours()*60+n.getMinutes()-60;}
     else if(jobs.length){t=Math.min.apply(null,jobs.map(function(j){return tmToMin(j.start_time);}))-30;}
+  }else if(!isNarrow()){
+    // the week on a big screen is taller than its frame (PPM_WEEK): start at the first job of the week (8am at the latest), so it reads from the morning
+    const days=weekDays();
+    const first=Math.min.apply(null,[8*60].concat(visibleJobs().concat(penOpen()).filter(function(j){return days.indexOf(j.job_date)>=0&&tmToMin(j.start_time)!=null;}).map(function(j){return tmToMin(j.start_time);})));
+    t=Math.floor(first/60)*60-6;
   }else{
     const ws=weekStart(S.date),td=todayYmd();
     if(td>=ws&&td<=addDays(ws,6)){const n=new Date();t=n.getHours()*60+n.getMinutes()-60;}
@@ -2023,14 +2048,21 @@ function cardFit(h,w){
 function gridCardHtml(j,s,dur,fit,style,w){
   const nw=/\bnw\b/.test(fit),xn=/\bxn\b/.test(fit),done=j.status==="done",tip=jobTip(j);
   w=+w||150;
-  const cl=subLine(j),sv=svcLabel(j,34);
-  const main=nw?mainTight(j,xn):mainLine(j,fitChars(w));
+  const wk=S.view==="week"&&!isNarrow();      // the week cards wrap onto two lines (see the CSS)
+  const cl=subLine(j),sv=wk?svcLabel(j,200).replace(/General Pest Treatment/g,"General pest").replace(/Termite Inspection/g,"Termite insp.").replace(/Pre-Purchase Inspection/g,"Pre-purchase"):svcLabel(j,34);
+  const main=nw?mainTight(j,xn):mainLine(j,wk?fitChars(w)*2-4:fitChars(w));
   const pr=propOf(j),pc=hasProp(j)?(pr.b&&pr.t?" pt2":" pt1"):"";
-  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+pc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+style+'">'+
+  let clOn=!!cl,svOn=!!sv,sv1="";
+  if(wk&&!nw){
+    const per=Math.max(8,Math.floor((w-14)/6.4)),room=Math.floor((Math.max(dur*S.grid.ppm-2,16)-15)/13.8);      // letters to a line, and lines under the time
+    const left=room-(main.length>per?2:1),svl=left<1?0:(left>1&&sv.length>per)?2:1;
+    svOn=svOn&&svl>0;clOn=clOn&&left-(svOn?svl:0)>=1;if(svl===1)sv1=" sv1";
+  }
+  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+pc+sv1+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+style+'">'+
     (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+
     '<div class="l1"><span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
     '<div class="nm">'+esc(main)+'</div>'+
-    ((cl||sv)&&!nw?'<div class="ds">'+(cl?'<span class="cl">'+esc(cl)+'</span>':"")+(cl&&sv?'<span class="sep"> · </span>':"")+(sv?'<span class="sv">'+esc(sv)+'</span>':"")+'</div>':"")+
+    ((clOn||svOn)&&!nw?'<div class="ds">'+(clOn?'<span class="cl">'+esc(cl)+'</span>':"")+(clOn&&svOn?'<span class="sep"> · </span>':"")+(svOn?'<span class="sv">'+esc(sv)+'</span>':"")+'</div>':"")+
     (S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
 }
 // a job as a small chip (no start time yet, and the week's Unassigned row). pre = a grey bit in front (the day and time), label = instead of the job's address (or its client's name),
@@ -2420,9 +2452,15 @@ function weekHtml(){
   const g=gridSpan(onGrid.concat(penPlacedIn(inWk,colIds)));g.ppm=S.ppm;S.grid=g;
   const hpx=(g.ge-g.gs)*g.ppm,hr=60*g.ppm,today=todayYmd();
   const plan=showPlan(),maybe=showMaybe();
-  const dayW=gridWidth()/days.length,laneW=dayW/Math.max(1,people.length+(plan?0.62:0)),many=people.length>1;
+  const big=!isNarrow();
+  const slim=days.map(function(d){      // a Saturday or Sunday with nothing in it only gets a sliver
+    const w=parseYmd(d).getDay(),one={};one[d]=true;
+    return big&&(w===0||w===6)&&!onGrid.some(function(j){return j.job_date===d;})&&!penPlacedIn(one,colIds).length&&!(S.notes&&S.notes[d]);
+  });
+  const slimN=slim.filter(Boolean).length;
+  const dayW=(gridWidth()-slimN*64)/Math.max(1,days.length-slimN),laneW=(dayW-(plan&&big?24:0))/Math.max(1,people.length+(plan&&!big?0.62:0)),many=people.length>1;
   let head='<div class="gut"></div>',strip='<div class="gut" title="Jobs with a person but no start time. Drag one onto a time to set it.">No time</div>',body="";
-  days.forEach(function(d){
+  days.forEach(function(d,di){
     const dd=parseYmd(d),mine=onGrid.filter(function(j){return j.job_date===d;});
     // on a phone with everyone shown the lanes are too narrow for figures, so the header says it per person (a dot in their colour, then "5·7h"); CSS swaps it for the day's total
     let pt="";
@@ -2432,7 +2470,7 @@ function weekHtml(){
     });
     head+='<button type="button" class="wdh'+(d===today?" today":"")+(pt?" hasp":"")+'" data-act="godate" data-date="'+esc(d)+'" aria-label="Open '+esc(niceDate(d))+'">'+
       '<b>'+DOW[dd.getDay()]+" "+dd.getDate()+'</b>'+totHtml(mine,dayW<80?2:dayW<150?1:0,"")+(pt?'<span class="ptot">'+pt+'</span>':"")+'</button>';
-    strip+='<div class="wdl">';body+='<div class="wday'+(d===today?" today":"")+'">';
+    strip+='<div class="wdl'+(slim[di]?" slim":"")+'">';body+='<div class="wday'+(d===today?" today":"")+'">';
     if(plan){strip+='<div class="wlh pgap" title="Your weekly plan (read only)"><div class="lt">Plan</div></div>';body+=planColHtml(d,g);}      // the plan lane sits at the left of each day (Mitch, 2026-10-30)
     people.forEach(function(c){
       const lane=mine.filter(function(j){return j.staff_id===c.id;}),col=safeColour(c.colour);
@@ -2446,7 +2484,7 @@ function weekHtml(){
   });
   let mrow="";
   if(maybe)mrow='<div class="wrow wnr"><div class="gut" title="Jobs that might happen: tap a day to add a note">Maybe</div>'+days.map(function(d){return '<div class="wnc">'+maybeHtml(d)+'</div>';}).join("")+'</div>';
-  return '<div class="dayline wkline">'+weekTrayHtml(tray,penLoose(inWk,solo))+'<div class="gridwrap" id="gw"><div class="grid wk" style="--n:'+days.length+'">'+
+  return '<div class="dayline wkline">'+weekTrayHtml(tray,penLoose(inWk,solo))+'<div class="gridwrap" id="gw"><div class="grid wk" style="--n:'+days.length+';--cols:'+slim.map(function(x){return x?"64px":"minmax(0,1fr)";}).join(" ")+'">'+
     '<div class="gtop"><div class="wrow">'+head+'</div>'+mrow+'<div class="wrow wln'+(onGrid.some(function(j){return !isTimed(j);})?"":" thin")+'">'+strip+'</div></div>'+
     '<div class="wrow gb">'+gutHtml(g,hpx)+body+'</div></div></div></div>';
 }
