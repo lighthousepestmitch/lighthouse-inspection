@@ -963,6 +963,10 @@ function buildDetails(){
       <div class="field"><label>Occupancy status</label>
         <select data-c="occupancy">${opts(["","Occupied and fully furnished","Occupied and partly furnished","Occupied and unfurnished","Unoccupied but fully furnished","Unoccupied but partly furnished","Unoccupied and unfurnished","Other"],c.occupancy)}</select>
         <input class="otherline" data-c="occupancyOther" placeholder="Type the other occupancy status" value="${escv(c.occupancyOther)}" style="margin-top:8px;display:${c.occupancy==='Other'?'block':'none'}"></div>
+      <div class="field"><label class="notelabel"><span>Weather at the inspection</span>
+        <button class="mic" type="button" data-wx><svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1 .5 9H7Z"/></svg>Get weather</button></label>
+        <input data-c="weather" autocomplete="off" placeholder="Fills in by itself, or type it" value="${escv(c.weather)}">
+        <div class="fhint" id="wx-hint" style="display:none"></div></div>
       <div class="field"><label>Inspector</label>
         <select data-c="inspector">${opts(["","Mitch","Andrew","Other"],c.inspector)}</select>
         <input class="otherline" data-c="inspectorOther" placeholder="Inspector's name" value="${escv(c.inspectorOther)}" style="margin-top:8px;display:${c.inspector==='Other'?'block':'none'}"></div>
@@ -1330,7 +1334,7 @@ function render(){
   main.appendChild(buildTypeBlock());
   main.appendChild(buildQuickGrid());
   main.appendChild(buildSection(COVER,true));
-  main.appendChild(buildDetails());
+  main.appendChild(buildDetails());setTimeout(maybeWx,500);
   attachClientLookup();
   main.appendChild(buildTestsBlock());
   main.appendChild(buildScopeBlock());
@@ -1498,6 +1502,8 @@ main.addEventListener("click",e=>{
   if(sqp){startPhoto("SUBQ::"+sqp.dataset.subqphoto);return}
   const loc=e.target.closest("[data-locate]");
   if(loc){getLocation(loc);return}
+  const wxb=e.target.closest("[data-wx]");
+  if(wxb){getWeather(wxb,false);return}
   const comp=e.target.closest("[data-compass]");
   if(comp){getHeading(comp);return}
   const yn=e.target.closest("[data-yn]");
@@ -1596,6 +1602,7 @@ main.addEventListener("change",e=>{
   if(e.target.matches("[data-sectone]")){const code=e.target.closest(".block").id.slice(2);sec(code).tone=e.target.value;scheduleSave();return}
   if(e.target.dataset.c!==undefined){STATE.customer[e.target.dataset.c]=e.target.value;
     if(e.target.dataset.c==="inspector"){try{localStorage.setItem("lpc_inspector",e.target.value);}catch(err){}}
+    if(e.target.dataset.c==="suburb"||e.target.dataset.c==="date"){setTimeout(maybeWx,100);}
     if(e.target.tagName==="SELECT"){const key=e.target.dataset.c;const ol=e.target.parentElement.querySelector('[data-c="'+key+'Other"]');
       if(ol){const on=e.target.value==="Other";ol.style.display=on?"block":"none";if(!on){ol.value="";STATE.customer[key+"Other"]="";}else{ol.focus();}}}
     scheduleSave()}
@@ -1700,6 +1707,66 @@ document.getElementById("fileInput").addEventListener("change",onFiles);
 document.getElementById("cameraInput").addEventListener("change",onFiles);
 
 /* ---------- location (GPS) ---------- */
+/* ---------- weather at the inspection (Mitch, 10 Dec 2026: weather only, no start/finish time) ----------
+   Same free weather service and same wording as the Service Records page: "25°C, light breeze (10 km/h) from the N, drizzle, no rain".
+   It only gives the weather right now, so it fills in only for a report dated today. Where from: the saved location (Locate or a picked address),
+   else, on the Get weather button, the phone's own location, else the suburb. Edit it by hand any time. Saved as customer.weather, which the
+   report builder prints under "Prevailing weather conditions at the time of inspection". */
+const WX_COMPASS=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+function wxBeaufort(k){k=Number(k)||0;return k<1?"calm":k<6?"light air":k<12?"light breeze":k<20?"gentle breeze":k<29?"moderate breeze":k<39?"fresh breeze":"strong wind";}
+function wxCond(c){if(c===0)return "clear";if(c===1)return "mostly clear";if(c===2)return "partly cloudy";if(c===3)return "overcast";if(c===45||c===48)return "foggy";if(c>=51&&c<=57)return "drizzle";if(c>=61&&c<=67)return "rain";if(c>=71&&c<=77)return "snow";if(c>=80&&c<=82)return "showers";if(c>=95)return "thunderstorms";return "";}
+function wxLine(cur){
+  const p=[];
+  if(cur.temperature_2m!=null)p.push(Math.round(cur.temperature_2m)+"°C");
+  const k=cur.wind_speed_10m;
+  if(k!=null){const bf=wxBeaufort(k),dir=cur.wind_direction_10m==null?"":WX_COMPASS[Math.round((((cur.wind_direction_10m%360)+360)%360)/22.5)%16];
+    p.push(bf+" ("+Math.round(k)+" km/h)"+(dir&&bf!=="calm"?" from the "+dir:""));}
+  const cd=wxCond(cur.weather_code);if(cd)p.push(cd);
+  if(cur.precipitation!=null)p.push(cur.precipitation>0?"rain "+cur.precipitation+" mm":"no rain");
+  return p.join(", ");
+}
+function wxIsToday(){const d=(STATE.customer.date||"").trim();if(!d)return true;const t=Date.parse(d);return isNaN(t)?true:new Date(t).toDateString()===new Date().toDateString();}
+let wxBusy=false,wxFailAt=0;
+async function getWeather(btn,auto){
+  if(wxBusy||!STATE||!STATE.customer)return;
+  const id=STATE.id,c=STATE.customer,hint=document.getElementById("wx-hint");
+  const say=t=>{const h=document.getElementById("wx-hint");if(h){h.style.display=t?"block":"none";h.textContent=t||"";}};
+  if(!wxIsToday()){say("This report is dated "+c.date+". The weather service only gives the weather right now, so type the weather for that day.");if(!auto)toast("Type the weather for that day");return}
+  if(auto&&((c.weather||"").trim()||Date.now()-wxFailAt<60000))return;
+  wxBusy=true;if(btn)btn.classList.add("rec");
+  try{
+    let lat=null,lon=null;
+    const g=c.geo;if(g&&g.lat!=null&&g.lng!=null){lat=g.lat;lon=g.lng;}
+    if(lat==null&&!auto&&navigator.geolocation){
+      const p=await new Promise(res=>{try{navigator.geolocation.getCurrentPosition(x=>res(x.coords),()=>res(null),{timeout:8000,maximumAge:600000});}catch(e){res(null);}});
+      if(p){lat=+p.latitude.toFixed(4);lon=+p.longitude.toFixed(4);}
+    }
+    if(lat==null&&(c.suburb||"").trim()){
+      say("Getting the weather…");
+      const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(c.suburb.trim())+"&count=1&country_code=AU");
+      if(r.ok){const j=await r.json(),x=j.results&&j.results[0];if(x){lat=x.latitude;lon=x.longitude;}}
+    }
+    if(STATE.id!==id)return;
+    if(lat==null){if(!auto){say("Couldn't work out where you are. Type the weather instead.");toast("Couldn't get the weather");}return}
+    say("Getting the weather…");
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,weather_code&wind_speed_unit=kmh&timezone=Australia%2FSydney");
+    if(!r.ok)throw new Error("bad");
+    const j=await r.json(),txt=wxLine(j.current||{});
+    if(!txt)throw new Error("empty");
+    if(STATE.id!==id||(auto&&(STATE.customer.weather||"").trim()))return;       // changed job, or he typed one while we waited
+    STATE.customer.weather=txt;
+    const inp=document.querySelector('[data-c="weather"]');if(inp)inp.value=txt;
+    say("Filled in from the weather service. Edit it if it's wrong.");
+    scheduleSave();if(!auto)toast("Weather added");
+  }catch(e){
+    wxFailAt=Date.now();
+    say("No signal for the weather yet. Tap Get weather once you have signal, or type it.");
+    if(!auto)toast("Couldn't get the weather");
+  }finally{wxBusy=false;if(btn)btn.classList.remove("rec");}
+}
+function maybeWx(){try{getWeather(null,true);}catch(e){}}
+window.addEventListener("online",maybeWx);
+
 function getLocation(btn){
   if(!navigator.geolocation){toast("Location isn't available here");return}
   btn.classList.add("rec");toast("Getting location…");
@@ -1793,7 +1860,7 @@ function applyAddr(d){
   c.state=STATE_ABBR[a.state]||a.state||c.state||"";
   c.postcode=a.postcode||c.postcode||"";
   if(d.lat&&d.lon)c.geo=Object.assign({},c.geo||{},{lat:+(+d.lat).toFixed(6),lng:+(+d.lon).toFixed(6)});
-  setDetailFieldValues();scheduleSave();
+  setDetailFieldValues();scheduleSave();maybeWx();
 }
 function pickAddr(i){const r=acResults[i];if(!r)return;applyAddr(r);hideAC();toast("Address filled");}
 async function reverseGeo(lat,lng){
@@ -2397,7 +2464,7 @@ function buildReview(){
     :`<div class="rvcard has"><div class="rvh2">Everything is filled in</div><div class="rvsub" style="margin:0">Read it through, tidy any wording, then tap Send.</div></div>`;
   h+=`<div class="rvcard"><div class="rvh2">${pp?"Pre-purchase timber pest inspection":"Regular timber pest inspection"}</div>
     <div class="rvsub">${escv([c.streetno,c.address].filter(Boolean).join(" ")||"(no address yet)")}${c.suburb?", "+escv(c.suburb):""}</div>
-    <dl class="rvtable">${rvRow("Client",c.client)}${rvRow("Phone",c.phone)}${rvRow("Email",c.email)}${rvRow("Suburb / state / postcode",[c.suburb,c.state,c.postcode].filter(Boolean).join(" "))}${rvRow("Report date",c.date)}${rvRow("Building type",pickOther(c,"btype"))}${rvRow("Storeys",pickOther(c,"storeys"))}${rvRow("Floor",pickOther(c,"floor"))}${rvRow("Walls",pickOther(c,"wall"))}${rvRow("Roof",pickOther(c,"roof"))}${rvRow("Other timber elements",c.othertimber)}${rvRow("Occupancy",pickOther(c,"occupancy"))}${rvRow("Orientation",c.orientation)}${rvRow("Scope",c.scope||(pp?PP_SCOPE:""))}${rvRow("Additional tests",[c.addtests,c.addtestsnote].filter(Boolean).join(" · "))}</dl></div>`;
+    <dl class="rvtable">${rvRow("Client",c.client)}${rvRow("Phone",c.phone)}${rvRow("Email",c.email)}${rvRow("Suburb / state / postcode",[c.suburb,c.state,c.postcode].filter(Boolean).join(" "))}${rvRow("Report date",c.date)}${rvRow("Building type",pickOther(c,"btype"))}${rvRow("Storeys",pickOther(c,"storeys"))}${rvRow("Floor",pickOther(c,"floor"))}${rvRow("Walls",pickOther(c,"wall"))}${rvRow("Roof",pickOther(c,"roof"))}${rvRow("Other timber elements",c.othertimber)}${rvRow("Occupancy",pickOther(c,"occupancy"))}${rvRow("Orientation",c.orientation)}${rvRow("Weather",c.weather)}${rvRow("Scope",c.scope||(pp?PP_SCOPE:""))}${rvRow("Additional tests",[c.addtests,c.addtestsnote].filter(Boolean).join(" · "))}</dl></div>`;
   const cv=STATE.sections.COVER||{};
   if((cv.photos||[]).length||vtxt(cv.note))h+=`<div class="rvcard has"><div class="rvhead"><span class="name">Cover shots</span></div>${vtxt(cv.note)?`<div class="rvraw">${escv(cv.note)}</div>`:""}${rvPhotos(cv.photos)}</div>`;
   ITEMS.forEach(it=>{h+=rvSection(it);if(it.code==="8.1")h+=rvStmp();});
