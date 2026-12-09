@@ -299,7 +299,7 @@ function renderReport(){
   if(c.notes)h+='<p class="pre"><b>Notes</b><br>'+esc(c.notes)+'</p>';
   h+='<p style="margin-top:10px">Next check around '+dt(addDays(c.check_date,EVERY)).toLocaleDateString("en-AU",{month:"long",year:"numeric"})+'.</p>'+
     '<p class="sub" style="margin-top:12px">This covers the bait stations only, not a full termite inspection.</p>'+
-    '<p class="sub" style="margin-top:12px">Lighthouse Pest Control · (02) 6685 6061 · mitch@lighthousepest.com.au · lighthousepest.com.au</p></div>'+
+    '<p class="sub" style="margin-top:12px">Lighthouse Pest Control · 0432 181 689 · mitch@lighthousepest.com.au · lighthousepest.com.au</p></div>'+
     '<div class="acts grow noprint"><button class="btn pri" data-a="print">Share or save PDF</button></div></div>';
   $("app").innerHTML=h;
   document.title="Bait check "+street(s.address)+" "+fdate(c.check_date).replace(/\//g,"-");
