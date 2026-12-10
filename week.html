@@ -45,6 +45,12 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .dvn small{flex:1;min-width:0;color:var(--ink2);font-size:.74rem;white-space:nowrap;overflow:hidden}
 .dvn .add{flex:none;width:42px;min-height:40px;font-size:1.4rem;font-weight:700;color:var(--deep)}
 .dvu{margin-top:4px;align-items:start}
+.dvsn{display:grid;grid-template-columns:30px repeat(var(--n),minmax(0,1fr));column-gap:4px;margin-top:4px;align-items:start}
+.sncell{padding:6px 8px;border-radius:10px;background:var(--noteBg,#FFF3C2);color:var(--noteInk,#5E4400);border:1px solid var(--noteLine,#E2C35B);font-size:.84rem;font-weight:600;line-height:1.3;white-space:pre-wrap;word-break:break-word}
+.sncell small{display:block;font-size:.66rem;font-weight:800;text-transform:uppercase;margin-top:2px;color:var(--over,#A23C29)}
+.sncell small.ok{color:var(--ok,#276B59)}
+.wgh button{position:relative}
+.wgh .snd{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#F2C230;box-shadow:0 0 0 1.5px #14201E}
 .dvu>.nt{margin:0;align-content:flex-start}
 .dvu>.nt button{min-height:36px;border-radius:10px}
 .dvg{position:relative;margin-top:6px}
@@ -173,7 +179,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-08a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-10a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -433,6 +439,9 @@ async function loadWeeks(force){
     S.sb.from("jobs").select(JOB_COLS).gte("job_date",from).lte("job_date",to).neq("status","cancelled").order("job_date").order("start_time"),
     S.sb.from("pencilled").select("*").eq("status","open").order("job_date")]);
   if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
+  var sn=null;      // the notes at the top of a day (59_staff_day_notes.sql): Mitch's own ("Dr 12.15") and the ones he left Andrew. Written on the Job Calendar, only shown here.
+  try{var q=await S.sb.from("staff_day_notes").select("note_date,staff_id,body,seen_at").gte("note_date",from).lte("note_date",to);if(!q.error)sn=q.data||[];}catch(e){}
+  S.sn=sn;
   S.jobs=r[0].data||[];S.pen=r[1].data||[];S.from=from;S.to=to;S.loaded=true;S.err="";if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);
 }
 async function reload(force){
@@ -574,6 +583,7 @@ function dayRange(d,ppl,nowMin){
   if(d===today()&&nowMin>=5*60&&nowMin<=20*60){a=Math.min(a,nowMin);b=Math.max(b,nowMin+15);}
   return [Math.floor(a/60)*60,Math.min(24*60,Math.ceil(b/60)*60)];
 }
+function snFor(d,id){if(!S.sn)return null;for(var i=0;i<S.sn.length;i++){var n=S.sn[i];if(String(n.note_date).slice(0,10)===d&&n.staff_id===id&&n.body)return n;}return null;}
 function dayViewHtml(d,ppl,nowMin){
   var r=dayRange(d,ppl,nowMin),ds=r[0],de=r[1],H=Math.round((de-ds)*PPM_DAY),wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,past=d<today();
   var h='<div class="dv" style="--n:'+ppl.length+'"><div class="dvh"><span></span>';
@@ -582,6 +592,12 @@ function dayViewHtml(d,ppl,nowMin){
     h+='<div class="dvn" style="--sc:'+safeColour(p.colour)+'"><b>'+esc(who)+'</b><small>'+(n?n+(n===1?" job":" jobs"):"")+'</small><button type="button" class="add" data-a="add" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'" aria-label="Pencil something in for '+esc(who)+' on '+esc(dayLbl(d))+'">+</button></div>';
   });
   h+='</div>';
+  var sns=ppl.map(function(p){return snFor(d,p.id);});      // each person's note for the day, under their name (no time taken on the grid)
+  if(sns.some(Boolean))h+='<div class="dvsn"><span></span>'+sns.map(function(n,i){
+    if(!n)return '<div></div>';
+    var own=ppl[i].role==="master",who=firstWord(ppl[i].name);
+    return '<div class="sncell">'+esc(n.body)+(own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
+  }).join("")+'</div>';
   var un=S.jobs.filter(function(j){return j.job_date===d&&!j.staff_id;}).concat(S.pen.filter(function(x){return x.job_date===d&&!x.staff_id;}));
   if(un.length)h+='<div class="nt"><span class="emp" style="margin:0">Nobody yet:</span>'+un.map(ntChip).join("")+'</div>';
   var nts=ppl.map(function(p){
@@ -689,7 +705,10 @@ function weekGridHtml(ppl,nowMin){
     if(wd===0&&!S.jobs.some(function(j){return j.job_date===d;})&&!S.pen.some(function(r){return r.job_date===d;}))continue;days.push(d);}
   var H=Math.round((DAY_END-DAY_START)*PPM),HH=Math.round(60*PPM),narrow=ppl.length>1,t=today();
   var h='<div class="wg" style="--n:'+days.length+';--h:'+H+'px;--hh:'+HH+'px"><div class="wgh"><div></div>';
-  days.forEach(function(d){var dd=parseYmd(d);h+='<button type="button" class="'+(d===t?"today":"")+'" data-a="wkday" data-d="'+esc(d)+'" aria-label="Open '+esc(dayLbl(d))+'">'+DOW[dd.getDay()]+'<br>'+dd.getDate()+'</button>';});
+  days.forEach(function(d){
+    var dd=parseYmd(d),nn=ppl.map(function(p){var n=snFor(d,p.id);return n?firstWord(p.name)+": "+n.body:"";}).filter(Boolean);      // a yellow dot on a day with a note: tap the day to read it
+    h+='<button type="button" class="'+(d===t?"today":"")+(nn.length?" hasn":"")+'" data-a="wkday" data-d="'+esc(d)+'" aria-label="Open '+esc(dayLbl(d))+(nn.length?" (has a note)":"")+'"'+(nn.length?' title="'+esc(nn.join("\n"))+'"':"")+'>'+DOW[dd.getDay()]+'<br>'+dd.getDate()+(nn.length?'<i class="snd" aria-hidden="true"></i>':"")+'</button>';
+  });
   h+='</div><div class="wgb"><div class="wgut">';
   for(var m=DAY_START;m<DAY_END;m+=60)h+='<span style="top:'+Math.round((m-DAY_START)*PPM+7)+'px">'+hr12(m)+'</span>';
   h+='</div>';

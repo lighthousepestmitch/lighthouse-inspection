@@ -44,6 +44,7 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .jn{margin-top:2px;font-size:1.05rem;font-weight:600}.jn i{font-style:normal;font-weight:500;color:var(--ink2);font-size:.9rem;margin-left:4px}
 .ja{display:block;margin-top:2px;color:var(--deep);font-weight:600;text-decoration:none;word-break:break-word}
 .js{margin-top:2px;color:var(--ink2);font-size:.92rem}
+.dn{margin:0 0 8px}.dn small{display:block;font-size:.72rem;font-weight:800;margin-top:2px;color:var(--over)}.dn small.ok{color:var(--ok)}
 .nt{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--noteBg);color:var(--noteInk);border:1px solid var(--noteLine);font-size:.92rem;white-space:pre-wrap;word-break:break-word}
 .nt b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.03em}
 .nt.plain{background:#F1F4F1;color:var(--ink2);border-color:var(--line)}
@@ -81,7 +82,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Offline: the last good list is kept on this phone and shown (with the time it is as at) when there is no signal. */
 (function(){
 "use strict";
-var BUILD="2026-12-08a";
+var BUILD="2026-12-10a";
 var DAYS_AHEAD=7,LS_WHO="lpc_day_who",LS_CACHE="lpc_day_cache";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],jobs:[],pen:[],props:[],hrs:null,who:"both",at:0,cached:false,err:"",noContact:false,starting:false,loaded:false,last:0};
@@ -170,12 +171,14 @@ async function load(){
   try{var o=await S.sb.from("time_off").select("staff_id,kind,date_from,date_to,start_time,end_time,status").gte("date_to",t).lte("date_from",to).neq("status","declined"),
     hl=await S.sb.from("public_holidays").select("holiday_date,name").gte("holiday_date",t).lte("holiday_date",to);
     if(!o.error&&!hl.error)S.hrs={sheets:[],off:o.data||[],hols:hl.data||[]};}catch(e){}
+  S.sn=null;      // the notes at the top of a day (59_staff_day_notes.sql): Mitch's own ("Dr 12.15") and the ones he left Andrew. Written on the Job Calendar, only shown here.
+  try{var sn=await S.sb.from("staff_day_notes").select("note_date,staff_id,body,seen_at").gte("note_date",t).lte("note_date",to);if(!sn.error)S.sn=sn.data||[];}catch(e){}
   S.jobs=r.data||[];S.pen=p.error?[]:(p.data||[]);S.props=props;S.at=Date.now();S.cached=false;S.err="";
   saveCache();
 }
-function saveCache(){try{localStorage.setItem(LS_CACHE,JSON.stringify({at:S.at,staff:S.staff,jobs:S.jobs,pen:S.pen,props:S.props,hrs:S.hrs}));}catch(e){}}
+function saveCache(){try{localStorage.setItem(LS_CACHE,JSON.stringify({at:S.at,staff:S.staff,jobs:S.jobs,pen:S.pen,props:S.props,hrs:S.hrs,sn:S.sn}));}catch(e){}}
 function fromCache(){
-  try{var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");if(!c||!c.jobs)return false;S.staff=c.staff||S.staff;S.jobs=c.jobs;S.pen=c.pen||[];S.props=c.props||[];S.hrs=c.hrs||null;S.at=c.at||0;S.cached=true;return true;}catch(e){return false;}
+  try{var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");if(!c||!c.jobs)return false;S.staff=c.staff||S.staff;S.jobs=c.jobs;S.pen=c.pen||[];S.props=c.props||[];S.hrs=c.hrs||null;S.sn=c.sn||null;S.at=c.at||0;S.cached=true;return true;}catch(e){return false;}
 }
 async function reload(){
   try{await load();}catch(e){S.err=friendly(e);if(!fromCache())S.jobs=S.jobs||[];}
@@ -235,6 +238,20 @@ function accessFor(j){
   return hit&&hit.length?accessText(hit):"";
 }
 // who is off that day (approved or waiting time off, NSW public holidays): one grey line each, so a job is not booked on a day Andrew is away
+function noteLines(d){      // the day's notes (59_staff_day_notes.sql) in yellow under the day's heading, for whoever is picked at the top
+  if(!S.sn||!S.sn.length)return "";
+  var out="";
+  activeStaff().forEach(function(p){
+    if(S.who!=="both"&&S.who!==p.id)return;
+    S.sn.forEach(function(n){
+      if(String(n.note_date).slice(0,10)!==d||n.staff_id!==p.id||!n.body)return;
+      var own=p.role==="master",who=firstWord(p.name);
+      out+='<div class="nt dn"><b>'+(own?"Note: ":"Note for "+esc(who)+": ")+'</b>'+esc(n.body)+
+        (own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
+    });
+  });
+  return out;
+}
 function leaveLines(d){
   if(!S.hrs||!window.LPCHours)return "";
   var H=window.LPCHours,out="",seenPH=false;
@@ -383,12 +400,12 @@ function render(){
   var any=false;
   for(var i=0;i<=DAYS_AHEAD;i++){
     var d=addDays(t,i),dj=jobs.filter(function(j){return j.job_date===d;}),dp=pens.filter(function(r){return r.job_date===d;});
-    var lv=leaveLines(d);
-    if(!dj.length&&!dp.length&&!lv&&i>0)continue;
+    var lv=leaveLines(d),nl=noteLines(d);
+    if(!dj.length&&!dp.length&&!lv&&!nl&&i>0)continue;
     var items=dj.map(function(j){return {s:tm(j.start_time),h:jobCard(j,!!nx[j.id],both)};}).concat(dp.map(function(r){return {s:tm(r.start_time),h:penCard(r,both)};}));
     items.sort(function(a,b){return (a.s==null?9999:a.s)-(b.s==null?9999:b.s);});
     h+='<div class="dh'+(i===0?" today":"")+'"><b>'+esc(dayLbl(d))+'</b><small>'+(dj.length?dj.length+(dj.length===1?" job":" jobs"):"nothing booked")+'</small></div>';
-    h+=lv;
+    h+=nl+lv;
     if(items.length){any=true;h+=items.map(function(x){return x.h;}).join("");}
     else h+='<div class="empty">Nothing booked today.</div>';
   }
