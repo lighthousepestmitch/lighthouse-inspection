@@ -836,7 +836,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-10e";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-10f";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -2271,10 +2271,10 @@ function priceState(j){
   if(st==="ok"&&need.length&&!(j._price>0)&&need.every(function(e){return e.type===PRECON&&Number(e.price)===0;}))return "";
   return st!=="ok"&&j.invoiced?"":st;
 }
-function priceMark(j){const p=payOf(j);if(p)return '<span class="dlr pay" aria-hidden="true">'+(p==="cash"?"cash":"free")+'</span>';const st=priceState(j);return st?'<span class="dlr '+(st==="ok"?"ok":"no")+'" aria-hidden="true">'+(st==="ok"?"$":"$?")+'</span>':"";}
+function priceMark(j){const p=payOf(j);if(p)return '<span class="dlr pay" aria-hidden="true">'+(p==="cash"?"cash":p==="with"?"with":"free")+'</span>';const st=priceState(j);return st?'<span class="dlr '+(st==="ok"?"ok":"no")+'" aria-hidden="true">'+(st==="ok"?"$":"$?")+'</span>':"";}
 function priceCls(j){if(payOf(j))return " haspr";const st=priceState(j);return st?(st==="ok"?" haspr":" haspr nopr"):"";}
 function preconCls(j){return svcNames(j).indexOf(PRECON)>=0?" precon":"";}
-function priceTip(j){const p=payOf(j);if(p)return p==="cash"?"Cash job":"Free, goodwill";const st=priceState(j);return st==="ok"?"Price is in":st==="part"?"Only some services have a price":st==="none"?"No price yet":"";}
+function priceTip(j){const p=payOf(j);if(p)return p==="cash"?"Cash job":p==="with"?"No invoice, billed with another visit":"Free, goodwill";const st=priceState(j);return st==="ok"?"Price is in":st==="part"?"Only some services have a price":st==="none"?"No price yet":"";}
 /* Andrew's notes and photos (58_tech_flags.sql): master only, until "Got it" is tapped. Short = what fits on a card. */
 function techFlag(j){
   if(!S.isMaster||!j||j.status==="cancelled")return null;
@@ -3790,7 +3790,7 @@ function openSheet(job,defaults){
   renderSvcList();renderSvcDetails();
   updateClientHint();updateLinks();updateMoreRow();
   SH.baseline=snap();
-  if(SH.jobId){loadRecs();loadPhotos();loadDocs();}      // loadPhotos also counts photos still waiting to upload
+  if(SH.jobId){loadRecs();loadPhotos();loadDocs();loadSibs(SH);}      // loadPhotos also counts photos still waiting to upload
   if(SH.clientId)loadSites(SH,SH.clientId);
   try{if(S.isMaster&&isNew&&window.matchMedia&&matchMedia("(pointer:fine)").matches){const n=byId("f-addr");if(n)n.focus();}}catch(e){}
 }
@@ -3809,9 +3809,10 @@ function sheetSub(){
   if(j.status==="done"&&j.done_at)t+=" "+fmtStamp(j.done_at);
   return t;
 }
-/* ----- how it is paid (master): invoice as normal, cash, or free as goodwill ----- */
+/* ----- how it is paid (master): invoice as normal, cash, free as goodwill, or no invoice because another visit's invoice covers it
+   (Mitch, 2026-12-10: 3 Don St "took 2 visits but will only get invoiced for all", 61_billed_with_another_visit.sql) ----- */
 function payChips(){
-  return [["","Invoice"],["cash","Cash"],["free","Free (goodwill)"]].map(function(p){const on=(SH.pay||"")===p[0];
+  return [["","Invoice"],["cash","Cash"],["free","Free (goodwill)"]].concat(S.payWithOk===false?[]:[["with","No invoice (with another visit)"]]).map(function(p){const on=(SH.pay||"")===p[0];
     return '<button type="button" class="chip'+(on?" on":"")+'" data-sh="pay" data-v="'+p[0]+'" aria-pressed="'+(on?"true":"false")+'">'+p[1]+'</button>';}).join("");
 }
 function setPay(v){
@@ -3820,7 +3821,32 @@ function setPay(v){
   if(was==="free"&&SH.job&&SH.job._pay==="free")SH.svc.forEach(function(e){if(trim(e.price)==="0"&&!needsNoPrice(e.type))e.price="";});
   SH.pay=v;
   const row=byId("pay-row");if(row)row.innerHTML=payChips();
-  renderSvcDetails();
+  // billed with another visit: the invoice note says which one, when there is just one other visit here to pick (only if the note is empty)
+  if(v==="with"){const n=byId("f-invnote"),c=(SH.sibs||[]).filter(function(x){return x.pay!=="with";});if(n&&!trim(n.value)&&c.length===1)n.value="Billed with the "+niceDate(c[0].job_date)+" visit";}
+  renderSvcDetails();sibHint();
+}
+// Other visits at the same address, 4 weeks either side (master, saved jobs): for "No invoice (with another visit)" and "Also covers".
+async function loadSibs(sh){
+  if(!S.isMaster||S.noBillTbl||!sh.job||!sh.job.id||!trim(sh.job.address))return;
+  const d=sh.job.job_date;if(!d)return;
+  try{
+    const r=await S.sb.from("jobs").select("id,job_date,status").eq("address",sh.job.address).neq("id",sh.job.id).neq("status","cancelled").gte("job_date",addDays(d,-28)).lte("job_date",addDays(d,28)).order("job_date");
+    if(r.error||SH!==sh)return;
+    const rows=r.data||[],ids=rows.map(function(x){return x.id;});
+    let pay={};
+    if(ids.length){const b=await S.sb.from("job_billing").select("job_id,pay").in("job_id",ids);if(!b.error)(b.data||[]).forEach(function(x){pay[x.job_id]=x.pay||"";});}
+    if(SH!==sh)return;
+    sh.sibs=rows.map(function(x){return {id:x.id,job_date:x.job_date,status:x.status,pay:pay[x.id]||""};});
+    sibHint();
+  }catch(e){}
+}
+function sibHint(){
+  const el=byId("pay-with");if(!el||!SH)return;
+  const sibs=SH.sibs||[],lbl=function(x){return niceDate(x.job_date)+" ("+stLabel(x.status).toLowerCase()+")";};
+  let t="";
+  if(SH.pay==="with")t="No invoice for this visit. Put the full price on the visit you invoice."+(sibs.length?" Other visits here: "+sibs.map(lbl).join(", ")+".":"");
+  else{const w=sibs.filter(function(x){return x.pay==="with";});if(w.length)t="Also covers: "+w.map(function(x){return niceDate(x.job_date)+" visit";}).join(", ")+" (no invoice of its own). Price this one for "+(w.length===1?"both":"all of them")+".";}
+  el.textContent=t;el.hidden=!t;
 }
 /* ----- services: tick list, then a price and invoice wording box for each ticked one ----- */
 // every service type in sort order, plus any ticked name that isn't a known type (an older job)
@@ -3859,7 +3885,7 @@ function renderSvcDetails(){
     const total=SH.svc.filter(function(x){return x.type===e.type;}).length,idx=SH.svc.slice(0,i).filter(function(x){return x.type===e.type;}).length;
     const dupBtns=M?'<div class="btns" style="margin:2px 0 0"><button type="button" class="linkbtn" data-sh="svcdup" data-i="'+i+'">+ Add another '+esc(e.type)+'</button>'+
       (idx>0?'<button type="button" class="linkbtn" data-sh="svcrm" data-i="'+i+'">Remove this one</button>':'')+'</div>':"";
-    const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",isFree=isFreeSvc(e.type),showMoney=M&&!(isFree&&trim(e.price)==="")&&!noVisit&&SH.pay!=="free";
+    const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",isFree=isFreeSvc(e.type),showMoney=M&&!(isFree&&trim(e.price)==="")&&!noVisit&&SH.pay!=="free"&&SH.pay!=="with";
     return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(isFree?'<span class="fl2">free, no charge</span>':M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
       (isCb?cbChips(i,e):"")+(M&&e.type===BAITCHK&&idx===0?'<div id="bait-s"></div>':"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
       (showMoney?'<div class="g2 svpd" style="grid-template-columns:.65fr 1fr 1fr"><div class="fld"><label class="fl" for="sv-q-'+i+'">Qty</label>'+
@@ -3882,9 +3908,9 @@ function updateSvcMeta(){
   if(!SH)return;
   if(!S.isMaster){updateMoreRow();return;}      // a worker has no prices: nothing to count or show
   const off=S.noPriceTbl,lock=pricesLocked();      // lock: no price can be typed in (the 08 tables are missing, or this job's prices didn't load), so nothing is "to fill" either
-  if(SH.pay==="free"){      // goodwill: nothing to price
+  if(SH.pay==="free"||SH.pay==="with"){      // goodwill, or billed with another visit: nothing to price here (a "with" visit keeps any prices it had, they just aren't shown)
     SH.svc.forEach(function(e,i){const pf=byId("sv-pf-"+i);if(pf)pf.hidden=true;});
-    updateMoreRow();const tf=byId("sv-total");if(tf){tf.className="hint";tf.textContent="Free job (goodwill). Nothing to bill.";}
+    updateMoreRow();const tf=byId("sv-total");if(tf){tf.className="hint";tf.textContent=SH.pay==="with"?"No invoice for this visit. Billed with another visit.":"Free job (goodwill). Nothing to bill.";}
     return;
   }
   let blank=0,sum=0,less=0,any=false;      // sum and less in whole cents: the net total, and the discounts taken off it
@@ -4075,7 +4101,7 @@ function sheetHtml(){
   h+='<div class="fld"><label class="fl" for="f-notes">Notes</label><textarea class="inp" id="f-notes" placeholder="Anything to remember about this job">'+esc(I.notes)+'</textarea></div>';
   // master only: how this one is paid, and anything to know when invoicing it (job_billing)
   if(M&&!S.noBillTbl&&!(SH.job&&SH.job._bOk===false)){
-    h+='<div class="fld"><div class="fl" id="pay-lbl">How it is paid</div><div class="cbk" id="pay-row" role="group" aria-labelledby="pay-lbl">'+payChips()+'</div></div>'+
+    h+='<div class="fld"><div class="fl" id="pay-lbl">How it is paid</div><div class="cbk" id="pay-row" role="group" aria-labelledby="pay-lbl">'+payChips()+'</div><div class="hint" id="pay-with" hidden></div></div>'+
       '<div class="fld"><label class="fl" for="f-invnote">Invoice note <span class="fl2">Claude reads this when invoicing</span></label>'+
       '<textarea class="inp cnta" id="f-invnote" placeholder="e.g. Bill this to someone else, not the client">'+esc(I.invnote)+'</textarea></div>';
   }
@@ -5718,6 +5744,7 @@ async function saveBilling(sh,f){
   }catch(e){r={error:e};}
   if(r.error){
     if(missingTable(r.error,"job_billing")){S.noBillTbl=true;throw plainErr("The job saved, but cash/free and the invoice note need the 57 database update first.");}
+    if(pay==="with"&&(r.error.code==="23514"||/check constraint/i.test(String(r.error.message||"")))){S.payWithOk=false;throw plainErr("The job saved, but \"No invoice (with another visit)\" needs the 61 database update first. Ask Claude to run it.");}
     throw plainErr("The job saved, but the invoice note didn't. "+friendly(r.error)+" Tap Save to try again.");
   }
   if((pay||note)&&(!r.data||!r.data.length))throw plainErr("The job saved, but the invoice note didn't. Tap Save to try again.");
