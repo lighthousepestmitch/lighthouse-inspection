@@ -836,7 +836,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-10f";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-11a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -2527,6 +2527,12 @@ function leaveColHtml(d,sid,g){
     return '<div class="lv '+esc(b.status)+'" style="top:'+((s-g.gs)*g.ppm)+'px;height:'+Math.max((e-s)*g.ppm-1,12)+'px" title="'+esc(b.label)+'"><span>'+esc(b.label)+'</span></div>';
   }).join("");
 }
+// a span of time off, short for the name chip: 12:30–4pm, 9–11:30am, 10am–2pm
+function offSpan(a,b){const pa=Math.floor(a/60)%24>=12,pb=Math.floor(b/60)%24>=12;return hmc(a)+(pa===pb?"":(pa?"pm":"am"))+"–"+hmc(b)+(pb?"pm":"am");}
+// the OK'd part-day time off in one day's summary (lpc-hours.js daySummary), as "12:30–4pm" (two on one day: "8–10am, 2–4pm"). "" when there is none.
+function partOffTxt(ds){
+  return (ds.approved||[]).map(function(o){const a=tmToMin(o.start_time),b=tmToMin(o.end_time);return a!=null&&b!=null&&b>a?offSpan(a,b):"";}).filter(Boolean).join(", ");
+}
 function hoursChip(c,d){
   if(!S.hrs||!window.LPCHours||!c||c.role!=="tech")return "";
   const H=window.LPCHours,wait=S.hrs.off.filter(function(o){return o.staff_id===c.id&&o.status==="requested";}).length;
@@ -2537,6 +2543,7 @@ function hoursChip(c,d){
   else if(ds.fullLeave)t="Off";
   else if(ds.worked!=null)t=H.fmtH(ds.worked);
   else if(ds.open)t="On the clock";
+  else{const po=partOffTxt(ds);if(po)t="Off "+po;}      // OK'd part of a day off, with nothing else to say: "Off 12:30–4pm" (Mitch, 2026-12-11)
   if(!t)return "";
   return '<button type="button" class="'+cls+'" data-act="hours" title="Open '+esc(c.name)+'\'s hours">'+esc(t)+'</button>';
 }

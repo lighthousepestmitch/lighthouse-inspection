@@ -91,6 +91,15 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .dvnow::before{content:"";position:absolute;left:0;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--over)}
 .qt{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#C62828;color:#fff;font-weight:700;text-transform:uppercase}
 .plan{margin:4px 0 0;font-size:.72rem;line-height:1.3;color:var(--ink2)}
+/* Andrew's time off (same look as the Job Calendar): grey hatched = OK'd, yellow hatched = asked for and waiting. Under the jobs, and taps go straight through it */
+.dvoff,.wl .wlv{position:absolute;left:0;right:0;display:block;pointer-events:none;overflow:hidden;border-left:3px solid #9AA6A1;background:repeating-linear-gradient(135deg,#D5DBD7 0 8px,#E8ECE9 8px 16px)}
+.dvoff{z-index:1;color:#4B5B57;font-size:11px;font-weight:700;font-style:normal}
+.dvoff span{display:block;padding:3px 5px;line-height:1.2}
+.dvoff.req,.wl .wlv.req{border-left-color:#E2C35B;background:repeating-linear-gradient(135deg,#F3E6C0 0 8px,#FAF2DA 8px 16px)}
+.dvoff.req{color:#8C6314}
+.offl{margin:4px 0 0;font-size:.78rem;line-height:1.3;color:var(--ink2)}
+.offl.req{color:var(--soon)}
+.wg .offl{margin:6px 2px 0}
 .nt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .nt button{padding:6px 10px;border:1px solid var(--line);border-radius:99px;font-size:.82rem;background:var(--bg);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nt button.quote{background:#C62828;border-color:#C62828;color:#fff;font-weight:700}
@@ -181,6 +190,7 @@ textarea.xi{min-height:72px;resize:vertical}
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
 <script src="lpc-jobextras.js?v=4"></script>   <!-- report links, quote words, quote note and bait box wheel, matching the Job Calendar -->
+<script src="lpc-hours.js?v=4"></script>   <!-- Andrew's time off: the same maths as the Job Calendar and My Day -->
 <script src="lpc-sw-banner.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
@@ -189,7 +199,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-10c";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-11a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -200,7 +210,7 @@ var LS_WHO="lpc_week_who",LS_DRAFT="lpc_week_draft";
 var FIELDS=["name","phone","email","job","address","notes"];
 var JOB_COLS="*, client:clients(name)";      // (every column, so the quote note comes along once the 55 database update is in)
 function quoteOf(j){return window.LPCJob?window.LPCJob.quoteText(j):"";}
-var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],ws:"",who:"both",view:"day",day:"",jump:true,keep:null,from:"",to:"",loaded:false,err:"",starting:false,draft:null};
+var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],off:null,ws:"",who:"both",view:"day",day:"",jump:true,keep:null,from:"",to:"",loaded:false,err:"",starting:false,draft:null};
 var LS_VIEW="lpc_week_view",PPM=0.85;      // PPM: pixels a minute in the Week view (0.85 = 51px an hour, 7am to 5pm is 510px: tall enough for a suburb to read down a block)
 var SH=null,toastT=0,lastVis=0,JV=null;      // JV: the booked job the sheet is showing (its quote note and bait boxes save themselves)
 
@@ -449,9 +459,14 @@ async function loadWeeks(force){
     S.sb.from("jobs").select(JOB_COLS).gte("job_date",from).lte("job_date",to).neq("status","cancelled").order("job_date").order("start_time"),
     S.sb.from("pencilled").select("*").eq("status","open").order("job_date")]);
   if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
-  var sn=null;      // the notes at the top of a day (59_staff_day_notes.sql): Mitch's own ("Dr 12.15") and the ones he left Andrew. Written on the Job Calendar, only shown here.
-  try{var q=await S.sb.from("staff_day_notes").select("note_date,staff_id,body,seen_at").gte("note_date",from).lte("note_date",to);if(!q.error)sn=q.data||[];}catch(e){}
-  S.sn=sn;
+  // Two extras, asked for side by side. Either one missing or failing just shows nothing: the page carries on without it.
+  //  - the notes at the top of a day (59_staff_day_notes.sql): Mitch's own ("Dr 12.15") and the ones he left Andrew. Written on the Job Calendar, only shown here.
+  //  - Andrew's time off (54_hours_and_time_off.sql, asked for on the Hours page): OK'd and waiting, declined left out. Same query as My Day.
+  function soft(mk){try{return Promise.resolve(mk()).then(function(x){return x&&!x.error?(x.data||[]):null;},function(){return null;});}catch(e){return Promise.resolve(null);}}
+  var ex=await Promise.all([
+    soft(function(){return S.sb.from("staff_day_notes").select("note_date,staff_id,body,seen_at").gte("note_date",from).lte("note_date",to);}),
+    soft(function(){return S.sb.from("time_off").select("staff_id,kind,date_from,date_to,start_time,end_time,status").gte("date_to",from).lte("date_from",to).neq("status","declined");})]);
+  S.sn=ex[0];S.off=ex[1];
   S.jobs=r[0].data||[];S.pen=r[1].data||[];S.from=from;S.to=to;S.loaded=true;S.err="";if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);
 }
 async function reload(force){
@@ -604,6 +619,38 @@ function telLinks(s){
     return pre+'<a class="tel" href="tel:'+(d.slice(0,2)==="61"?"+"+d:"+61"+d.slice(1))+'">'+num+'</a>';
   });
 }
+/* ---------- Andrew's time off (Mitch, 2026-12-11). He asks for it on the Hours page, Mitch OKs it on the Job Calendar (54_hours_and_time_off.sql).
+   The maths is lpc-hours.js, the same as the Job Calendar and My Day. Grey hatched over his lane = OK'd, yellow hatched = asked for and still waiting.
+   A heads-up only, nothing is blocked: taps go straight through to the job or the green time underneath. Technicians only, never Mitch's own lane.
+   A quiet line under the day (and under the week) says it in words whoever is picked at the top, because Mitch books around it. ---------- */
+var OFF_WORD={holiday:"annual leave",lieu:"time in lieu",sick:"sick",rain:"rain",other:"unpaid"};
+function offRange(a,b){return suf(a)===suf(b)?hr12(a)+"–"+hr12(b)+suf(b):hr12(a)+suf(a)+"–"+hr12(b)+suf(b);}      // 12:30–4pm, 9–11:30am, 10am–2pm
+function offBlocks(p,d){
+  if(!S.off||!window.LPCHours||!p||p.role!=="tech")return [];
+  return window.LPCHours.leaveBlocks({sheets:[],off:S.off,hols:[]},p.id,d).filter(function(b){return b.status==="approved"||b.status==="requested";});
+}
+function offWhen(b){return b.allDay?"all day":offRange(b.s,b.e);}
+function offKind(b){return OFF_WORD[b.kind]||"other";}
+// the words on the hatched block in the Day view: "Off 12:30–4pm, time in lieu", "Requested: off all day, annual leave"
+function offLabel(b){return (b.status==="requested"?"Requested: off ":"Off ")+offWhen(b)+", "+offKind(b);}
+// the line under a day: "Andrew off 12:30–4pm (time in lieu)", "Requested: Andrew off all day (annual leave)". withDay puts the day in front (the Week view).
+function offLinesHtml(d,withDay){
+  var out="";
+  activeStaff().forEach(function(p){
+    offBlocks(p,d).forEach(function(b){
+      var req=b.status==="requested";
+      out+='<p class="offl'+(req?" req":"")+'">'+esc((withDay?dayLbl(d)+": ":"")+(req?"Requested: ":"")+firstWord(p.name)+" off "+offWhen(b)+" ("+offKind(b)+")")+'</p>';
+    });
+  });
+  return out;
+}
+// the hatched blocks over one lane, from lo to hi (minutes) at ppm pixels a minute. label = words on it (the Day view; the Week view's lanes are too narrow)
+function offHatchHtml(p,d,lo,hi,ppm,cls,label){
+  return offBlocks(p,d).map(function(b){
+    var s=b.allDay?lo:Math.max(b.s,lo),e=b.allDay?hi:Math.min(b.e,hi);if(e<=s)return "";
+    return '<i class="'+cls+(b.status==="requested"?" req":"")+'" style="top:'+Math.round((s-lo)*ppm)+'px;height:'+Math.max(10,Math.round((e-s)*ppm)-1)+'px" aria-hidden="true">'+(label?'<span>'+esc(offLabel(b))+'</span>':"")+'</i>';
+  }).join("");
+}
 function snFor(d,id){if(!S.sn)return null;for(var i=0;i<S.sn.length;i++){var n=S.sn[i];if(String(n.note_date).slice(0,10)===d&&n.staff_id===id&&n.body)return n;}return null;}
 function dayViewHtml(d,ppl,nowMin){
   var r=dayRange(d,ppl,nowMin),ds=r[0],de=r[1],H=Math.round((de-ds)*PPM_DAY),wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,past=d<today();
@@ -626,6 +673,7 @@ function dayViewHtml(d,ppl,nowMin){
   });
   if(nts.some(function(a){return a.length;}))h+='<div class="dvu"><span class="emp" style="margin:0;font-size:.62rem">No time</span>'+nts.map(function(a){return '<div class="nt">'+a.map(ntChip).join("")+'</div>';}).join("")+'</div>';
   if(ppl.some(function(p){return p.role==="master";})){var pl=planLine(d);if(pl)h+='<p class="plan">Your plan: '+esc(pl)+'</p>';}      // visible even when the day is fully booked
+  h+=offLinesHtml(d,false);      // Andrew's time off in words, even when only Mitch is picked
   if(weekend&&!hasAny(d))h+='<p class="emp">Weekend. Tap + to pencil something in.</p>';
   h+='<div class="dvg" data-ds="'+ds+'" style="--h:'+H+'px;--hh:'+(60*PPM_DAY)+'px"><div class="dvgut">';
   for(var m=ds;m<de;m+=60)h+='<span style="top:'+Math.round((m-ds)*PPM_DAY)+'px">'+hr12(m)+'</span>';
@@ -635,7 +683,7 @@ function dayViewHtml(d,ppl,nowMin){
     var col=safeColour(p.colour),plan="";
     if(p.role==="master"&&!weekend&&!past)planFor(d).forEach(function(b){var a=Math.max(b.a,ds),e=Math.min(b.b,de);if(e>a)plan+='<i class="wpl" style="top:'+Math.round((a-ds)*PPM_DAY)+'px;height:'+Math.round((e-a)*PPM_DAY)+'px;background:'+b.c+'"></i>';});
     h+='<div class="dvc'+(weekend||past?"":" open")+'">'+slotsHtml(p,d,ds,freeChunks(p,d,busyFor(p,d),nowMin))+plan+(d===today()?'<i class="past" style="height:'+pastPx+'px"></i>':"")+
-      sideBySide(timed(p,d)).map(function(e){return blockHtml(e,col,ds);}).join("")+'</div>';
+      offHatchHtml(p,d,ds,de,PPM_DAY,"dvoff",true)+sideBySide(timed(p,d)).map(function(e){return blockHtml(e,col,ds);}).join("")+'</div>';
   });
   if(d===today()&&nowMin>=ds&&nowMin<=de)h+='<div class="dvnow" style="top:'+pastPx+'px"></div>';
   return h+'</div><p class="wleg"><b style="color:var(--ok)">Green</b> = free, tap the time to pencil in. Solid = booked, dashed = pencilled. Swipe for the next day.</p></div>';
@@ -740,11 +788,11 @@ function weekGridHtml(ppl,nowMin){
     ppl.forEach(function(p){
       var col=safeColour(p.colour),past=(d===t&&nowMin>DAY_START)?'<i class="wpast" style="height:'+Math.min(H,Math.round((nowMin-DAY_START)*PPM))+'px"></i>':"";
       var plan="";if(p.role==="master"&&!off)planFor(d).forEach(function(b){var a=Math.max(b.a,DAY_START),e=Math.min(b.b,DAY_END);if(e>a)plan+='<i class="wpl" style="top:'+Math.round((a-DAY_START)*PPM)+'px;height:'+Math.round((e-a)*PPM)+'px;background:'+b.c+'"></i>';});
-      h+='<div class="wl'+(off?" off":"")+'" style="--sc:'+col+'" data-a="wl" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'">'+plan+past+laneBlocks(p,d,narrow)+'</div>';
+      h+='<div class="wl'+(off?" off":"")+'" style="--sc:'+col+'" data-a="wl" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'">'+plan+past+offHatchHtml(p,d,DAY_START,DAY_END,PPM,"wlv",false)+laneBlocks(p,d,narrow)+'</div>';
     });
     h+='</div>';
   });
-  h+='</div><p class="wleg"><b style="color:var(--ok)">Green</b> = free. Tap a spot to zoom into that day, then tap the time. Solid = booked, dashed = pencilled.'+(ppl.length>1?' Left lane '+esc(firstWord(ppl[0].name))+', right lane '+esc(firstWord(ppl[1].name))+'.':'')+(ppl.some(function(p){return p.role==="master";})?' Colour stripe = your weekly plan.':'')+'</p></div>';
+  h+='</div>'+days.map(function(d){return offLinesHtml(d,true);}).join("")+'<p class="wleg"><b style="color:var(--ok)">Green</b> = free. Tap a spot to zoom into that day, then tap the time. Solid = booked, dashed = pencilled.'+(ppl.length>1?' Left lane '+esc(firstWord(ppl[0].name))+', right lane '+esc(firstWord(ppl[1].name))+'.':'')+(ppl.some(function(p){return p.role==="master";})?' Colour stripe = your weekly plan.':'')+'</p></div>';
   return h;
 }
 // a tap on a spot in the Week view opens that day at that time; the time is then tapped on the day itself, where the hour blocks are big enough for a finger (Mitch, 2026-11-19)
