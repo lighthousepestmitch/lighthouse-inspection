@@ -59,6 +59,8 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .dj.pen.rem .s{color:#14201E}
 .nt button.rem{background:#FF7A00;border:2px solid #9A3A00;color:#14201E;font-weight:800}
 .wl .wb.pen.rem{background:#FF7A00;color:#14201E;border:2px solid #9A3A00}
+/* a phone number in a day note is a link: tap it to ring (Mitch, 2026-12-10: "tap to call"). Bold, underlined, the note's own dark ink, padded so a finger finds it */
+.sncell a.tel{color:inherit;font-weight:900;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;display:inline-block;padding:8px 0;margin:-8px 0}
 .dvu>.nt{margin:0;align-content:flex-start}
 .dvu>.nt button{min-height:36px;border-radius:10px}
 .dvg{position:relative;margin-top:6px}
@@ -187,7 +189,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-10b";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-10c";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -592,6 +594,16 @@ function dayRange(d,ppl,nowMin){
   return [Math.floor(a/60)*60,Math.min(24*60,Math.ceil(b/60)*60)];
 }
 function isRem(r){return /^reminder/i.test(trim(r.name)||trim(r.raw));}      // a pencilled note that starts with REMINDER ("REMINDER: ring Tracey") is one of Mitch's call reminders: bright orange
+// Phone numbers in a day note become tap to call links (Mitch, 2026-12-10: "tap to call"). s must ALREADY have been through esc(). The number shows as written.
+// Mobiles (0431 022 624, 0431022624, +61 431 022 624) and landlines (02 6685 6061, (02) 6685 6061, +61 2 6685 6061), spaces or dashes or neither.
+// A lock code, price, invoice number, ABN or date has the wrong digits or doesn't start 04, 0 and an area code, or +61, so it is left alone.
+// (Pencilled notes here are buttons that open the note, so they get no links: a link inside a button is a tap fight.)
+function telLinks(s){
+  return String(s).replace(/(^|[^\w+])((?:\+61[ -]?4\d{2}|04\d{2})[ -]?\d{3}[ -]?\d{3}|(?:\+61[ -]?[2378]|\(0[2378]\)|0[2378])[ -]?\d{4}[ -]?\d{4})(?!\w)/g,function(m,pre,num){
+    var d=num.replace(/\D/g,"");
+    return pre+'<a class="tel" href="tel:'+(d.slice(0,2)==="61"?"+"+d:"+61"+d.slice(1))+'">'+num+'</a>';
+  });
+}
 function snFor(d,id){if(!S.sn)return null;for(var i=0;i<S.sn.length;i++){var n=S.sn[i];if(String(n.note_date).slice(0,10)===d&&n.staff_id===id&&n.body)return n;}return null;}
 function dayViewHtml(d,ppl,nowMin){
   var r=dayRange(d,ppl,nowMin),ds=r[0],de=r[1],H=Math.round((de-ds)*PPM_DAY),wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,past=d<today();
@@ -605,7 +617,7 @@ function dayViewHtml(d,ppl,nowMin){
   if(sns.some(Boolean))h+='<div class="dvsn"><span></span>'+sns.map(function(n,i){
     if(!n)return '<div></div>';
     var own=ppl[i].role==="master",who=firstWord(ppl[i].name);
-    return '<div class="sncell'+(own?" own":"")+'">'+(own?'<b>Reminders</b>':"")+esc(n.body)+(own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
+    return '<div class="sncell'+(own?" own":"")+'">'+(own?'<b>Reminders</b>':"")+telLinks(esc(n.body))+(own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
   }).join("")+'</div>';
   var un=S.jobs.filter(function(j){return j.job_date===d&&!j.staff_id;}).concat(S.pen.filter(function(x){return x.job_date===d&&!x.staff_id;}));
   if(un.length)h+='<div class="nt"><span class="emp" style="margin:0">Nobody yet:</span>'+un.map(ntChip).join("")+'</div>';

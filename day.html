@@ -54,6 +54,8 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .job.pen.rem{background:#FF7A00;color:#14201E;border:3px solid #9A3A00;box-shadow:0 2px 8px rgba(20,32,30,.25)}
 .job.pen.rem .jn{font-size:1.15rem;font-weight:800}
 .job.pen.rem .tag{background:#14201E;color:#fff}
+/* a phone number in a note is a link: tap it to ring (Mitch, 2026-12-10: "tap to call"). Bold, underlined, the note's own dark ink, padded so a finger finds it */
+a.tel{color:inherit;font-weight:900;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;display:inline-block;padding:8px 2px;margin:-8px 0;white-space:nowrap}
 .jb{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
 .jb a,.jb span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700;font-size:.92rem;text-decoration:none;line-height:1.15}
 .jb a.pri{background:var(--deep);color:#fff;border-color:var(--deep)}
@@ -88,7 +90,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Offline: the last good list is kept on this phone and shown (with the time it is as at) when there is no signal. */
 (function(){
 "use strict";
-var BUILD="2026-12-10b";
+var BUILD="2026-12-10c";
 var DAYS_AHEAD=7,LS_WHO="lpc_day_who",LS_CACHE="lpc_day_cache";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],jobs:[],pen:[],props:[],hrs:null,who:"both",at:0,cached:false,err:"",noContact:false,starting:false,loaded:false,last:0};
@@ -252,14 +254,23 @@ function noteLines(d){      // the day's notes (59_staff_day_notes.sql) in yello
     S.sn.forEach(function(n){
       if(String(n.note_date).slice(0,10)!==d||n.staff_id!==p.id||!n.body)return;
       var who=firstWord(p.name);
-      if(p.role==="master"){mine+='<div class="remb"><b>Reminders</b>'+esc(n.body)+'</div>';return;}
-      out+='<div class="nt dn"><b>Note for '+esc(who)+': </b>'+esc(n.body)+
+      if(p.role==="master"){mine+='<div class="remb"><b>Reminders</b>'+telLinks(esc(n.body))+'</div>';return;}
+      out+='<div class="nt dn"><b>Note for '+esc(who)+': </b>'+telLinks(esc(n.body))+
         '<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small></div>';
     });
   });
   return mine+out;
 }
 function isRem(r){return /^reminder/i.test(trim(r.name)||trim(r.raw));}      // a pencilled note that starts with REMINDER ("REMINDER: ring Tracey") is one of Mitch's call reminders
+// Phone numbers in a note become tap to call links (Mitch, 2026-12-10: "tap to call"). s must ALREADY have been through esc(). The number shows as written.
+// Mobiles (0431 022 624, 0431022624, +61 431 022 624) and landlines (02 6685 6061, (02) 6685 6061, +61 2 6685 6061), spaces or dashes or neither.
+// A lock code, price, invoice number, ABN or date has the wrong digits or doesn't start 04, 0 and an area code, or +61, so it is left alone.
+function telLinks(s){
+  return String(s).replace(/(^|[^\w+])((?:\+61[ -]?4\d{2}|04\d{2})[ -]?\d{3}[ -]?\d{3}|(?:\+61[ -]?[2378]|\(0[2378]\)|0[2378])[ -]?\d{4}[ -]?\d{4})(?!\w)/g,function(m,pre,num){
+    var d=num.replace(/\D/g,"");
+    return pre+'<a class="tel" href="tel:'+(d.slice(0,2)==="61"?"+"+d:"+61"+d.slice(1))+'">'+num+'</a>';
+  });
+}
 function leaveLines(d){
   if(!S.hrs||!window.LPCHours)return "";
   var H=window.LPCHours,out="",seenPH=false;
@@ -394,7 +405,7 @@ async function onBoxes(el){
 function penCard(r,both){
   var s=tm(r.start_time),col=safeColour((staffById(r.staff_id)||{}).colour);
   return '<article class="job pen'+(isRem(r)?" rem":"")+'" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtT(s)))+'</b><span class="tag">Pencilled</span>'+(both||r.staff_id?'<span class="tag">'+esc(personTag(r.staff_id))+'</span>':"")+'</div>'+
-    '<div class="jn">'+esc(trim(r.raw)||trim(r.name)||"Pencilled note")+'</div></article>';
+    '<div class="jn">'+(isRem(r)?telLinks:String)(esc(trim(r.raw)||trim(r.name)||"Pencilled note"))+'</div></article>';      // (a REMINDER's phone number is tap to call)
 }
 function render(){
   var ok=shown(),t=today(),both=S.who==="both";
