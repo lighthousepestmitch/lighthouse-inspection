@@ -427,6 +427,21 @@ button.snote.has.own:hover{filter:brightness(1.06)}
 .snok:disabled{opacity:.6}
 .sntop{margin:0 0 12px}
 .sntop .snote.tech{border-radius:10px;padding:12px 14px;font-size:16px;box-shadow:inset 5px 0 0 #14201E,0 2px 8px rgba(20,32,30,.25)}
+/* The notes under the names are in the pinned header: it stays put while the day scrolls under it, so a long note covered the whole day on Mitch's phone
+   and nothing could be scrolled into view (2026-12-11). The line limits above don't hold on iPhone Safari, so the height is capped as well.
+   A note that's cut short gets a "more" tag (markLongNotes); tap the note to read the lot. Phones get fewer lines. */
+.gtop .mnote{max-height:47px}
+body.wkfit .gtop .mnote{max-height:45px}
+.gtop button.snote{max-height:73px}
+.gtop button.snote.has.own{max-height:146px}
+@media(max-width:719px){
+  .gtop button.snote{max-height:59px;-webkit-line-clamp:4}
+  .gtop button.snote.has.own{max-height:95px;-webkit-line-clamp:5}
+}
+.gtop .more{position:relative}
+.gtop .more:after{content:"more";position:absolute;right:0;bottom:0;padding:0 6px 0 18px;font-size:10.5px;font-weight:900;line-height:1.5;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);background:linear-gradient(to right,transparent,var(--surface2) 14px)}
+.gtop .snote.has.more:after{color:var(--noteInk);background:linear-gradient(to right,transparent,var(--noteBg) 14px)}
+.gtop .snote.has.own.more:after{color:#14201E;background:linear-gradient(to right,transparent,#FF7A00 14px)}
 
 /* tech list */
 .wrap{max-width:720px;margin:0 auto;padding:0 14px 40px}
@@ -2176,6 +2191,7 @@ function renderBody(){
     if(S.scrollToWork&&S.loaded){S.scrollToWork=false;gw.scrollTop=workScroll();gw.scrollLeft=0;}
     else{gw.scrollLeft=sl;gw.scrollTop=stp;}
   }
+  markLongNotes();
   const tr=$(".tray");
   if(tr&&sameDay){if(tst)tr.scrollTop=tst;if(tsl)tr.scrollLeft=tsl;}
   updateLive();
@@ -2710,6 +2726,10 @@ function snWeekRows(days){      // the week view: one row per worker, a cell per
     if(!S.isMaster&&!days.some(function(d){return snGet(d,c.id);}))return "";
     return '<div class="wrow wnr snrow'+(snOwn(c)&&days.some(function(d){return snGet(d,c.id);})?" snown":"")+'"><div class="gut" title="'+esc(snTip(c))+'">'+esc(snLabel(c))+'</div>'+days.map(function(d){return '<div class="wnc">'+snCellHtml(d,c)+'</div>';}).join("")+'</div>';
   }).join("");
+}
+// A note in the pinned header that is cut short gets a "more" tag, so Mitch knows to tap it for the rest (2026-12-11: a long note had hidden the whole day).
+function markLongNotes(){
+  document.querySelectorAll(".gtop .mnote.has,.gtop button.snote.has").forEach(function(b){b.classList.toggle("more",b.scrollHeight>b.clientHeight+2);});
 }
 function closeStaffNote(){const o=byId("snov");if(o&&o.parentNode)o.parentNode.removeChild(o);}
 function openStaffNote(d,id){
