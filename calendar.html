@@ -826,7 +826,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-10b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-10c";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -1682,7 +1682,24 @@ function prefillFromPencil(p){
   showPencilNote(raw);
   quickSync();
   SH.baseline=snap();      // (what came from the note is not an unsaved change: closing the bar asks nothing, and the note stays open)
-  barHint("From your pencilled note. Check it, then Book.");
+  barHint("From your pencilled note. Check it, then Book, or change it and Save, keep pencilled.");
+}
+/* The booking bar opened from a pencilled note: "Save, keep pencilled" puts the day, time, person and length picked in the bar back on the note,
+   without booking it (Mitch, 2026-12-10). Nobody is told. Only those four: the words stay as written (the bar's address lookup can rewrite an address,
+   "2/45 Barrett Drive" came back as "45/2 Barrett Dr" in testing, so it is never saved back from here). */
+function savePenFromBar(){
+  if(!SH||!SH.quick||!SH.pencilId||SH.busy)return;
+  const r=penById(SH.pencilId);
+  if(!r){barHint("That pencilled note has gone (booked or dropped).");return;}
+  const d=val("f-date"),tm=val("f-time"),stf=val("f-staff")||null,dur=parseInt(val("f-dur"),10);
+  if(!validYmd(d)){barHint("Pick a day first.");return;}
+  const m=tm?tmToMin(tm):null;
+  const p={job_date:d,start_time:m==null?null:minToTm(m),staff_id:stf};
+  if(dur>0)p.duration_min=dur;
+  Object.keys(p).forEach(function(k){if(sameField(k,p[k],r[k]))delete p[k];});
+  closeSheet(true);
+  if(Object.keys(p).length)movePen(r,p);
+  else toast("Nothing changed. Still pencilled.");
 }
 // The pencilled note's own words, kept in view at the top of the booking bar (Mitch, 2026-12-03) so an address or a name can be picked out of it:
 // highlight the words, tap where they go. Nothing is guessed: with nothing highlighted only "Notes" uses the whole note.
@@ -2386,12 +2403,14 @@ function penWords(r){return [trim(r.name),trim(r.address),trim(r.job)].filter(Bo
 function penCardHtml(r,s,dur,fit,style){
   const nw=/\bnw\b/.test(fit),xn=/\bxn\b/.test(fit);
   const a=trim(r.address),nm=trim(r.name)||a||penRaw(r)||"Pencilled",first=nm.split(/\s+/)[0];
-  const main=xn?first.slice(0,4):nw?first:nm,tip="Pencilled in: "+penWords(r)+". Tap to book it, drag to move it.";
+  const main=xn?first.slice(0,4):nw?first:nm,tip="Pencilled in: "+penWords(r)+". Tap to book it, drag to move it, drag its top or bottom edge to change the time.";
   const cl=["Pencilled",nm!==a?a:""].filter(Boolean).join(" \u00b7 "),sv=trim(r.job);
   return '<div class="jc pn '+fit+'" data-pen="'+esc(r.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(r.staff_id)+';'+style+'">'+
+    (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+      // the same stretch edges as a job (Mitch, 2026-12-10: "why can't I adjust the pencilled in time")
     '<div class="l1"><span class="tm">'+esc(cardTime(fit,s,dur))+'</span></div>'+
     '<div class="nm">'+esc(main)+'</div>'+
-    (nw?"":'<div class="ds"><span class="cl">'+esc(cl)+'</span>'+(sv?'<span class="sep"> \u00b7 </span><span class="sv">'+esc(sv)+'</span>':"")+'</div>')+'</div>';
+    (nw?"":'<div class="ds"><span class="cl">'+esc(cl)+'</span>'+(sv?'<span class="sep"> \u00b7 </span><span class="sv">'+esc(sv)+'</span>':"")+'</div>')+
+    (S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
 }
 function penChipHtml(r,pre){
   const tip="Pencilled in: "+penWords(r)+". Tap to book it, drag to move it.";
@@ -3573,8 +3592,8 @@ function onUp(e){
     const ns=DR.rzS;      // (the new start, for the top edge)
     endDrag();
     S.noClickUntil=Date.now()+500;
-    const j=S.byId[id];
-    if(started&&j&&tmToMin(j.start_time)!=null&&(top?ns!==s0:d!==orig))moveJob(j,top?{start_time:minToTm(ns),duration_min:d}:{duration_min:d});
+    const j=pen?penById(id):S.byId[id];      // (a pencilled note stretches the same way: only the note changes, nothing is booked)
+    if(started&&j&&tmToMin(j.start_time)!=null&&(top?ns!==s0:d!==orig)){const p=top?{start_time:minToTm(ns),duration_min:d}:{duration_min:d};if(pen)movePen(j,p);else moveJob(j,p);}
     else if(started)renderBody();      // nothing changed: put the card back the way it was drawn
     return;
   }
@@ -3658,7 +3677,8 @@ function moveLabel(patch,j){
   if("start_time" in patch)parts.push(patch.start_time==null?"no start time":fmtMin(tmToMin(patch.start_time)));
   if("job_date" in patch)parts.push(dayShort(patch.job_date));
   if("staff_id" in patch){const s=patch.staff_id&&S.staffById[patch.staff_id];parts.push(patch.staff_id?(s?s.name:"someone else"):"Unassigned");}
-  return "Moved to "+parts.join(", ");
+  if("duration_min" in patch)parts.push(fmtDur(patch.duration_min));      // (a pencilled note saved from the booking bar with a new length)
+  return parts.length?"Moved to "+parts.join(", "):"Saved";
 }
 async function moveJob(j,patch,isUndo){
   const id=j.id,old={};
@@ -6397,6 +6417,7 @@ function quickHtml(){
     '<input type="hidden" id="f-street"><input type="hidden" id="f-suburb"><input type="hidden" id="f-state"><input type="hidden" id="f-postcode">';
   return h+'</div></div><div class="barfoot"><div id="sh-msg" role="alert"></div><div class="barstat" id="q-stat" role="status"></div>'+
     '<div class="barbtns"><button type="button" class="btn pri" id="q-book" data-sh="qbook" hidden></button>'+
+    '<button type="button" class="btn" id="q-pen" data-sh="qpen" hidden>Save, keep pencilled</button>'+
     '<button type="button" class="btn" id="sh-save" data-sh="qnotime">Save, no time</button></div></div>';
 }
 // o = {staff, date, time, exact}. exact = the day came from a tap on a column of the grid, so a day that has gone is kept (it is not moved to today).
@@ -6664,6 +6685,7 @@ function barRefresh(){
   }
   const st=byId("q-stat"),sig=cls+"|"+txt;
   if(st&&SH.statSig!==sig){SH.statSig=sig;st.className="barstat"+(cls?" "+cls:"");st.innerHTML=html||((cls==="rdy"?'<span class="sw" aria-hidden="true"></span>':"")+"<span>"+esc(txt)+"</span>");}
+  const pb=byId("q-pen");if(pb){pb.hidden=!SH.pencilId;pb.disabled=!!SH.busy;}      // opened from a pencilled note: its new day, time, person or length can be saved back to the note without booking it
   const bk=byId("q-book");
   if(bk){bk.hidden=!sl;if(sl){const t="Book "+slotTxt(sl);if(bk.textContent!==t)bk.textContent=t;}}
   // Save with no time says the day and the person it books for (they are in More and the Who row, which can be scrolled out of sight). With a time chosen, the Book button beside it says it.
@@ -6960,6 +6982,7 @@ function handleSheetAction(a,e){
   else if(k==="qedit"){SH.qEdit=!SH.qEdit;if(SH.qEdit)SH.bmore=true;quickSync();}
   else if(k==="qchange"){quickChangeClient();}
   else if(k==="qbook"){SH.whoKeep=null;quickSave();}
+  else if(k==="qpen")savePenFromBar();
   else if(k==="qnotime"){SH.whoKeep=null;setVal("f-time","");quickSync();quickSave();}
   else if(k==="qmore"){quickMore();}
 }
