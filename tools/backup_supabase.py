@@ -91,6 +91,7 @@ TABLES = [
     ("jobbook_files", "name", 5),
     ("plan_blocks", "id", 1000),
     ("day_notes", "note_date", 1000),
+    ("staff_day_notes", "note_date", 1000),      # added 2026-12-10 (SQL 59): Mitch's notes to Andrew at the top of a day
     # added 2026-12-07 (SQL 49, 52, 54): these were being skipped while the run still said OK
     ("pencilled", "id", 1000),
     ("timesheets", "id", 1000),

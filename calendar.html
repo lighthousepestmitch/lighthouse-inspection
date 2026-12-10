@@ -399,6 +399,23 @@ body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:non
 .dnbox textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--ink);resize:vertical}
 .dnr{display:flex;align-items:center;gap:8px;margin-top:8px}
 .dnr .hint{flex:1;font-size:12px;color:var(--ink2)}
+/* a note to a worker at the top of his day (59_staff_day_notes.sql): soft yellow for Mitch, loud yellow with a Got it button for the worker */
+.snrow .gut{background:var(--noteBg)!important;color:var(--noteInk)!important}
+.snote{display:block;flex:1;width:100%;text-align:left;font:inherit;font-size:11px;line-height:1.25;padding:3px 5px;border:0;background:transparent;color:var(--ink2);cursor:pointer;min-height:22px;white-space:pre-line;overflow-wrap:anywhere}
+button.snote{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4}
+button.snote:hover{filter:brightness(.97)}
+.snote .mplus{opacity:.55}
+.snote.has{background:var(--noteBg);color:var(--noteInk);font-weight:600;box-shadow:inset 3px 0 0 var(--noteDot)}
+.snst{display:block;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--over)}
+.snst.ok{color:var(--ok)}
+.snote.tech{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:#FFD400;color:#14201E;font-size:15px;line-height:1.35;padding:8px 10px;cursor:default;box-shadow:inset 4px 0 0 #14201E}
+.snote.tech .snfrom{width:100%;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;opacity:.8}
+.snote.tech .sntx{flex:1 1 180px;white-space:pre-line}
+.snote.tech .snst.ok{color:#14201E;font-size:11px}
+.snok{flex:none;font:inherit;font-weight:800;font-size:15px;padding:7px 16px;border-radius:8px;border:2px solid #14201E;background:#fff;color:#14201E;cursor:pointer}
+.snok:disabled{opacity:.6}
+.sntop{margin:0 0 12px}
+.sntop .snote.tech{border-radius:10px;padding:12px 14px;font-size:16px;box-shadow:inset 5px 0 0 #14201E,0 2px 8px rgba(20,32,30,.25)}
 
 /* tech list */
 .wrap{max-width:720px;margin:0 auto;padding:0 14px 40px}
@@ -808,7 +825,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-09f";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-10a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -1736,6 +1753,7 @@ function stopApp(){
   S.siteRows={};S.noAccessCol=false;S.baitSites=null;S.baitLoading=false;S.baitErr="";S.baitBooked={};
   S.live="";S.jobs=[];S.byId={};S.loaded=false;S.range=null;S.starting=false;
   S.plan=null;S.notes=null;S.noPlanTbl=false;S.noNotesTbl=false;S.pen=null;S.noPenTbl=false;closeDayNote();
+  S.sn=null;S.noSnTbl=false;closeStaffNote();
   D.q=[];D.want={};clearTimeout(D.pumpT);D.pumpT=0;clearTimeout(D.fbT);D.fbT=0;if(D.rafT){try{cancelAnimationFrame(D.rafT);}catch(e){}D.rafT=0;}
   offClear();      // and the saved jobs (the offline copy) go with them
   driveWipe();      // the saved drive times have client addresses in them: they don't stay on the device after a log out (this runs for a log out, a login that ran out, and a different person logging in)
@@ -1849,8 +1867,8 @@ async function fetchJobs(silent){
     if(r.error)throw r.error;
     const rows=r.data||[];
     // Master only: the prices of these jobs (and, on a refresh, the usual prices) come from their own tables and are merged into the jobs in memory. A worker never asks.
-    if(S.isMaster){await Promise.all([attachPrices(rows),silent?loadUsualPrices():null,loadPlanNotes(range),loadSiteRows(rows),loadHours()]);if(seq!==S.fetchSeq)return;}
-    else{await Promise.all([loadSiteRows(rows),loadHours()]);if(seq!==S.fetchSeq)return;}      // (both need the access notes for the addresses on screen)
+    if(S.isMaster){await Promise.all([attachPrices(rows),silent?loadUsualPrices():null,loadPlanNotes(range),loadStaffNotes(range),loadSiteRows(rows),loadHours()]);if(seq!==S.fetchSeq)return;}
+    else{await Promise.all([loadSiteRows(rows),loadHours(),loadStaffNotes(range)]);if(seq!==S.fetchSeq)return;}      // (both need the access notes for the addresses on screen, and the notes Mitch left at the top of the days)
     setJobs(rows);S.range=range;S.loaded=true;S.loadErr="";
     offSave(rows,range);
     if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);      // quote photos that couldn't go before
@@ -2590,6 +2608,111 @@ function openDayNote(d){
   try{ta.focus();}catch(e){}
 }
 
+/* ---------- a note to a worker at the top of his day (59_staff_day_notes.sql, Mitch 2026-12-10) ----------
+   "notes at top of day so when Andrew opens his I can type stuff like if you can fit this job in at 1 Test St do it, but if not all good as no one's home".
+   Mitch writes one note per day per worker (a yellow row under "Maybe" in the day and week views). The worker sees it in loud yellow at the top of that day
+   and taps "Got it", which Mitch then sees on the note. The worker can only read his own notes, and changing the wording asks him again.
+   Not the "Maybe" note above: that one is Mitch's own and the worker never sees it. Until the 59 update is run nothing shows. */
+async function loadStaffNotes(range){
+  if(S.noSnTbl)return;
+  try{
+    const r=await S.sb.from("staff_day_notes").select("note_date,staff_id,body,seen_at").gte("note_date",range.from).lte("note_date",range.to);
+    if(r.error){if(missingTable(r.error,"staff_day_notes")){S.noSnTbl=true;S.sn=null;}else throw r.error;}
+    else{
+      const m={};
+      (r.data||[]).forEach(function(x){if(!x.body)return;const d=String(x.note_date).slice(0,10);(m[d]=m[d]||{})[x.staff_id]={body:x.body,seen_at:x.seen_at||null};});
+      S.sn=m;
+    }
+  }catch(e){console.warn("The notes for the team didn't load.",e);}
+}
+function snWho(){      // who gets a note row: every active worker for Mitch, just himself for a worker
+  if(!S.sn)return [];
+  if(S.isMaster)return activeStaff().filter(function(c){return c.role==="tech";});
+  return S.me?[S.me]:[];
+}
+function snGet(d,id){const m=S.sn&&S.sn[d];return (m&&m[id])||null;}
+function snAny(d){const m=S.sn&&S.sn[d];return !!(m&&Object.keys(m).length);}
+function snBoss(){const b=(S.staff||[]).filter(function(c){return c.role==="master";})[0];return (b&&firstWord(b.name))||"Mitch";}
+function snTime(ts){const t=new Date(ts);if(isNaN(t))return "";return hm(t.getHours()*60+t.getMinutes())+(t.getHours()<12?"am":"pm");}
+function snCellHtml(d,c){
+  const n=snGet(d,c.id),first=firstWord(c.name);
+  if(S.isMaster){
+    const at=' data-act="snote" data-date="'+esc(d)+'" data-staff="'+esc(c.id)+'"';
+    if(!n)return '<button type="button" class="snote"'+at+' title="'+esc("Write a note "+first+" sees at the top of this day")+'"><span class="mplus">+ note for '+esc(first)+'</span></button>';
+    return '<button type="button" class="snote has"'+at+' title="'+esc(n.body)+'"><span class="snst'+(n.seen_at?" ok":"")+'">'+
+      (n.seen_at?"&#10003; "+esc(first)+" got it "+esc(snTime(n.seen_at)):"Not read yet")+'</span>'+esc(n.body)+'</button>';
+  }
+  if(!n)return "";
+  return '<div class="snote has tech" role="note"><span class="snfrom">Note from '+esc(snBoss())+'</span><span class="sntx">'+esc(n.body)+'</span>'+
+    (n.seen_at?'<span class="snst ok">&#10003; Got it</span>':'<button type="button" class="snok" data-act="snseen" data-date="'+esc(d)+'">Got it</button>')+'</div>';
+}
+function snLabel(c){return S.isMaster?firstWord(c.name):"Note";}
+function snTip(c){return S.isMaster?"A note "+firstWord(c.name)+" sees at the top of the day. Tap a day to write one.":"A note from "+snBoss()+" for this day";}
+function snDayRows(d){      // the day view: one full-width row per worker, under "Maybe"
+  return snWho().map(function(c){
+    if(!S.isMaster&&!snGet(d,c.id))return "";
+    return '<div class="grow dnrow snrow"><div class="gut" title="'+esc(snTip(c))+'">'+esc(snLabel(c))+'</div><div class="wnc" style="grid-column:2/-1">'+snCellHtml(d,c)+'</div></div>';
+  }).join("");
+}
+function snWeekRows(days){      // the week view: one row per worker, a cell per day
+  return snWho().map(function(c){
+    if(!S.isMaster&&!days.some(function(d){return snGet(d,c.id);}))return "";
+    return '<div class="wrow wnr snrow"><div class="gut" title="'+esc(snTip(c))+'">'+esc(snLabel(c))+'</div>'+days.map(function(d){return '<div class="wnc">'+snCellHtml(d,c)+'</div>';}).join("")+'</div>';
+  }).join("");
+}
+function closeStaffNote(){const o=byId("snov");if(o&&o.parentNode)o.parentNode.removeChild(o);}
+function openStaffNote(d,id){
+  const c=S.staffById&&S.staffById[id];
+  if(!S.isMaster||!S.sn||!d||!c)return;
+  closeStaffNote();closeDayNote();
+  const first=firstWord(c.name),n=snGet(d,id);
+  const ov=document.createElement("div");ov.id="snov";ov.className="dnov";
+  ov.innerHTML='<div class="dnbox" role="dialog" aria-label="'+esc("Note for "+first)+'"><div class="dnh">'+esc("Note for "+first+", "+niceDate(d))+'</div>'+
+    '<div class="dnsub">'+esc(first+" sees this in yellow at the top of the day and taps Got it."+(n&&n.seen_at?" Got it at "+snTime(n.seen_at)+". Changing the words asks again.":""))+'</div>'+
+    '<textarea id="sn-t" rows="5" maxlength="1000" aria-label="'+esc("Note for "+first)+'" placeholder="e.g. If you can fit in 1 Test St, do it. If not, all good, no one\'s home."></textarea>'+
+    '<div class="dnr"><span class="hint" id="sn-s" role="status"></span><button type="button" class="btn" id="sn-x">Cancel</button><button type="button" class="btn ok" id="sn-ok">Save</button></div></div>';
+  document.body.appendChild(ov);
+  const ta=byId("sn-t");ta.value=(n&&n.body)||"";
+  let busy=false;
+  async function save(){
+    if(busy)return;busy=true;byId("sn-ok").disabled=true;byId("sn-s").textContent="Saving...";
+    const text=ta.value.trim();
+    try{
+      const r=text?await S.sb.from("staff_day_notes").upsert({note_date:d,staff_id:id,body:text},{onConflict:"note_date,staff_id"}).select("body,seen_at")
+                  :await S.sb.from("staff_day_notes").delete().eq("note_date",d).eq("staff_id",id).select("note_date");
+      if(r.error)throw r.error;
+      if(text){
+        const row=(r.data||[])[0];if(!row)throw new Error("The note didn't save. Try again.");
+        (S.sn[d]=S.sn[d]||{})[id]={body:row.body,seen_at:row.seen_at||null};
+      }else if(S.sn[d]){delete S.sn[d][id];if(!Object.keys(S.sn[d]).length)delete S.sn[d];}
+      closeStaffNote();renderBody();
+    }catch(e){
+      busy=false;const ok=byId("sn-ok");if(ok)ok.disabled=false;
+      const st=byId("sn-s");if(st)st.textContent=missingTable(e,"staff_day_notes")?"Notes for "+first+" need the 59 database update.":friendly(e);
+    }
+  }
+  byId("sn-ok").onclick=save;byId("sn-x").onclick=closeStaffNote;
+  ov.addEventListener("mousedown",function(e){if(e.target===ov)closeStaffNote();});
+  ta.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){e.preventDefault();closeStaffNote();}
+    else if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();save();}
+  });
+  try{ta.focus();}catch(e){}
+}
+async function staffNoteSeen(d,btn){      // the worker's "Got it"
+  if(S.isMaster||!S.me)return;
+  const n=snGet(d,S.me.id);if(!n||n.seen_at)return;
+  if(btn)btn.disabled=true;
+  try{
+    const r=await S.sb.rpc("staff_day_note_seen",{p_date:d});
+    if(r.error)throw r.error;
+    n.seen_at=r.data||new Date().toISOString();renderBody();
+  }catch(e){
+    if(btn)btn.disabled=false;
+    toast("Got it didn't go through. "+friendly(e),true);
+  }
+}
+
 /* ---------- day view ---------- */
 function lanes(list){
   list.sort(function(a,b){return a.s-b.s||a.e-b.e;});
@@ -2650,7 +2773,7 @@ function dayHtml(){
     body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(S.date,g)+leaveColHtml(S.date,c.id,g)+laneCardsHtml(mine,g,colW,penLane(S.date,c.id))+'</div>';
   });
   return '<div class="dayline"><div class="gridwrap" id="gw"><div class="grid" style="--n:'+(cols.length+(plan?1:0))+'">'+
-    '<div class="gtop"><div class="grow">'+head+'</div>'+(maybe?'<div class="grow dnrow"><div class="gut" title="Jobs that might happen this day. Tap to add a note.">Maybe</div><div class="wnc" style="grid-column:2/-1">'+maybeHtml(S.date)+'</div></div>':"")+'<div class="grow ntrow'+(ntCount?"":" thin")+'">'+nt+'</div></div>'+
+    '<div class="gtop"><div class="grow">'+head+'</div>'+(maybe?'<div class="grow dnrow"><div class="gut" title="Jobs that might happen this day. Tap to add a note.">Maybe</div><div class="wnc" style="grid-column:2/-1">'+maybeHtml(S.date)+'</div></div>':"")+snDayRows(S.date)+'<div class="grow ntrow'+(ntCount?"":" thin")+'">'+nt+'</div></div>'+
     '<div class="grow gb">'+gutHtml(g,hpx)+body+'</div></div></div>'+
     trayHtml(tray,penLoose(dayD,solo))+'</div>';
 }
@@ -2689,7 +2812,7 @@ function weekHtml(){
   const big=!isNarrow();
   const slim=days.map(function(d){      // a Saturday or Sunday with nothing in it only gets a sliver
     const w=parseYmd(d).getDay(),one={};one[d]=true;
-    return big&&(w===0||w===6)&&!onGrid.some(function(j){return j.job_date===d;})&&!penPlacedIn(one,colIds).length&&!(S.notes&&S.notes[d]);
+    return big&&(w===0||w===6)&&!onGrid.some(function(j){return j.job_date===d;})&&!penPlacedIn(one,colIds).length&&!(S.notes&&S.notes[d])&&!snAny(d);
   });
   const slimN=slim.filter(Boolean).length;
   const dayW=(gridWidth()-slimN*64)/Math.max(1,days.length-slimN),laneW=(dayW-(plan&&big?24:0))/Math.max(1,people.length+(plan&&!big?0.62:0)),many=people.length>1;
@@ -2719,7 +2842,7 @@ function weekHtml(){
   let mrow="";
   if(maybe)mrow='<div class="wrow wnr"><div class="gut" title="Jobs that might happen: tap a day to add a note">Maybe</div>'+days.map(function(d){return '<div class="wnc">'+maybeHtml(d)+'</div>';}).join("")+'</div>';
   return '<div class="dayline wkline">'+weekTrayHtml(tray,penLoose(inWk,solo))+'<div class="gridwrap" id="gw"><div class="grid wk" style="--n:'+days.length+';--cols:'+slim.map(function(x){return x?"64px":"minmax(0,1fr)";}).join(" ")+'">'+
-    '<div class="gtop"><div class="wrow">'+head+'</div>'+mrow+'<div class="wrow wln'+(onGrid.some(function(j){return !isTimed(j);})?"":" thin")+'">'+strip+'</div></div>'+
+    '<div class="gtop"><div class="wrow">'+head+'</div>'+mrow+snWeekRows(days)+'<div class="wrow wln'+(onGrid.some(function(j){return !isTimed(j);})?"":" thin")+'">'+strip+'</div></div>'+
     '<div class="wrow gb">'+gutHtml(g,hpx)+body+'</div></div></div></div>';
 }
 // the week's unassigned jobs as one row of chips ("Tue 9:00 Smith"), in day and time order. Drag one onto the grid to give it a person.
@@ -2743,6 +2866,7 @@ function weekTrayHtml(list,pens){
 function techHtml(){
   const mine=visibleJobs().filter(function(j){return j.job_date===S.date&&j.staff_id===S.me.id;}).sort(function(a,b){return byTime(a,b)||driveOrder(a,b);});
   let h='<div class="wrap">';
+  if(snGet(S.date,S.me.id))h+='<div class="sntop">'+snCellHtml(S.date,S.me)+'</div>';      // Mitch's note for this day, above the jobs (59_staff_day_notes.sql)
   if(!mine.length)h+='<div class="empty"><h3>Nothing booked</h3><p>No jobs for '+esc(niceDate(S.date))+'.</p></div>';
   mine.forEach(function(j){h+=techCard(j);});
   return h+'</div>';
@@ -6860,6 +6984,8 @@ function handleAct(k,el){
   else if(k==="qadd"){if(Date.now()<S.noClickUntil)return;openQuick(el.hasAttribute("data-staff")?{staff:el.getAttribute("data-staff"),date:el.getAttribute("data-date")||S.date,time:""}:{});}      // not the click that ends a drag onto an empty strip
   else if(k==="pwho")setPhoneWho(el.getAttribute("data-who"));
   else if(k==="dnote")openDayNote(el.getAttribute("data-date"));
+  else if(k==="snote")openStaffNote(el.getAttribute("data-date"),el.getAttribute("data-staff"));
+  else if(k==="snseen")staffNoteSeen(el.getAttribute("data-date"),el);
   else if(k==="godate"){S.barPrevView=null;S.view="day";savePrefs();gotoDate(el.getAttribute("data-date"));}
   else if(k==="retry"){S.loadErr="";fetchJobs(false);}
 }
