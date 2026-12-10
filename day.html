@@ -48,6 +48,12 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .nt{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--noteBg);color:var(--noteInk);border:1px solid var(--noteLine);font-size:.92rem;white-space:pre-wrap;word-break:break-word}
 .nt b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.03em}
 .nt.plain{background:#F1F4F1;color:var(--ink2);border-color:var(--line)}
+/* Mitch's own reminders: his note on his own day, and a pencilled note that starts with REMINDER. Bright orange so they can't be missed (Mitch, 2026-12-10: "very bright, very noticeable") */
+.remb{margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#FF7A00;color:#14201E;border:3px solid #9A3A00;box-shadow:0 2px 8px rgba(20,32,30,.25);font-size:1.15rem;font-weight:700;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+.remb b{display:block;font-size:.85rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+.job.pen.rem{background:#FF7A00;color:#14201E;border:3px solid #9A3A00;box-shadow:0 2px 8px rgba(20,32,30,.25)}
+.job.pen.rem .jn{font-size:1.15rem;font-weight:800}
+.job.pen.rem .tag{background:#14201E;color:#fff}
 .jb{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
 .jb a,.jb span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700;font-size:.92rem;text-decoration:none;line-height:1.15}
 .jb a.pri{background:var(--deep);color:#fff;border-color:var(--deep)}
@@ -82,7 +88,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Offline: the last good list is kept on this phone and shown (with the time it is as at) when there is no signal. */
 (function(){
 "use strict";
-var BUILD="2026-12-10a";
+var BUILD="2026-12-10b";
 var DAYS_AHEAD=7,LS_WHO="lpc_day_who",LS_CACHE="lpc_day_cache";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],jobs:[],pen:[],props:[],hrs:null,who:"both",at:0,cached:false,err:"",noContact:false,starting:false,loaded:false,last:0};
@@ -240,18 +246,20 @@ function accessFor(j){
 // who is off that day (approved or waiting time off, NSW public holidays): one grey line each, so a job is not booked on a day Andrew is away
 function noteLines(d){      // the day's notes (59_staff_day_notes.sql) in yellow under the day's heading, for whoever is picked at the top
   if(!S.sn||!S.sn.length)return "";
-  var out="";
+  var mine="",out="";      // Mitch's own note goes first, as a bright orange REMINDERS band (Mitch, 2026-12-10: "very bright, very noticeable")
   activeStaff().forEach(function(p){
     if(S.who!=="both"&&S.who!==p.id)return;
     S.sn.forEach(function(n){
       if(String(n.note_date).slice(0,10)!==d||n.staff_id!==p.id||!n.body)return;
-      var own=p.role==="master",who=firstWord(p.name);
-      out+='<div class="nt dn"><b>'+(own?"Note: ":"Note for "+esc(who)+": ")+'</b>'+esc(n.body)+
-        (own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
+      var who=firstWord(p.name);
+      if(p.role==="master"){mine+='<div class="remb"><b>Reminders</b>'+esc(n.body)+'</div>';return;}
+      out+='<div class="nt dn"><b>Note for '+esc(who)+': </b>'+esc(n.body)+
+        '<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small></div>';
     });
   });
-  return out;
+  return mine+out;
 }
+function isRem(r){return /^reminder/i.test(trim(r.name)||trim(r.raw));}      // a pencilled note that starts with REMINDER ("REMINDER: ring Tracey") is one of Mitch's call reminders
 function leaveLines(d){
   if(!S.hrs||!window.LPCHours)return "";
   var H=window.LPCHours,out="",seenPH=false;
@@ -385,7 +393,7 @@ async function onBoxes(el){
 }
 function penCard(r,both){
   var s=tm(r.start_time),col=safeColour((staffById(r.staff_id)||{}).colour);
-  return '<article class="job pen" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtT(s)))+'</b><span class="tag">Pencilled</span>'+(both||r.staff_id?'<span class="tag">'+esc(personTag(r.staff_id))+'</span>':"")+'</div>'+
+  return '<article class="job pen'+(isRem(r)?" rem":"")+'" style="--sc:'+col+'"><div class="jt"><b>'+(s==null?"No time":esc(fmtT(s)))+'</b><span class="tag">Pencilled</span>'+(both||r.staff_id?'<span class="tag">'+esc(personTag(r.staff_id))+'</span>':"")+'</div>'+
     '<div class="jn">'+esc(trim(r.raw)||trim(r.name)||"Pencilled note")+'</div></article>';
 }
 function render(){

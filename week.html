@@ -51,6 +51,14 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .sncell small.ok{color:var(--ok,#276B59)}
 .wgh button{position:relative}
 .wgh .snd{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#F2C230;box-shadow:0 0 0 1.5px #14201E}
+/* Mitch's own reminders: his note on his own day, and a pencilled note that starts with REMINDER. Bright orange so they can't be missed (Mitch, 2026-12-10: "very bright, very noticeable") */
+.sncell.own{background:#FF7A00;color:#14201E;border:3px solid #9A3A00;box-shadow:0 2px 6px rgba(20,32,30,.25);font-size:1rem;font-weight:700;line-height:1.35}
+.sncell.own b{display:block;font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.wgh .snd.own{top:2px;right:2px;width:14px;height:14px;background:#FF7A00;box-shadow:0 0 0 2px #14201E}
+.dj.pen.rem{background:#FF7A00;color:#14201E;border:3px solid #9A3A00;box-shadow:0 2px 6px rgba(20,32,30,.3)}
+.dj.pen.rem .s{color:#14201E}
+.nt button.rem{background:#FF7A00;border:2px solid #9A3A00;color:#14201E;font-weight:800}
+.wl .wb.pen.rem{background:#FF7A00;color:#14201E;border:2px solid #9A3A00}
 .dvu>.nt{margin:0;align-content:flex-start}
 .dvu>.nt button{min-height:36px;border-radius:10px}
 .dvg{position:relative;margin-top:6px}
@@ -179,7 +187,7 @@ textarea.xi{min-height:72px;resize:vertical}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-10a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-10b";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -540,7 +548,7 @@ function blockHtml(e,col,ds){
     if(j.status==="done")cls+=" done";
     if(qt){cls+=" quote";lines.unshift(["m","Quote: "+qt]);if(trim(j.proposal_note))lines.splice(1,0,["s",noteLine(j.proposal_note)]);}
   }else{
-    var r=e.pen;act="pen";id=r.id;cls+=" pen";
+    var r=e.pen;act="pen";id=r.id;cls+=" pen"+(isRem(r)?" rem":"");
     lines=[["m",r.name||noteLine(r.raw)||"Pencilled"],["s",briefAddr(r.address)],["s",r.job||""],["s","Pencilled in"]];
   }
   lines=lines.filter(function(l){return l[1];});
@@ -574,7 +582,7 @@ function ntChip(x){
     var qt=quoteOf(x);
     return '<button type="button"'+(qt?' class="quote"':"")+' data-a="job" data-id="'+esc(x.id)+'">'+esc((qt?"Quote: ":"")+(isTodo(x)?(noteLine(x.notes)||"To do"):(briefAddr(x.address)||(x.client&&x.client.name)||"Job")))+'</button>';
   }
-  return '<button type="button" data-a="pen" data-id="'+esc(x.id)+'">'+esc("Pencilled: "+(x.name||noteLine(x.raw)||"note"))+'</button>';
+  return '<button type="button"'+(isRem(x)?' class="rem"':"")+' data-a="pen" data-id="'+esc(x.id)+'">'+esc("Pencilled: "+(x.name||noteLine(x.raw)||"note"))+'</button>';
 }
 // 7am to 5pm, stretched when a job falls outside it (and, today, to keep the "now" line on the page)
 function dayRange(d,ppl,nowMin){
@@ -583,6 +591,7 @@ function dayRange(d,ppl,nowMin){
   if(d===today()&&nowMin>=5*60&&nowMin<=20*60){a=Math.min(a,nowMin);b=Math.max(b,nowMin+15);}
   return [Math.floor(a/60)*60,Math.min(24*60,Math.ceil(b/60)*60)];
 }
+function isRem(r){return /^reminder/i.test(trim(r.name)||trim(r.raw));}      // a pencilled note that starts with REMINDER ("REMINDER: ring Tracey") is one of Mitch's call reminders: bright orange
 function snFor(d,id){if(!S.sn)return null;for(var i=0;i<S.sn.length;i++){var n=S.sn[i];if(String(n.note_date).slice(0,10)===d&&n.staff_id===id&&n.body)return n;}return null;}
 function dayViewHtml(d,ppl,nowMin){
   var r=dayRange(d,ppl,nowMin),ds=r[0],de=r[1],H=Math.round((de-ds)*PPM_DAY),wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,past=d<today();
@@ -596,7 +605,7 @@ function dayViewHtml(d,ppl,nowMin){
   if(sns.some(Boolean))h+='<div class="dvsn"><span></span>'+sns.map(function(n,i){
     if(!n)return '<div></div>';
     var own=ppl[i].role==="master",who=firstWord(ppl[i].name);
-    return '<div class="sncell">'+esc(n.body)+(own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
+    return '<div class="sncell'+(own?" own":"")+'">'+(own?'<b>Reminders</b>':"")+esc(n.body)+(own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
   }).join("")+'</div>';
   var un=S.jobs.filter(function(j){return j.job_date===d&&!j.staff_id;}).concat(S.pen.filter(function(x){return x.job_date===d&&!x.staff_id;}));
   if(un.length)h+='<div class="nt"><span class="emp" style="margin:0">Nobody yet:</span>'+un.map(ntChip).join("")+'</div>';
@@ -697,7 +706,7 @@ function laneBlocks(p,d,narrow){
     var qt=quoteOf(j),parts=blockParts(j,narrow);if(qt)parts=[parts[0],parts[1],"Quote: "+qt];
     box(s,e,(isTodo(j)?"todo ":"")+(j.status==="done"?"done ":"")+(qt?"quote":""),j.id,"job",parts,fmtRange(s,e)+" "+blockParts(j,false).filter(Boolean).join(", ")+(qt?". Needs quote: "+qt:""));});
   S.pen.forEach(function(r){if(r.job_date!==d||r.staff_id!==p.id)return;var s=tm(r.start_time);if(s==null)return;var e=s+(+r.duration_min||60);
-    box(s,e,"pen",r.id,"pen",penParts(r,narrow),"Pencilled "+fmtRange(s,e)+" "+penParts(r,false).filter(Boolean).join(", "));});
+    box(s,e,"pen"+(isRem(r)?" rem":""),r.id,"pen",penParts(r,narrow),"Pencilled "+fmtRange(s,e)+" "+penParts(r,false).filter(Boolean).join(", "));});
   return out;
 }
 function weekGridHtml(ppl,nowMin){
@@ -707,7 +716,8 @@ function weekGridHtml(ppl,nowMin){
   var h='<div class="wg" style="--n:'+days.length+';--h:'+H+'px;--hh:'+HH+'px"><div class="wgh"><div></div>';
   days.forEach(function(d){
     var dd=parseYmd(d),nn=ppl.map(function(p){var n=snFor(d,p.id);return n?firstWord(p.name)+": "+n.body:"";}).filter(Boolean);      // a yellow dot on a day with a note: tap the day to read it
-    h+='<button type="button" class="'+(d===t?"today":"")+(nn.length?" hasn":"")+'" data-a="wkday" data-d="'+esc(d)+'" aria-label="Open '+esc(dayLbl(d))+(nn.length?" (has a note)":"")+'"'+(nn.length?' title="'+esc(nn.join("\n"))+'"':"")+'>'+DOW[dd.getDay()]+'<br>'+dd.getDate()+(nn.length?'<i class="snd" aria-hidden="true"></i>':"")+'</button>';
+    var mine=ppl.some(function(p){return p.role==="master"&&snFor(d,p.id);});      // Mitch's own reminders: a bigger orange dot (Mitch, 2026-12-10)
+    h+='<button type="button" class="'+(d===t?"today":"")+(nn.length?" hasn":"")+'" data-a="wkday" data-d="'+esc(d)+'" aria-label="Open '+esc(dayLbl(d))+(nn.length?" (has a note)":"")+'"'+(nn.length?' title="'+esc(nn.join("\n"))+'"':"")+'>'+DOW[dd.getDay()]+'<br>'+dd.getDate()+(nn.length?'<i class="snd'+(mine?" own":"")+'" aria-hidden="true"></i>':"")+'</button>';
   });
   h+='</div><div class="wgb"><div class="wgut">';
   for(var m=DAY_START;m<DAY_END;m+=60)h+='<span style="top:'+Math.round((m-DAY_START)*PPM+7)+'px">'+hr12(m)+'</span>';
