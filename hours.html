@@ -30,6 +30,8 @@ h2{margin:18px 2px 6px;font-size:1.05rem}
 .bn{margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--soonBg);color:var(--soon);font-size:.9rem}
 .bn.bad{background:var(--overBg);color:var(--over)}
 .big{font-size:1.5rem;font-weight:800}
+.big.neg,.sub b.neg,#b-bal.neg{color:#A23C29}
+#b-bal{margin-top:12px;font-size:.92rem;line-height:1.4}
 .sub{color:var(--ink2);font-size:.9rem}
 .bar{height:10px;border-radius:99px;background:#E7EBE8;overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--deep)}
 .bar.over i{background:var(--ok)}
@@ -70,7 +72,7 @@ textarea.in1{padding:10px 12px;min-height:70px}
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
 <script src="lpc-sw-banner.js?v=1" defer></script>
-<script src="lpc-hours.js?v=3"></script>
+<script src="lpc-hours.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
 /* Hours (Mitch, 2026-12-03). Start, finish and break for each day, the week against 38 hours, the running time in lieu total, and time off requests.
@@ -78,7 +80,7 @@ textarea.in1{padding:10px 12px;min-height:70px}
    Tables: timesheets, time_off, public_holidays (SQL 54). Nothing here sends a message to anyone. */
 (function(){
 "use strict";
-var H=window.LPCHours,BUILD="2026-12-08a";
+var H=window.LPCHours,BUILD="2026-12-10a";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],who:"",sheets:[],off:[],hols:[],pending:[],week:"",loaded:false,starting:false,err:"",needSql:false};
 var SH=null,toastT=0;
@@ -138,6 +140,7 @@ async function onSession(session){
     try{localStorage.setItem("lpc_role",me.data.role);}catch(e){}
     var st=await S.sb.from("staff").select("id,name,role,colour,active");if(st.error)throw st.error;
     S.staff=st.data||[];
+    try{var sd=await S.sb.from("staff").select("id,start_date");if(!sd.error)(sd.data||[]).forEach(function(x){var s=staffById(x.id);if(s)s.start_date=x.start_date;});}catch(e){}      // annual leave builds up from here (SQL 60). Until it is run: no annual leave card.
     if(isMaster()){var t=techs();var w="";try{w=localStorage.getItem("lpc_hours_who")||"";}catch(e){}S.who=(w&&staffById(w))?w:(t[0]?t[0].id:"");}
     else S.who=S.me.id;
     S.week=H.mondayOf(today());S.loaded=true;
@@ -161,17 +164,27 @@ function render(){
   // time in lieu: first thing on the page, a running total that moves every day (Mitch, 2026-12-07)
   var bk=H.bank(data(),who,t);
   h+='<div class="card" style="margin-top:10px"><b>Time in lieu</b><div class="big">'+esc(H.fmtSigned(bk.hours))+'</div><div class="sub">Running total since '+esc(dayLbl(H.BANK_START))+'. It moves each day the hours are saved.'+(bk.hours>0.0001?' Hours owed to '+esc(firstWord(p.name))+'.':bk.hours<-0.0001?' Hours owed back to the business.':'')+'</div>';
+  var la=H.lieuAhead(data(),who,t);      // time in lieu already booked, so the minus shows now (Mitch, 2026-12-10)
+  if(la>0.001){var le=Math.round((bk.hours-la)*100)/100;h+='<div class="sub" style="margin-top:6px">Booked ahead: '+esc(H.fmtH(la))+'. After that: <b'+(le<-0.001?' class="neg"':'')+'>'+esc(H.fmtSigned(le))+'</b>'+(le<-0.001?' (owed back to the business)':'')+'.</div>';}
   if(bk.missing.length){
     h+='<div class="bn bad" style="margin:10px 0 0">Not filled in, so not counted: '+bk.missing.slice(-8).map(function(d){return canEdit(d)?'<button type="button" data-a="edit" data-d="'+d+'" style="text-decoration:underline;font-weight:700;color:inherit;margin-right:6px">'+esc(dayLbl(d))+'</button>':esc(dayLbl(d))+' ';}).join("")+(bk.missing.length>8?' and '+(bk.missing.length-8)+' earlier':'')+'</div>';
   }
   h+='</div>';
+  // annual leave: 4 weeks a year from his start date (Mitch, 2026-12-10)
+  var al=H.annualLeave(data(),who,p.start_date,t);
+  if(al){
+    h+='<div class="card" style="margin-top:10px"><b>Annual leave left</b><div class="big'+(al.left<-0.001?' neg':'')+'">'+esc(H.fmtDays(al.left))+'</div><div class="sub">4 weeks a year, building up from '+esc(dayLbl(al.start))+' (about 1.7 days a month). Built up '+esc(H.fmtDays(al.built))+', taken '+esc(H.fmtDays(al.taken))+'.';
+    if(al.ahead>0.001)h+=' Booked ahead: '+esc(H.fmtDays(al.ahead))+'. After that (by '+esc(H.niceD(al.endDate))+'): <b'+(al.neg?' class="neg"':'')+'>'+esc(H.fmtDays(al.end))+'</b>'+(al.neg?' (taken in advance)':'')+'.';
+    if(al.waiting>0.001)h+=' Waiting for an OK: '+esc(H.fmtDays(al.waiting))+'.';
+    h+='</div></div>';
+  }
   // full days off, added up (Mitch, 2026-12-08)
   var od=H.daysOff(data(),who,t),op=H.KIND_ORDER.filter(function(k){return od.by[k];}).map(function(k){return od.by[k]+' '+kindLabel(k).toLowerCase();});
   h+='<div class="card" style="margin-top:10px"><b>Full days off</b><div class="big">'+od.days+'</div><div class="sub">'+esc(op.length?op.join(' · '):'None taken yet')+(od.ahead?esc(' · '+od.ahead+' booked ahead'):'')+'. Half days and short days come out of time in lieu unless another reason is picked.</div></div>';
   // waiting requests (Mitch)
   if(isMaster()){
     var wait=S.off.filter(function(o){return o.status==="requested";}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
-    if(wait.length){h+='<h2>Waiting for your OK</h2><div class="card">'+wait.map(function(o){var s=staffById(o.staff_id);return '<div class="row"><b>'+esc(s?firstWord(s.name):"")+': '+esc(offText(o))+'</b><div class="sub">'+esc(trim(o.note))+'</div><div class="btns"><button type="button" class="btn bad" data-a="decline" data-id="'+esc(o.id)+'">No</button><button type="button" class="btn pri" data-a="approve" data-id="'+esc(o.id)+'">OK</button></div></div>';}).join("")+'</div>';}
+    if(wait.length){h+='<h2>Waiting for your OK</h2><div class="card">'+wait.map(function(o){var s=staffById(o.staff_id);return '<div class="row"><b>'+esc(s?firstWord(s.name):"")+': '+esc(offText(o))+'</b><div class="sub">'+esc(trim(o.note))+'</div>'+offEffectHtml(o)+'<div class="btns"><button type="button" class="btn bad" data-a="decline" data-id="'+esc(o.id)+'">No</button><button type="button" class="btn pri" data-a="approve" data-id="'+esc(o.id)+'">OK</button></div></div>';}).join("")+'</div>';}
   }
   // today
   var ds=H.daySummary(data(),who,t,t),sh=ds.sheet;
@@ -278,10 +291,24 @@ function bookHtml(){
     '<div class="lbl">From</div><input class="in1" id="b-f" type="date" value="'+d+'"><div class="lbl">To (same day for part of a day)</div><input class="in1" id="b-t" type="date" value="'+d+'">'+
     '<div class="lbl">How much of the day</div><div class="chips" id="b-p">'+[["all","All day"],["am","Morning"],["pm","Afternoon"],["hrs","Some hours"]].map(function(x){return '<button type="button" class="chip" data-a="bp" data-v="'+x[0]+'" aria-pressed="'+(SH.part===x[0]?"true":"false")+'">'+x[1]+'</button>';}).join("")+'</div>'+
     '<div id="b-times" hidden><div class="lbl">Off from</div><input class="in1" id="b-s" type="time" step="300" value="07:00"><div class="lbl">Back at</div><input class="in1" id="b-e" type="time" step="300" value="11:00"></div>'+
-    '<div class="lbl">Note (optional)</div><textarea class="in1" id="b-n" placeholder="e.g. dentist, family trip"></textarea><div id="msg" role="alert"></div>'+
+    '<div class="lbl">Note (optional)</div><textarea class="in1" id="b-n" placeholder="e.g. dentist, family trip"></textarea><div id="b-bal" aria-live="polite"></div><div id="msg" role="alert"></div>'+
     '<div class="btns"><button type="button" class="btn pri" data-a="submitoff">'+(isMaster()?'Add (approved)':'Ask Mitch')+'</button></div>';
 }
-function openBook(){SH={kind:"book",kind2:"holiday",part:"all",busy:false};openSheet(bookHtml());}
+function openBook(){SH={kind:"book",kind2:"holiday",part:"all",busy:false};openSheet(bookHtml());bookBalance();}
+// the time off being booked, as a row (null while the days or times don't make sense)
+function pretendOff(){
+  var f=$("b-f")&&$("b-f").value,t=$("b-t")&&$("b-t").value;if(!f||!t||t<f)return null;
+  var row={staff_id:S.who,kind:SH.kind2,date_from:f,date_to:t,start_time:null,end_time:null,status:"approved"};
+  if(SH.part!=="all"){var a=$("b-s").value,b=$("b-e").value;if(!a||!b||H.tm(b)<=H.tm(a)||f!==t)return null;row.start_time=a;row.end_time=b;}
+  return row;
+}
+// under the note: what this does to annual leave or time in lieu, before it is sent (Mitch, 2026-12-10)
+function offEffectHtml(o){var s=staffById(o.staff_id),e=H.offEffect(data(),o.staff_id,s&&s.start_date,o,today());return e.text?'<div class="sub"'+(e.neg?' style="color:#A23C29"':'')+'>'+esc(e.text)+'</div>':'';}
+function bookBalance(){
+  var el=$("b-bal");if(!el||!SH||SH.kind!=="book")return;
+  var row=pretendOff(),p=staffById(S.who),e=row?H.offEffect(data(),S.who,p&&p.start_date,row,today()):{text:"",neg:false};
+  el.textContent=e.text;el.classList.toggle("neg",!!e.neg);
+}
 function setPart(v){
   SH.part=v;var tb=$("b-times"),s=$("b-s"),e=$("b-e");
   tb.hidden=v==="all";
@@ -334,8 +361,8 @@ document.addEventListener("click",function(ev){
   else if(k==="savesheet")saveSheet();
   else if(k==="delsheet")delSheet();
   else if(k==="book")openBook();
-  else if(k==="bk"&&SH){SH.kind2=v;SH.kindPicked=true;Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});}
-  else if(k==="bp"&&SH)setPart(v);
+  else if(k==="bk"&&SH){SH.kind2=v;SH.kindPicked=true;Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});bookBalance();}
+  else if(k==="bp"&&SH){setPart(v);bookBalance();}
   else if(k==="submitoff")submitOff();
   else if(k==="approve")decide(a.getAttribute("data-id"),"approved");
   else if(k==="decline")decide(a.getAttribute("data-id"),"declined");
@@ -344,7 +371,8 @@ document.addEventListener("click",function(ev){
   else if(k==="retry"){if(S.me)reload();else{S.starting=false;S.loaded=false;S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);});}}
   else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;showLogin();});}
 });
-document.addEventListener("change",function(ev){if(SH&&SH.kind==="book"&&ev.target.id==="b-f"&&SH.part!=="all")$("b-t").value=ev.target.value;});
+document.addEventListener("change",function(ev){if(SH&&SH.kind==="book"&&ev.target.id==="b-f"&&SH.part!=="all")$("b-t").value=ev.target.value;if(SH&&SH.kind==="book")bookBalance();});
+document.addEventListener("input",function(ev){if(SH&&SH.kind==="book"&&/^b-[ftse]$/.test(ev.target.id||""))bookBalance();});
 $("shade").addEventListener("click",closeSheet);
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&SH)closeSheet();});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&S.me&&!SH)reload();});

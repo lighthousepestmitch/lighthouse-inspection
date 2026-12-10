@@ -802,7 +802,7 @@ body.isdrag .tray.barok,body.isresize .tray.barok{outline:none}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="lpc-config.js?v=2"></script>   <!-- bump the v= number whenever lpc-config.js changes, or phones keep the old copy -->
-<script src="lpc-hours.js?v=2"></script>   <!-- the hours maths shared with hours.html (Andrew's Hours) -->
+<script src="lpc-hours.js?v=4"></script>   <!-- the hours maths shared with hours.html (Andrew's Hours) -->
 <script src="lpc-jobextras.js?v=4"></script>   <!-- the quote note and bait box wheel, shared with week.html -->
 <script src="lpc-baitcheck.js?v=1"></script>   <!-- the bait station check card, shared with baits.html -->
 <script src="lpc-sw-banner.js?v=1" defer></script>   <!-- offline opening + the "new version is ready" banner (sw.js); see tools/offline-notes.md -->
@@ -826,7 +826,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-10d";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-10e";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -2494,9 +2494,12 @@ async function loadHours(force){
   if(!force&&S.hrsAt&&Date.now()-S.hrsAt<60000)return;
   try{
     const from=addDays(window.LPCHours.mondayOf(window.LPCHours.BANK_START),-14);
-    const r=await Promise.all([S.sb.from("timesheets").select("*").gte("work_date",from),S.sb.from("time_off").select("*").gte("date_to",from),S.sb.from("public_holidays").select("holiday_date,name")]);
+    // start dates for annual leave (60_staff_start_date.sql; until it is run there are none and no annual leave shows)
+    let starts={};try{const sd=await S.sb.from("staff").select("id,start_date");if(!sd.error)(sd.data||[]).forEach(function(x){if(x.start_date)starts[x.id]=String(x.start_date).slice(0,10);});}catch(e){}
+    const offFrom=Object.keys(starts).reduce(function(m,k){return starts[k]<m?starts[k]:m;},from);      // time off back to the earliest start date, so annual leave adds up
+    const r=await Promise.all([S.sb.from("timesheets").select("*").gte("work_date",from),S.sb.from("time_off").select("*").gte("date_to",offFrom),S.sb.from("public_holidays").select("holiday_date,name")]);
     for(let i=0;i<r.length;i++)if(r[i].error){if(missingTable(r[i].error)){S.noHoursTbl=true;S.hrs=null;return;}throw r[i].error;}
-    S.hrs={sheets:r[0].data||[],off:r[1].data||[],hols:r[2].data||[]};S.hrsAt=Date.now();
+    S.hrs={sheets:r[0].data||[],off:r[1].data||[],hols:r[2].data||[],starts:starts};S.hrsAt=Date.now();
     const mi=document.querySelector('#menu [data-act="hours"]');if(mi)mi.innerHTML=hoursMenuText();      // (the menu may have been drawn before this answered)
   }catch(e){console.warn("Hours didn't load.",e);}
 }
@@ -2537,6 +2540,7 @@ function openHoursSheet(){
     return k+", "+(a!=null&&b!=null?niceDate(f)+" "+hm(a)+" to "+hm(b):(f===e?niceDate(f):niceDate(f)+" to "+niceDate(e)));}
   let h='<h3><span>'+esc(t.name)+'\'s hours</span><button type="button" class="hx" data-hact="close" aria-label="Close">&times;</button></h3>';
   if(waiting.length)h+='<div style="margin:6px 0 10px"><b>Waiting for your OK</b>'+waiting.map(function(o){const who=S.staffById[o.staff_id];return '<div style="padding:8px 0;border-bottom:1px solid var(--lineq)"><div>'+esc((who?who.name.split(" ")[0]+": ":"")+otext(o))+'</div>'+(String(o.note||"").trim()?'<div style="color:var(--ink2);font-size:.85rem">'+esc(o.note)+'</div>':"")+
+    (function(){const e=H.offEffect(S.hrs,o.staff_id,S.hrs.starts&&S.hrs.starts[o.staff_id],o,td);return e.text?'<div style="font-size:.85rem;color:'+(e.neg?'#A23C29':'var(--ink2)')+'">'+esc(e.text)+'</div>':"";})()+      // what OK would do to his annual leave or time in lieu (Mitch, 2026-12-10)
     '<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="hbtn" data-hact="no" data-id="'+esc(o.id)+'">No</button><button type="button" class="hbtn pri" data-hact="ok" data-id="'+esc(o.id)+'">OK</button></div></div>';}).join("")+'</div>';
   h+='<div class="hbig">'+esc(H.fmtH(ws.total))+' <span style="font-size:.9rem;font-weight:500;color:var(--ink2)">of '+esc(H.fmtH(ws.target))+' · week of '+esc(niceDate(mon))+'</span></div>';
   h+=ws.days.map(function(d){
@@ -2546,6 +2550,10 @@ function openHoursSheet(){
     return '<div class="hrow"><b>'+esc(DOW[parseYmd(d.date).getDay()]+" "+parseYmd(d.date).getDate())+'</b><i>'+esc(txt)+'</i><em>'+esc(hrs)+'</em></div>';
   }).join("");
   h+='<div style="margin-top:10px"><b>Time in lieu:</b> '+esc(H.fmtSigned(bk.hours))+' <span style="color:var(--ink2);font-size:.85rem">(running total since '+esc(niceDate(H.BANK_START))+(bk.missing.length?", "+bk.missing.length+(bk.missing.length===1?" day":" days")+" not filled in":"")+')</span></div>';
+  const la=H.lieuAhead(S.hrs,t.id,td);if(la>0.001){const le=Math.round((bk.hours-la)*100)/100;h+='<div style="font-size:.85rem;color:'+(le<-0.001?'#A23C29':'var(--ink2)')+'">Booked ahead: '+esc(H.fmtH(la))+'. After that: '+esc(H.fmtSigned(le))+'</div>';}
+  const al=H.annualLeave(S.hrs,t.id,S.hrs.starts&&S.hrs.starts[t.id],td);
+  if(al)h+='<div style="margin-top:10px"><b>Annual leave left:</b> '+esc(H.fmtDays(al.left))+' <span style="color:var(--ink2);font-size:.85rem">(4 weeks a year from '+esc(niceDate(al.start))+')</span>'+
+    (al.ahead>0.001?'<div style="font-size:.85rem;color:'+(al.neg?'#A23C29':'var(--ink2)')+'">Booked ahead: '+esc(H.fmtDays(al.ahead))+'. After that (by '+esc(H.niceD(al.endDate))+'): '+esc(H.fmtDays(al.end))+(al.neg?', taken in advance':'')+'</div>':'')+'</div>';
   if(up.length)h+='<div style="margin-top:10px"><b>Coming up</b>'+up.map(function(o){return '<div style="font-size:.92rem;color:var(--ink2)">'+esc(otext(o))+'</div>';}).join("")+'</div>';
   h+='<div style="margin-top:12px;display:flex;gap:8px"><a class="hbtn pri" href="hours.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none;flex:1">Open the Hours page</a></div>';
   const sh=document.createElement("div");sh.id="hrs-shade";sh.setAttribute("data-hact","close");

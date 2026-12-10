@@ -15,12 +15,18 @@
      - Full days off are added up by reason (daysOff). Part days are not days off: they come out of time in lieu unless another reason is picked
        (Mitch, 2026-12-08).
      - Only APPROVED time off counts. A request that is still waiting is shown but counts nothing.
+     - Annual leave (Mitch, 2026-12-10: "his standard 4 weeks off per year ... if it's his days off add it all up"): 4 weeks a year (152 hours),
+       built up day by day from the start date on his staff row (60_staff_start_date.sql), the way Fair Work's NES works. Every approved
+       annual leave day (kind "holiday") comes off it: whole weekdays 7.6 hours (not public holidays), part days the hours picked.
+       It can go below zero: that is leave taken in advance (fine if Mitch and Andrew agree, best in writing). No start date = no count.
+     - Time in lieu can go below zero too: hours owed back to the business.
    Change the numbers here and every page follows. */
 (function(root){
 "use strict";
 var WEEK_H=38,DAY_H=7.6;
 var BANK_START="2026-11-30";      // the Monday Andrew started filling in his hours (Mitch, 2026-12-07)
-var KINDS={holiday:{label:"Holiday",paid:true},lieu:{label:"Time in lieu",paid:false,bank:true},sick:{label:"Sick",paid:true},rain:{label:"Rain",paid:true},other:{label:"Other (unpaid)",paid:false,unpaid:true}};
+var LEAVE_YEAR_H=WEEK_H*4;      // 4 weeks of annual leave a year = 152 hours, built up day by day from the start date
+var KINDS={holiday:{label:"Annual leave",paid:true},lieu:{label:"Time in lieu",paid:false,bank:true},sick:{label:"Sick",paid:true},rain:{label:"Rain",paid:true},other:{label:"Other (unpaid)",paid:false,unpaid:true}};
 var KIND_ORDER=["holiday","lieu","sick","rain","other"];
 
 function pad(n){return (n<10?"0":"")+n;}
@@ -125,6 +131,68 @@ function daysOff(data,staffId,todayStr){
   return {days:done,by:by,ahead:ahead};
 }
 
+// The days one time off row covers, with the hours each takes: whole days on weekdays that aren't public holidays (DAY_H), part days the hours picked.
+// (The same days daySummary counts.)
+function offDays(data,o){
+  var out=[],f=String(o.date_from).slice(0,10),t=String(o.date_to).slice(0,10),part=tm(o.start_time)!=null&&tm(o.end_time)!=null;
+  for(var d=f;d<=t;d=addDays(d,1)){
+    if(!part&&(!isWeekday(d)||holidayOn(data,d)))continue;
+    out.push({date:d,h:part?offHours(o):DAY_H});
+  }
+  return out;
+}
+function offTotal(data,o){var h=0;offDays(data,o).forEach(function(x){h+=x.h;});return round2(h);}
+// annual leave hours built up from the start date to a date
+function leaveBuilt(start,date){var n=Math.round((parseYmd(date)-parseYmd(start))/86400000);return Math.max(0,n)*LEAVE_YEAR_H/365;}
+
+// Annual leave for one person (hours). null when there is no start date.
+// built and taken = up to today, left = built minus taken, ahead = approved and still to come, waiting = requests not OK'd yet,
+// end = what is left once everything booked has been taken (on endDate, the last booked day, or today), neg when that is below zero.
+function annualLeave(data,staffId,startDate,todayStr){
+  if(!startDate)return null;
+  var start=String(startDate).slice(0,10),taken=0,ahead=0,waiting=0,last=null;
+  (data.off||[]).forEach(function(o){
+    if(o.staff_id!==staffId||o.kind!=="holiday"||(o.status!=="approved"&&o.status!=="requested"))return;
+    offDays(data,o).forEach(function(x){
+      if(x.date<start)return;
+      if(o.status==="requested"){waiting+=x.h;return;}
+      if(x.date<=todayStr)taken+=x.h;else{ahead+=x.h;if(!last||x.date>last)last=x.date;}
+    });
+  });
+  var built=leaveBuilt(start,todayStr),endDate=last||todayStr,end=leaveBuilt(start,endDate)-taken-ahead;
+  return {start:start,built:round2(built),taken:round2(taken),left:round2(built-taken),ahead:round2(ahead),waiting:round2(waiting),
+    endDate:endDate,end:round2(end),neg:end<-0.001};
+}
+
+// approved time in lieu still to come (not in the bank yet), leaving one row out
+function lieuAhead(data,staffId,todayStr,skip){
+  var h=0;(data.off||[]).forEach(function(o){
+    if(o===skip||(skip&&skip.id&&o.id===skip.id)||o.staff_id!==staffId||o.kind!=="lieu"||o.status!=="approved")return;
+    offDays(data,o).forEach(function(x){if(x.date>todayStr)h+=x.h;});
+  });
+  return round2(h);
+}
+
+// What one time off row (being booked, or waiting for an OK) does to annual leave or time in lieu, in words. {text, neg}
+function offEffect(data,staffId,startDate,o,todayStr){
+  var others=(data.off||[]).filter(function(x){return x!==o&&!(o.id&&x.id===o.id);}),used=offTotal(data,o);
+  if(o.kind==="holiday"){
+    if(!startDate)return {text:"",neg:false};
+    var row={};for(var k in o)row[k]=o[k];row.status="approved";
+    var now=annualLeave({sheets:data.sheets,off:others,hols:data.hols},staffId,startDate,todayStr),
+        after=annualLeave({sheets:data.sheets,off:others.concat([row]),hols:data.hols},staffId,startDate,todayStr);
+    return {neg:after.neg,text:"Annual leave left now: "+fmtDays(now.left)+". This uses "+fmtDays(used)+". After it"+(after.endDate>todayStr?" (by "+niceD(after.endDate)+")":"")+
+      ": "+fmtDays(after.end)+(after.neg?", taken in advance":"")+"."};
+  }
+  if(o.kind==="lieu"){
+    var b=bank(data,staffId,todayStr).hours,ah=lieuAhead(data,staffId,todayStr,o),end=round2(b-ah-used);
+    return {neg:end<-0.001,text:"Time in lieu now: "+fmtSigned(b)+". This uses about "+fmtH(used)+". After it"+(ah>0.001?" and the "+fmtH(ah)+" already booked":"")+": "+fmtSigned(end)+
+      (end<-0.001?", owed back to the business":"")+"."};
+  }
+  if(o.kind==="other")return {neg:false,text:"Unpaid. Doesn't touch annual leave or time in lieu."};
+  return {neg:false,text:"Paid, like a normal day. Doesn't touch annual leave or time in lieu."};
+}
+
 // What to draw over a person's lane on one day: whole-day or timed blocks, for approved and waiting time off and for public holidays.
 // {allDay, s, e (minutes, when part of a day), label, status: "approved"|"requested"|"holiday", id}
 function leaveBlocks(data,staffId,date){
@@ -146,10 +214,17 @@ function fmtH(h){
   var neg=h<0,m=Math.round(Math.abs(h)*60),hh=Math.floor(m/60),mm=m%60;
   return (neg?"-":"")+hh+"h"+(mm?" "+mm+"m":"");
 }
+function fmtDays(h){      // hours as days of 7.6 hours, to one decimal place: "3.1 days", "1 day", "-2.6 days"
+  if(h==null||isNaN(h))return "";
+  var d=Math.round(h/DAY_H*10)/10,a=Math.abs(d);if(a<0.05)return "0 days";
+  return (d<0?"-":"")+(a%1?a.toFixed(1):String(a))+(a===1?" day":" days");
+}
+function niceD(s){var d=parseYmd(s);return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]+" "+d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];}
 function fmtSigned(h){var s=fmtH(Math.abs(h));return h>0.0001?"+"+s:h<-0.0001?"-"+s:"0h";}
 
 root.LPCHours={WEEK_H:WEEK_H,DAY_H:DAY_H,BANK_START:BANK_START,KINDS:KINDS,KIND_ORDER:KIND_ORDER,
   ymd:ymd,parseYmd:parseYmd,addDays:addDays,mondayOf:mondayOf,isWeekday:isWeekday,tm:tm,
   workedHours:workedHours,sheetFor:sheetFor,holidayOn:holidayOn,offOn:offOn,offHours:offHours,
-  daySummary:daySummary,weekSummary:weekSummary,bank:bank,daysOff:daysOff,leaveBlocks:leaveBlocks,fmtH:fmtH,fmtSigned:fmtSigned};
+  daySummary:daySummary,weekSummary:weekSummary,bank:bank,daysOff:daysOff,leaveBlocks:leaveBlocks,fmtH:fmtH,fmtSigned:fmtSigned,
+  LEAVE_YEAR_H:LEAVE_YEAR_H,offDays:offDays,offTotal:offTotal,annualLeave:annualLeave,lieuAhead:lieuAhead,offEffect:offEffect,fmtDays:fmtDays,niceD:niceD};
 })(typeof window!=="undefined"?window:this);
