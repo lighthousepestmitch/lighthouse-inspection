@@ -55,6 +55,7 @@ SERVICE = {
  "FL":"Flea Treatment","BB":"Bed Bug Treatment","BBI":"Bed Bug Treatment",
  "DF":"Drain Fly Treatment","Fly":"Drain Fly Treatment","CM":"Clothes Moth Treatment",
  "CO":"Carpet Beetle Treatment","LG":"Lawn Grub Treatment","LARV":"Lawn Grub Treatment",
+ "ATCC":"Active Termite Colony Control","FLYB":"Fly Baiting",      # new Xero items (Mitch, 2026-12-12)
  "TT":"Termite Treatment","Dust":"Termite Treatment","Termite foaming":"Termite Treatment",
  "TDF":"Termite Treatment","AST":"Specialist Treatment","SPOTTREATMENT":"Specialist Treatment",
  "MTHSLV":"Specialist Treatment","OCINSP":"OC Site Assessment","MA":"Specialist Treatment",

@@ -890,6 +890,22 @@ const CALLBACK="Callback";              // a free return visit (Mitch, 2026-12-0
 const PRECON="Pre-Construction Barrier";
 const CB_WHAT=["cockroaches","ants","spiders","rodents","termites","wasps","fleas"];
 const BAITCHK="Bait Station Check";     // free too (Mitch, 2026-12-09): the yearly baiting renewal covers the checks. Its row comes from 52_bait_tracker.sql.
+/* ACTIVE TERMITE COLONY CONTROL (Mitch, 2026-12-12): tick it, then tap Liquid, Foam and/or Dust (more than one = a combination). The wording on the invoice
+   follows the taps and always says the re-inspection is included. Its row comes from ~/lighthouse-supabase/62_active_termite_and_fly_baiting.sql (so does Fly Baiting). */
+const ATCC="Active Termite Colony Control";
+const ATCC_HOW=["liquid","foam","dust"];
+function atccWords(list){
+  const w=ATCC_HOW.filter(function(x){return list.indexOf(x)>=0;});      // always in the order liquid, foam, dust
+  const how=!w.length?"Approved termiticide":w.length===1?(w[0]==="liquid"?"Approved liquid termiticide":"Approved termiticide "+w[0]):"Approved termiticide ("+w.slice(0,-1).join(", ")+" and "+w[w.length-1]+")";
+  return "Active termite colony control. "+how+" applied directly to identified termite activity and nest. Includes re-inspection.";
+}
+// which methods the wording says: "...Approved termiticide (liquid and foam) applied directly..." -> ["liquid","foam"]. Wording typed by hand that doesn't follow the pattern shows none ticked.
+function atccHow(desc){const m=String(desc||"").match(/approved\s+(.*?)\s+applied directly/i);if(!m)return [];const s=m[1].toLowerCase();return ATCC_HOW.filter(function(x){return s.indexOf(x)>=0;});}
+function atccChips(i,e){
+  const on=atccHow(e.description);
+  return '<div class="fl">How is it treated? <span class="fl2">tap one, or more than one for a combination</span></div><div class="cbk" role="group" aria-label="How the termite colony is treated">'+ATCC_HOW.map(function(w){const y=on.indexOf(w)>=0;
+    return '<button type="button" class="chip'+(y?" on":"")+'" data-sh="atcchow" data-i="'+i+'" data-w="'+w+'" aria-pressed="'+(y?"true":"false")+'">'+w.charAt(0).toUpperCase()+w.slice(1)+'</button>';}).join("")+'</div>';
+}
 function isFreeSvc(type){return type===CALLBACK||type===BAITCHK;}
 function needsNoPrice(type){return isFreeSvc(type)||type===TODO;}      // a callback or bait check is free, a to-do is a note. Pre-con is settled visit by visit (a price, or "No price this visit" = 0)
 function pcChip(i,e){const y=String(e.price).trim()==="0";
@@ -3921,7 +3937,7 @@ function renderSvcDetails(){
       (idx>0?'<button type="button" class="linkbtn" data-sh="svcrm" data-i="'+i+'">Remove this one</button>':'')+'</div>':"";
     const isCb=e.type===CALLBACK,isPc=e.type===PRECON,noVisit=isPc&&trim(e.price)==="0",isFree=isFreeSvc(e.type),showMoney=M&&!(isFree&&trim(e.price)==="")&&!noVisit&&SH.pay!=="free"&&SH.pay!=="with";
     return '<div class="svcard"><div class="svhead"><b>'+esc(e.type)+(total>1?' ('+(idx+1)+' of '+total+')':'')+'</b>'+(isFree?'<span class="fl2">free, no charge</span>':M?'<span class="pf" id="sv-pf-'+i+'">price to fill</span>':'')+'</div>'+
-      (isCb?cbChips(i,e):"")+(M&&e.type===BAITCHK&&idx===0?'<div id="bait-s"></div>':"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
+      (isCb?cbChips(i,e):"")+(e.type===ATCC?atccChips(i,e):"")+(M&&e.type===BAITCHK&&idx===0?'<div id="bait-s"></div>':"")+(M&&isPc?pcChip(i,e)+'<div class="hint">'+(noVisit?"Nothing to bill for this visit.":"Billing on this visit? Put the amount in below.")+'</div>':"")+
       (showMoney?'<div class="g2 svpd" style="grid-template-columns:.65fr 1fr 1fr"><div class="fld"><label class="fl" for="sv-q-'+i+'">Qty</label>'+
       '<input class="inp" id="sv-q-'+i+'" data-sv="q" data-i="'+i+'" type="text" inputmode="decimal" autocomplete="off" value="'+esc(e.qty||"1")+'" placeholder="1"'+(lock?" disabled":"")+'></div>'+
       '<div class="fld"><label class="fl" for="sv-p-'+i+'">Price each (ex GST)</label>'+
@@ -6545,8 +6561,8 @@ function quickRenderSvc(){
   el.innerHTML=h;
   const qc=byId("q-cb"),ci=SH.svc.findIndex(function(x){return x.type===CALLBACK;});
   const pi=S.isMaster&&!pricesLocked()?SH.svc.findIndex(function(x){return x.type===PRECON;}):-1;
-  const bait=SH.svc.some(function(x){return x.type===BAITCHK;});
-  if(qc)qc.innerHTML=(ci<0?"":'<div class="fl">Callback for what? <span class="fl2">(free)</span></div>'+cbChips(ci,SH.svc[ci]))+(bait?'<div class="fl">Bait check <span class="fl2">(free, no charge)</span></div>'+(S.isMaster?'<div id="bait-q"></div>':""):"")+(pi<0?"":pcChip(pi,SH.svc[pi]));
+  const bait=SH.svc.some(function(x){return x.type===BAITCHK;}),ai=SH.svc.findIndex(function(x){return x.type===ATCC;});
+  if(qc)qc.innerHTML=(ci<0?"":'<div class="fl">Callback for what? <span class="fl2">(free)</span></div>'+cbChips(ci,SH.svc[ci]))+(ai<0?"":atccChips(ai,SH.svc[ai]))+(bait?'<div class="fl">Bait check <span class="fl2">(free, no charge)</span></div>'+(S.isMaster?'<div id="bait-q"></div>':""):"")+(pi<0?"":pcChip(pi,SH.svc[pi]));
   const ob=byId("q-other"),oe=SH.svc.find(function(x){return x.type==="Other";});
   if(bait&&S.isMaster){loadBaitSites();renderBaitPick();}
   if(ob){
@@ -7040,6 +7056,15 @@ function handleSheetAction(a,e){
       const list=cbWhat(e.description),at=list.map(function(x){return x.toLowerCase();}).indexOf(w);
       if(at>=0)list.splice(at,1);else list.push(w);
       e.description=list.length?"Free callback: "+list.join(", "):"";
+      SH.svcTouched=true;renderSvcDetails();if(SH.quick)quickRenderSvc();
+    }
+  }
+  else if(k==="atcchow"){      // Active Termite Colony Control: liquid / foam / dust on or off, and the invoice wording follows
+    const e=SH.svc[+a.getAttribute("data-i")],w=a.getAttribute("data-w");
+    if(e&&e.type===ATCC){
+      const list=atccHow(e.description),at=list.indexOf(w);
+      if(at>=0)list.splice(at,1);else list.push(w);
+      e.description=atccWords(list);
       SH.svcTouched=true;renderSvcDetails();if(SH.quick)quickRenderSvc();
     }
   }

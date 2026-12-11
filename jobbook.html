@@ -367,6 +367,7 @@ const PLAIN={"General Pest Treatment":"a cockroach, ant and spider treatment",
  "Bed Bug Treatment":"a bed bug treatment","Drain Fly Treatment":"a drain fly treatment",
  "Clothes Moth Treatment":"a clothes moth treatment","Carpet Beetle Treatment":"a carpet beetle treatment",
  "Lawn Grub Treatment":"a lawn grub treatment","Specialist Treatment":"a treatment",
+ "Active Termite Colony Control":"a termite colony treatment","Fly Baiting":"a fly baiting treatment",
  "OC Site Assessment":"the site assessment"};
 const plain=s=>PLAIN[s]||("a "+String(s).toLowerCase());
 /* how intervals are named and how long they are */
@@ -1704,7 +1705,7 @@ function dueRows(L,all){
    skipping anyone already in the chase list. A place to look for repeat customers. */
 const ONEOFF=new Set(["Mosquito Treatment","Wasp/Bee Treatment","Flea Treatment","Bed Bug Treatment",
  "Drain Fly Treatment","Clothes Moth Treatment","Carpet Beetle Treatment","Lawn Grub Treatment",
- "Termite Treatment","Specialist Treatment"]);
+ "Termite Treatment","Specialist Treatment","Active Termite Colony Control","Fly Baiting"]);
 function oneOffRows(L){
   const has=new Set(L.map(l=>pOf(l.pid).c)), cutoff=iso(new Date(Date.now()-730*DAY)), best=new Map();
   for(const pid in S.jobs){
