@@ -214,6 +214,9 @@ button.mi:hover,button.mi:focus-visible{background:var(--surface2)}
   .rzt{display:none}
   .jc.tiny .rz,.jc.short .rz{display:none}
 }
+/* A short job (a card under 30px) has no stretch edges on a computer either: the top and bottom strips covered the whole card, so clicking it opened nothing
+   (Mitch, 2026-12-11: the yellow NOTE jobs were too small to open). Its length is set on the job sheet. */
+.jc.tiny .rz,.jc.tiny .rzt{display:none}
 body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
 .rzlab{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
 .jc.st-done,.jm.st-done,.tcard.st-done{opacity:.6;filter:grayscale(.7)}
@@ -851,7 +854,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-11a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-11b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -2214,7 +2217,11 @@ function gapUnderGrid(gw){
   return 14;
 }
 function fitPpm(gw){
-  const head=gw.querySelector(".gtop"),hh=head?head.offsetHeight:0;
+  const head=gw.querySelector(".gtop");
+  // The notes under the names (Mitch's reminders, Andrew's note) don't count: they used to shrink every job to make room for them
+  // (Mitch, 2026-12-11: "the notes at the top making everything smaller, no good"). The jobs keep their size and the day scrolls under the notes instead.
+  let hh=head?head.offsetHeight:0;
+  if(head)head.querySelectorAll(".snrow").forEach(function(r){hh-=r.offsetHeight;});
   const top=gw.getBoundingClientRect().top+(window.pageYOffset||0);
   const bar=Math.max(0,gw.offsetHeight-gw.clientHeight-2);      // a sideways scroll bar (lots of people on a small screen)
   const span=Math.max(60,S.grid.ge-S.grid.gs);
