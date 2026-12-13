@@ -500,11 +500,11 @@
 "use strict";
 
 // Bump this whenever the tool changes, so Mitch can tell which copy a phone or iPad is running (shown quietly at the bottom of Jobs).
-const BUILD="2026-12-07e";
+const BUILD="2026-12-14a";
 
 /* ---------- section model (mirrors RSA STPIR regular inspection) ---------- */
 const BANK = {
-  "8.1":["Live termites consistent with subterranean termites (likely Coptotermes spp.) were observed to [LOCATION], with [shelter tubes / mudding] present.","Live termites were observed to [LOCATION] and were treated with a [dust / foam] application at the time of inspection.","A termite nest (appears consistent with Coptotermes spp.) was noted in a tree adjacent to the dwelling."],
+  "8.1":["Live termites consistent with subterranean termites (likely Coptotermes spp.) were observed to [LOCATION], with [shelter tubes / mudding] present.","Live termites were observed to [LOCATION] and were treated with a [liquid / foam / dust] application at the time of inspection.","A termite nest (appears consistent with Coptotermes spp.) was noted in a tree adjacent to the dwelling."],
   "8.3":["Termite workings were noted to [LOCATION]; no live termite activity was observed at the time of inspection.","Inactive termite workings and old damage were noted to [LOCATION]; the areas appear inactive.","Internal wall linings within [LOCATION] showed irregularities that may be consistent with previous termite damage."],
   "8.4":["A durable notice within the meter box indicates a [chemical treated zone / physical barrier] installed [at construction / by another firm] on [DATE]; given its age, renewal is worth considering.","A chemical barrier was previously installed by Lighthouse Pest Control on [DATE]; as it has passed its expected service life, re-treatment is recommended.","A termite baiting system was noted; it does not appear to have been maintained recently.","The durable notice within the meter box was illegible."],
   "8.5":["The next inspection is recommended in [6 / 12] months.","Given the conditions noted, a 6-month interval is recommended."],
@@ -560,7 +560,7 @@ const SPECIES_BY_CODE = {"8.1":TERMITE_SPECIES,"8.3":TERMITE_SPECIES,"8.8":BORER
 const FIND = {
   "8.1":{lines:[
     "Live termites consistent with subterranean termites (likely Coptotermes spp.) were observed to [LOCATION], with [shelter tubes / mudding] present. Further investigation and treatment are recommended.",
-    "Live termites were observed to [LOCATION] and were treated with a [dust / foam] application at the time of inspection. Follow-up is recommended to confirm the result.",
+    "Live termites were observed to [LOCATION].",
     "A termite nest (species not confirmed, appears consistent with Coptotermes spp.) was noted in a tree adjacent to the dwelling.",
     "Termite activity consistent with Nasutitermes spp. was noted at [LOCATION], with a nest also located in [a nearby tree]."]},
   "8.4":{lines:[
@@ -2660,11 +2660,13 @@ function openFindings(kind,a,b){
   const it=ITEMS.find(i=>i.code===FS.code);
   FS.title=kind==="sec"?(FS.code+" "+(it?itemTitle(it):"")):kind==="sub"?(FS.code+" question "+(FS.idx+1)):kind==="obs"?("Obstructed: "+FS.area):"Areas that could not be accessed";
   if(kind==="sec"){const s=sec(FS.code);if(s.locText&&el.value.indexOf(s.locText)<0){s.locSel=[];s.locText="";}}
+  if(kind==="sec"&&FS.code==="8.1"){const s=sec("8.1");if(s.ccText&&el.value.indexOf(s.ccText)<0){s.cc=null;s.ccText="";}}
   FS.lines=(cfg.lines||[]).map(fx);
   const sel=(kind==="sec"&&sec(FS.code).locSel)||[];
   let h=`<h3>${escv(FS.title)}</h3><p class="fsub">Tap as many as you need, one after another. Tap one again to take it off.</p><div class="fscroll">`;
   if(cfg.locs)h+=`<div class="flab">${escv(cfg.locs.label)}</div><div class="chipset">${cfg.locs.items.map((x,i)=>`<button type="button" class="mchip floc ${sel.includes(i)?'on':''}" data-floc="${i}">${escv(x)}</button>`).join("")}</div>`;
-  if(FS.lines.length)h+=`${cfg.locs?'<div class="flab">Ready-made lines</div>':''}<div class="flines">${FS.lines.map((l,i)=>`<button type="button" class="frow" data-fline="${i}"><span class="ftick"></span><span class="ftxt">${phHtml(l)}</span></button>`).join("")}</div>`;
+  if(FS.kind==="sec"&&FS.code==="8.1")h+=ccHtml();
+  if(FS.lines.length)h+=`${cfg.locs||FS.code==="8.1"?'<div class="flab">Ready-made lines</div>':''}<div class="flines">${FS.lines.map((l,i)=>`<button type="button" class="frow" data-fline="${i}"><span class="ftick"></span><span class="ftxt">${phHtml(l)}</span></button>`).join("")}</div>`;
   h+=`</div><div id="fai"></div><div class="acts"><button class="btn primary" type="button" data-fdone id="fdone">Done</button></div>`;
   sheet.innerHTML=h;sheet.classList.add("tall");modal.classList.add("show");
   renderFAI();fSync();
@@ -2673,7 +2675,7 @@ function fSync(){
   if(!FS||FS.kind==="species")return;
   const el=fEl();const v=el?el.value:"";
   sheet.querySelectorAll("[data-fline]").forEach(b=>b.classList.toggle("on",v.indexOf(FS.lines[+b.dataset.fline])>=0));
-  const n=sheet.querySelectorAll("[data-fline].on,[data-floc].on").length;
+  const n=sheet.querySelectorAll("[data-fline].on,[data-floc].on,[data-ccwhen].on").length;
   const d=document.getElementById("fdone");if(d)d.textContent=n?"Done, "+n+" added":"Done";
 }
 function fToggleLine(i){
@@ -2696,6 +2698,38 @@ function fToggleLoc(i){
   if(nt)fMarkFind();
   fSet(el,v);
   sheet.querySelectorAll("[data-floc]").forEach(b=>b.classList.toggle("on",s.locSel.includes(+b.dataset.floc)));
+  fSync();
+}
+/* Termite colony control on 8.1 (Mitch, 2026-12-14): tap Done today or Recommended, then Liquid, Foam and/or Dust. The sentence follows the taps
+   and always carries the 4 to 5 week re-inspection. Same order and names as Active Termite Colony Control on the Job Calendar. */
+const CC_HOW=["liquid","foam","dust"];
+function ccSentence(cc){
+  if(!cc||!cc.when)return "";
+  const w=CC_HOW.filter(x=>(cc.how||[]).includes(x));
+  const t=!w.length?"an approved termiticide":w.length===1?(w[0]==="liquid"?"an approved liquid termiticide":"an approved termiticide "+w[0]):"an approved termiticide ("+w.slice(0,-1).join(", ")+" and "+w[w.length-1]+")";
+  const a=cc.when==="done"?"Active termite colony control was carried out at the time of inspection, with "+t+" applied directly to identified termite activity.":"Active termite colony control is recommended, using "+t+".";
+  return a+" A re-inspection is recommended 4 to 5 weeks after treatment.";
+}
+function ccHtml(){
+  const cc=sec("8.1").cc||{when:"",how:[]};
+  const chip=(attr,val,txt,on)=>`<button type="button" class="mchip ${on?'on':''}" data-${attr}="${val}">${txt}</button>`;
+  return `<div class="flab">Colony control</div><div class="chipset">${chip("ccwhen","done","Done today",cc.when==="done")}${chip("ccwhen","rec","Recommended",cc.when==="rec")}</div><div class="flab">How? Tap more than one for a combination</div><div class="chipset">${CC_HOW.map(x=>chip("cchow",x,x[0].toUpperCase()+x.slice(1),cc.how.includes(x))).join("")}</div>`;
+}
+function ccTap(when,how){
+  const el=fEl();if(!el)return;const s=sec("8.1");
+  const cc=s.cc||{when:"",how:[]};
+  if(when)cc.when=cc.when===when?"":when;
+  if(how){const k=cc.how.indexOf(how);if(k>=0)cc.how.splice(k,1);else cc.how.push(how);if(!cc.when)cc.when="done";}
+  if(!cc.when)cc.how=[];
+  const nt=ccSentence(cc),old=s.ccText||"";
+  let v=el.value;
+  if(old&&v.indexOf(old)>=0)v=v.replace(old,()=>nt);else if(nt)v=(v.trim()?v.trim()+" ":"")+nt;
+  v=v.replace(/ {2,}/g," ").trim();
+  s.cc=cc;s.ccText=nt;
+  if(nt)fMarkFind();
+  fSet(el,v);
+  sheet.querySelectorAll("[data-ccwhen]").forEach(b=>b.classList.toggle("on",cc.when===b.dataset.ccwhen));
+  sheet.querySelectorAll("[data-cchow]").forEach(b=>b.classList.toggle("on",cc.how.includes(b.dataset.cchow)));
   fSync();
 }
 /* AI Tidy: joins the picked lines + Mitch's own words into one paragraph (same AI call as the read-through Polish) */
@@ -2741,11 +2775,13 @@ function spTags(code){
 }
 sheet.addEventListener("click",async e=>{
   if(!FS)return;
-  const b=e.target.closest("[data-fline],[data-floc],[data-fdone],[data-ftidy],[data-fundo],[data-fsetup],[data-fkeysave],[data-sp]");
+  const b=e.target.closest("[data-fline],[data-floc],[data-ccwhen],[data-cchow],[data-fdone],[data-ftidy],[data-fundo],[data-fsetup],[data-fkeysave],[data-sp]");
   if(!b)return;
   if(b.dataset.fdone!==undefined){closeModal();return}
   if(b.dataset.fline!==undefined){fToggleLine(+b.dataset.fline);return}
   if(b.dataset.floc!==undefined){fToggleLoc(+b.dataset.floc);return}
+  if(b.dataset.ccwhen!==undefined){ccTap(b.dataset.ccwhen,null);return}
+  if(b.dataset.cchow!==undefined){ccTap(null,b.dataset.cchow);return}
   if(b.dataset.ftidy!==undefined){fTidy(b);return}
   if(b.dataset.fundo!==undefined){fUndo();return}
   if(b.dataset.fsetup!==undefined){const k=document.getElementById("fkey"),n=document.getElementById("fkeynote");if(k)k.hidden=false;if(n)n.hidden=false;const i=document.getElementById("fKeyIn");if(i)i.focus();return}
@@ -2820,7 +2856,9 @@ function refreshConcSuggest(){
   const cond=["8.9","8.10","8.11","8.12","8.13"];
   const cv=cond.some(isF)?"Yes":(cond.every(k=>st(k))?"No":"");
   ["Yes","No"].forEach(v=>mark('[data-ynkey="conducive"] [data-yn="'+v+'"]',cv===v));
-  mark('[data-chipkey="nextinsp"] [data-cs="12 months"]',true);
+  const live=st("8.1")==="find";   // live termites: suggest 3 months (Mitch, 2026-12-14)
+  mark('[data-chipkey="nextinsp"] [data-cs="3 months"]',live);
+  mark('[data-chipkey="nextinsp"] [data-cs="12 months"]',!live);
 }
 
 /* ---------- Send to the office (Supabase). Same login as the Job Calendar; the tool still works fully offline and signed out ----------
