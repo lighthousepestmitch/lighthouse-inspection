@@ -6648,7 +6648,7 @@ function quickToggleSvc(name){
   SH.svcTouched=true;
   autoLen();
   if(name===BAITCHK){SH.baitShow=i<0;SH.baitAll=false;SH.baitFind="";}
-  if(name==="Other"||name===CALLBACK||name===PRECON||name===BAITCHK)quickRenderSvc();      // draws or clears the "What's the Other job?" box and the callback buttons (quickRenderSvc ends with quickSync)
+  if(name==="Other"||name===CALLBACK||name===PRECON||name===BAITCHK||name===ATCC)quickRenderSvc();      // draws or clears the "What's the Other job?" box, the callback buttons and the colony control method buttons (quickRenderSvc ends with quickSync)
   else quickSync();
 }
 // "Change client", or typing in the name box after picking one: back to a blank client. (The full sheet has Rename here; the bar doesn't.)
