@@ -500,7 +500,7 @@
 "use strict";
 
 // Bump this whenever the tool changes, so Mitch can tell which copy a phone or iPad is running (shown quietly at the bottom of Jobs).
-const BUILD="2026-12-14a";
+const BUILD="2026-12-15a";
 
 /* ---------- section model (mirrors RSA STPIR regular inspection) ---------- */
 const BANK = {
@@ -555,79 +555,128 @@ const SPECIES_BY_CODE = {"8.1":TERMITE_SPECIES,"8.3":TERMITE_SPECIES,"8.8":BORER
 
 /* ---------- Findings sheets: ready-made lines Mitch taps into a note ----------
    Sources: the Termite Comment Bank (termite-comments-library.html) + wording counted from 68 of Mitch's finished 2025 reports, trimmed by Mitch 2026-10-30.
-   {STD} becomes AS 3660 (Regular) or AS 4349.3 (Pre-purchase). [SQUARE BRACKETS] are gaps he fills in. 8.3 and 8.6 have none on purpose.
+   {STD} becomes AS 3660 (Regular) or AS 4349.3 (Pre-purchase). [SQUARE BRACKETS] are gaps he fills in. 8.6 has none on purpose; 8.3 added 2026-12-15. heads:{rowNumber:"Heading"} draws a small label above that row.
    locs = one tap per place; the sheet joins the ticked ones into one sentence (lead + list + tail). sub = lines per 8.11 question. */
 const FIND = {
   "8.1":{lines:[
     "Live termites consistent with subterranean termites (likely Coptotermes spp.) were observed to [LOCATION], with [shelter tubes / mudding] present. Further investigation and treatment are recommended.",
     "Live termites were observed to [LOCATION].",
     "A termite nest (species not confirmed, appears consistent with Coptotermes spp.) was noted in a tree adjacent to the dwelling.",
-    "Termite activity consistent with Nasutitermes spp. was noted at [LOCATION], with a nest also located in [a nearby tree]."]},
-  "8.4":{lines:[
+    "Termite activity consistent with Nasutitermes spp. was noted at [LOCATION], with a nest also located in [a nearby tree].",
+    "Discarded termite wings were noted at [LOCATION], which suggests swarming termites are active close to the building.",
+    "Live termites were observed within the [timber piers / bearers / joists / framing timbers] of the subfloor. Further investigation and treatment are recommended."]},
+  "8.3":{locs:{label:"Where were the workings or damage? Tap each place",lead:"Termite workings and/or damage was noted to",tail:".",items:["subfloor timbers","fences","garden timbers","landscaping timbers","retaining walls","stumps","trees","bush timbers","veranda timbers","timber poles","exterior stairs","slab edges","door jambs","window frames","skirtings","internal wall linings","timber flooring","roof framing","garage timbers","shed timbers","external cladding","decking"]},
+    lines:[
+    "No live termites were found at the time of inspection. The workings appear to be old and inactive.",
+    "No live termites were found at the time of inspection, but the termites may have retreated from the workings. Regular inspection is recommended to monitor for any return of activity.",
+    "Termite damage was noted to [LOCATION]. Concealed timbers could not be assessed, so the full extent of the damage is not known. Assessment by a suitably qualified building professional is recommended.",
+    "Termite damage to fences and garden timbers is outside the building's termite protection, but it can provide concealed pathways towards the main structure if left untreated.",
+    "Termite damage was found to [LOCATION] at the last inspection ([YEAR]). It could not be seen this time due to [stored items / restricted access].",
+    "Previous termite damage was noted to [LOCATION] and appears to have been repaired.",
+    "Discarded termite wings were noted at [LOCATION], which suggests swarming termites are active in the area and increases the risk to the building."]},
+  "8.4":{heads:{0:"Baiting",5:"Durable notices",11:"Treatments done",16:"Age and other firms"},lines:[
     "Evidence of a termite baiting system was noted.",
     "A termite baiting system is installed and is currently serviced and maintained by our firm as part of an ongoing program.",
     "A termite baiting system was noted; it does not appear to have been maintained recently. Regular servicing is recommended to keep it effective.",
+    "A termite baiting system is installed and appears to have been maintained.",
+    "A durable notice in the meter box indicates that bait stations have been installed [DATE].",
+    "A durable notice was found indicating that a [pre-construction / post-construction] [physical / chemical] termite barrier has been installed. The notice was in [illegible / poor / fair / good] condition. Our firm cannot comment on the integrity of the barrier, so we recommend obtaining all details and certification for it.",
+    "A durable notice was found indicating that a pre-construction physical termite barrier has been installed. The notice was in [good / fair / poor] condition. Our firm cannot comment on the integrity of the barrier, so we recommend obtaining all details and certification for it.",
+    "A durable notice was found indicating that a pre-construction chemical termite barrier has been installed. The notice was in [good / fair / poor] condition. Our firm cannot comment on the integrity of the barrier, so we recommend obtaining all details and certification for it.",
+    "A durable notice within the meter box indicates a [chemical treated zone / physical barrier] was installed [at construction / by another firm] on [DATE]. Given its age, the original treatment may no longer be fully effective, and renewal is worth considering.",
+    "The durable notice within the meter box was illegible, so the system type and installation details could not be confirmed.",
+    "No durable notice was found. We recommend contacting [the vendor / the Body Corporate / the Strata Manager] for details of any previous termite inspections or treatments.",
     "Drill holes were noted that may be evidence of a previous termite treatment.",
     "Trenching to areas of the subfloor may be a sign of a previous termite treatment.",
-    "A durable notice was found indicating that a [pre-construction / post-construction] [physical / chemical] termite barrier has been installed. The notice was in [illegible / poor / fair / good] condition. Our firm cannot comment on the integrity of the barrier, so we recommend obtaining all details and certification for it.",
-    "No durable notice was found. We recommend contacting [the vendor / the Body Corporate / the Strata Manager] for details of any previous termite inspections or treatments.",
-    "A durable notice within the meter box indicates a [chemical treated zone / physical barrier] was installed [at construction / by another firm] on [DATE]. Given its age, the original treatment may no longer be fully effective, and renewal is worth considering.",
     "A chemical barrier was previously installed by Lighthouse Pest Control on [DATE]. As it has passed its expected service life, re-treatment is recommended.",
-    "The durable notice within the meter box was illegible, so the system type and installation details could not be confirmed."]},
+    "A durable notice indicates a chemical barrier was installed by Lighthouse Pest Control on [DATE]. Based on this date, reassessment or re-treatment may be needed around [DATE], depending on inspection findings and site conditions.",
+    "Records indicate treatment was carried out in [YEAR], which is beyond the typical service life of most registered termiticides. Re-treatment is recommended to restore an effective chemical barrier, in line with AS 3660.2.",
+    "Modern termiticides have a limited life expectancy. The timing of any re-treatment is best determined by regular, competent inspections as recommended by AS 3660.2.",
+    "Our firm can give no assurances regarding work previously carried out by other firms."]},
   "8.5":{lines:[
-    "The next inspection to help detect termite attack is recommended in [6 / 12] months.",
+    "The next inspection to help detect termite attack is recommended in 12 months.",
+    "The next inspection to help detect termite attack is recommended in 6 months.",
+    "The next inspection to help detect termite attack is recommended in 3 months, to follow up on the termite activity found.",
     "Given the conditions noted, a shorter inspection interval of 6 months is recommended."]},
-  "8.7":{locs:{label:"Where was the decay? Tap each place",lead:"Decay was noted to",tail:".",items:["veranda timbers","fascias","subfloor timbers","areas of cladding","bases of posts","exterior stairs","hand rails","exterior trim timbers","fences","subfloor infills","pergola timbers","internal door jambs","piers","ends of bearers"]},
+  "8.7":{locs:{label:"Where was the decay? Tap each place",lead:"Decay was noted to",tail:".",items:["veranda timbers","fascias","subfloor timbers","areas of cladding","bases of posts","exterior stairs","hand rails","exterior trim timbers","fences","subfloor infills","pergola timbers","internal door jambs","piers","ends of bearers","decking","window frames","external door frames","eaves","garage timbers","shed timbers"]},
     lines:[
     "General decay was noted to all exposed timbers.",
     "Deteriorated timbers can hold moisture, so repair or replacement as part of general maintenance is recommended.",
-    "Decay was noted to a number of timber elements around the property, including [LOCATION]. Assessment and repair by a qualified building professional is recommended."]},
+    "Decay was noted to a number of timber elements around the property, including [LOCATION]. Assessment and repair by a qualified building professional is recommended.",
+    "It is recommended that decayed timbers be repaired or replaced, and that exposed external timbers be kept well sealed and maintained to prevent further decay and reduce the risk of concealed termite entry.",
+    "Some fungal decay was noted to [LOCATION], likely related to ongoing moisture exposure. Attending to the moisture source is recommended."]},
   "8.8":{lines:[
     "Timber damage consistent with longicorn (longhorn) borer activity was noted to [LOCATION], including surface tunnelling of the outer fibres.",
-    "Evidence of borer activity was noted to [floorboards throughout the dwelling], consistent with timber pest damage."]},
+    "Evidence of borer activity was noted to [floorboards throughout the dwelling], consistent with timber pest damage.",
+    "Evidence of borer activity was noted to [LOCATION]. The workings appear to be old and inactive at the time of inspection, but the area should be monitored for fresh frass (borer dust)."]},
   "8.9":{lines:[
     "Subfloor ventilation appeared limited to sections of the property, which can contribute to higher moisture levels over time. Improving ventilation, or adding a mechanical system where practical, is recommended.",
     "Subfloor ventilation appeared inadequate at the time of inspection. A mechanical ventilation system has [been / not been] installed.",
-    "Subfloor ventilation could not be fully assessed due to restricted access at the time of inspection."]},
-  "8.10":{lines:[
+    "Subfloor ventilation could not be fully assessed due to restricted access at the time of inspection.",
+    "Inadequate ventilation was noted to the [veranda / studio / rear] subfloor area, which can contribute to elevated moisture and conditions that suit termite activity and timber decay.",
+    "Some existing subfloor vents are blocked or restricted by [ground levels / garden / paths / stored items]. Clearing them is recommended.",
+    "A mechanical subfloor ventilation system has been installed.",
+    "Where ventilation needs to be improved, consulting a builder or other suitably qualified professional is recommended."]},
+  "8.10":{heads:{0:"Water discharging",7:"Soil and drainage",11:"Inside the building"},lines:[
     "The hot water system is discharging onto the ground by the exterior wall. Diverting the overflow into a drain is recommended, as moist soil near the building suits timber pests.",
     "The air conditioning unit and hot water system are discharging onto the ground by the exterior walls. Diverting both into a drain is recommended, as moist soil near the building suits timber pests.",
     "The air conditioning unit is discharging onto the ground by the exterior wall. Diverting the condensate into a drain is recommended, as moist soil near the building suits timber pests.",
     "The hot water system is discharging onto the ground in the subfloor. Diverting the overflow into a drain is recommended, as moist soil suits timber pests.",
+    "The water tank overflow pipe is discharging onto the ground by the exterior wall. Diverting it into a drain is recommended.",
+    "A [disconnected / damaged / corroded] downpipe was discharging next to the building at [LOCATION]. Connecting it to stormwater is recommended.",
+    "A leak was noted at [LOCATION] ([tap / pipe / plumbing in the subfloor]), creating moist soil next to the building. Repair by a licensed plumber is recommended.",
     "Evidence of water movement through the subfloor was noted. Improving subfloor drainage is recommended.",
     "Elevated moisture was recorded in the subfloor soil, which can create conditions that suit termite activity and timber decay. Improving drainage and ventilation, and attending to any plumbing leaks, is recommended.",
     "Elevated subfloor moisture was recorded. Given the low-lying nature of the site this is fairly typical for the area and may be difficult to fully resolve; maintaining good drainage and ventilation where practical is recommended.",
-    "The water tank overflow pipe is discharging onto the ground by the exterior wall. Diverting it into a drain is recommended."]},
+    "Drainage around the building appeared inadequate at the time of inspection. We recommend a plumber or drainer assesses and rectifies it.",
+    "Elevated moisture readings were noted to the wall near the [shower / ensuite / laundry / kitchen]. A plumbing leak is possible, so assessment by a licensed plumber is recommended.",
+    "Elevated moisture was recorded to the [ceiling / eaves] at [LOCATION], which may indicate a roof or plumbing leak. Assessment by a suitably qualified professional is recommended.",
+    "Staining or mould was noted to the [ceiling / walls] at [LOCATION], which can be a sign of water penetration. Finding and repairing the source is recommended.",
+    "Evidence of water damage was noted to the internal wall linings at [LOCATION]. Assessment by a suitably qualified professional is recommended."]},
   "8.11":{sub:[
-    [ "Weep holes were covered in areas by [exterior cement render / ground levels / garden levels / the veranda / paths]. This may allow moisture and concealed termite entry, so exposing the weep holes is recommended.",
+    [ "Weep holes were covered in areas by [exterior cement render / ground levels / garden levels / the veranda / the patio / the garage / the driveway / paths]. This may allow moisture and concealed termite entry, so exposing the weep holes is recommended.",
       "External ground levels were high against sections of the [garage / building] walls, which can reduce the inspection zone. Lowering these where practical is recommended.",
       "Ideally, ground levels are kept at least 75 mm below the termite control joint to keep the inspection zone clear, in line with Australian Standards."],
-    [ "Slab edges are covered in areas by [paths / patio / garden / paving], which limits the slab edge inspection zone."],
+    [ "Slab edges are covered in areas by [paths / patio / garden / paving / concrete slabs / decking / cladding / tiles], which limits the slab edge inspection zone.",
+      "Slab edges within the garage are covered, which restricts visibility for inspection and may allow concealed termite entry.",
+      "Slab edge exposure appears to be insufficient throughout. Ideally a minimum 75 mm visual inspection zone is kept along the slab edge, in line with AS 3660.2.",
+      "It is not known whether slab edge exposure has been used as part of the termite protection for the building. We recommend asking the vendor or builder for the termite certification."],
     [ "Render extends to ground level with no visible termite control joint in areas, which can reduce the inspection zone and allow concealed entry. Keeping a clear inspection zone in line with AS 3660.2 is recommended.",
-      "Slab construction details could not be confirmed at the time of inspection. [High ground levels / a covered slab edge] were noted, which can limit inspection in these areas."],
+      "Slab construction details could not be confirmed at the time of inspection. [High ground levels / a covered slab edge] were noted, which can limit inspection in these areas.",
+      "Render overlies and hides the slab edge in areas, so the slab details could not be confirmed and concealed termite entry cannot be ruled out.",
+      "As above."],
     [ "Render down to ground level with no termite control joint may allow concealed termite entry.",
       "High ground levels against the building may allow concealed termite entry.",
       "Ant capping was inadequate in sections of the subfloor, which can allow concealed entry. Attention to these areas where practical is recommended.",
       "This can allow concealed termite access."]]},
-  "8.12":{locs:{label:"Which timbers are in ground contact? Tap each one",lead:"Timber in ground contact was noted at",tail:", which can allow concealed termite access.",items:["exterior stairs","subfloor infills","posts","posts where the stirrups are not exposed","piers","veranda timbers","ground floor door jambs","retaining wall","shed timbers"]},
+  "8.12":{locs:{label:"Which timbers are in ground contact? Tap each one",lead:"Timber in ground contact was noted at",tail:", which can allow concealed termite access.",items:["exterior stairs","subfloor infills","posts","posts where the stirrups are not exposed","piers","veranda timbers","ground floor door jambs","retaining wall","shed timbers","cladding","poles","attached fences","pergola posts","timber screens","ramp timbers"]},
     lines:[
     "Some timber posts are in ground contact where the metal stirrups are not fully exposed, which can allow concealed entry.",
     "Stored timber / firewood was noted [near the building / in the subfloor], which can attract termites; storing it clear of the structure is recommended.",
-    "Concrete has been poured against [timber posts / cladding] in areas, covering the stirrup junction. This can allow concealed entry and limit inspection."]},
-  "8.13":{lines:[
+    "Concrete has been poured against [timber posts / cladding] in areas, covering the stirrup junction. This can allow concealed entry and limit inspection.",
+    "In line with AS 3660.2, timber should be kept clear of the ground, with stirrups and connection points exposed, so a clear inspection zone is kept.",
+    "An attached fence post is set directly into the ground and connected to the building, which can allow concealed termite entry. Isolating the fence from the building is recommended."]},
+  "8.13":{heads:{0:"Ant caps",2:"Slab and render",5:"Ground levels and garden",10:"Water and drainage",15:"Add on"},lines:[
+    "Ant capping was missing or corroded in sections of the subfloor, which can allow concealed entry and limit inspection. Attention to these areas where practical is recommended.",
+    "Ant capping to the [veranda / studio / garage] piers was inadequate or missing, and unprotected joins may allow concealed termite entry.",
+    "Some cracks or joints were noted in the slab, which can allow concealed entry.",
+    "Inconsistencies in the slab were noted, which can allow concealed termite entry.",
+    "Render extends to ground level with no visible termite control joint, or the joint is incomplete, in areas, which may allow concealed termite entry.",
     "Stored timbers were noted in the subfloor, which can attract termites; removing them is recommended.",
     "Foliage was noted growing against the building in areas, which can limit inspection; trimming it back is recommended.",
+    "A [tree stump / tree roots] was noted [in the subfloor / near the building]. As decaying timber can attract termites, removal where practical is recommended.",
+    "Large trees are close to the building. Their roots and associated moisture can create pathways and attract termites to the area; ongoing monitoring is recommended.",
+    "High ground levels against the [building / cladding / garage] can conceal slab edges and weep holes, restricting inspection and allowing concealed termite entry.",
     "Damaged or corroded guttering was noted, which creates damp areas that can attract termites. Repair is recommended.",
     "There is no guttering to the [studio / building], which can create damp areas that attract termites.",
     "A [disconnected / damaged] downpipe was noted, allowing dampness near the building. Reconnecting and directing water away from the structure is recommended.",
-    "Ant capping was missing or corroded in sections of the subfloor, which can allow concealed entry and limit inspection. Attention to these areas where practical is recommended.",
-    "A [tree stump / tree roots] was noted [in the subfloor / near the building]. As decaying timber can attract termites, removal where practical is recommended.",
-    "Some cracks or joints were noted in the slab, which can allow concealed entry.",
-    "Large trees are close to the building. Their roots and associated moisture can create pathways and attract termites to the area; ongoing monitoring is recommended.",
+    "The air conditioning condensate line is discharging next to the building, which creates damp areas that may attract termites. Diverting it to a drain or stormwater is recommended.",
+    "The hot water system overflow is discharging next to the building, creating a constant moisture source that may attract termites. Diverting it to a drain is recommended.",
     "This can allow concealed termite access."]},
   "8.14":{lines:[
     "[Element / location] may present a safety concern; assessment by a suitably qualified professional is recommended.",
-    "Internal areas were quite cluttered with stored items, which limited safe access and the completeness of the inspection in those areas."]}
+    "Internal areas were quite cluttered with stored items, which limited safe access and the completeness of the inspection in those areas.",
+    "Structural timber elements were noted that may present a serious safety concern. Assessment by a suitably qualified structural professional is recommended."]}
 };
 // Accessibility: areas that could not be accessed, and obstructed areas (each area only offers its own lines)
 const FIND_INACC = [
@@ -640,8 +689,8 @@ const FIND_INACC = [
   "We recommend access and inspection of inaccessible areas."];
 const FIND_OBS = {
   "Building interior":["Interior due to floor coverings, furnishings and stored goods.","Interior due to floor coverings."],
-  "Roof space":["Accessible roof void due to sarking and/or insulation material.","Roof void access restricted by furnishings and stored items."],
-  "Subfloor space":["Areas of subfloor due to the crawl space or access hatch being below the minimum required by {STD}."],
+  "Roof space":["Accessible roof void due to sarking and/or insulation material.","Roof void access restricted by furnishings and stored items.","Roof void due to insulation and air conditioning ducting.","Roof void due to air conditioning ducting."],
+  "Subfloor space":["Areas of subfloor due to the crawl space or access hatch being below the minimum required by {STD}.","Subfloor due to stored items and areas of inadequate clearance.","Subfloor due to underfloor insulation."],
   "Building exterior":["Exterior due to stored items.","Exterior due to foliage."]};
 function hasFindings(code){const f=FIND[code];return !!(f&&((f.lines||[]).length||f.locs));}
 function stdName(){return isPP()?"AS 4349.3":"AS 3660";}
@@ -2666,7 +2715,7 @@ function openFindings(kind,a,b){
   let h=`<h3>${escv(FS.title)}</h3><p class="fsub">Tap as many as you need, one after another. Tap one again to take it off.</p><div class="fscroll">`;
   if(cfg.locs)h+=`<div class="flab">${escv(cfg.locs.label)}</div><div class="chipset">${cfg.locs.items.map((x,i)=>`<button type="button" class="mchip floc ${sel.includes(i)?'on':''}" data-floc="${i}">${escv(x)}</button>`).join("")}</div>`;
   if(FS.kind==="sec"&&FS.code==="8.1")h+=ccHtml();
-  if(FS.lines.length)h+=`${cfg.locs||FS.code==="8.1"?'<div class="flab">Ready-made lines</div>':''}<div class="flines">${FS.lines.map((l,i)=>`<button type="button" class="frow" data-fline="${i}"><span class="ftick"></span><span class="ftxt">${phHtml(l)}</span></button>`).join("")}</div>`;
+  if(FS.lines.length)h+=`${cfg.locs||FS.code==="8.1"?'<div class="flab">Ready-made lines</div>':''}<div class="flines">${FS.lines.map((l,i)=>`${cfg.heads&&cfg.heads[i]?`<div class="flab">${escv(cfg.heads[i])}</div>`:''}<button type="button" class="frow" data-fline="${i}"><span class="ftick"></span><span class="ftxt">${phHtml(l)}</span></button>`).join("")}</div>`;
   h+=`</div><div id="fai"></div><div class="acts"><button class="btn primary" type="button" data-fdone id="fdone">Done</button></div>`;
   sheet.innerHTML=h;sheet.classList.add("tall");modal.classList.add("show");
   renderFAI();fSync();
