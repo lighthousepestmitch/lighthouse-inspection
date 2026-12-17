@@ -854,7 +854,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-18a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-18b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -5683,7 +5683,7 @@ async function saveSheet(extra,opts){
       row=r.data;
       sh.isNew=false;sh.jobId=row.id;
       if(sh.svc.some(function(e){return e.type===BAITCHK;}))linkBaitJob(row.id);
-      if(sh.pencilId){markPencilMoved(sh.pencilId,row.id);sh.pencilId=null;}      // (a booking that came from a pencilled note in Week Book: the note is done)
+      if(sh.pencilId){markPencilMoved(sh.pencilId,row.id);sh.movedNote=sh.pencilId;sh.pencilId=null;}      // (a booking that came from a pencilled note in Week Book: the note is done)
     }else if(Object.keys(patch).length){
       const r=await colRetry(function(){return S.sb.from("jobs").update(patch).eq("id",sh.jobId).select(jobCols());});
       if(r.error)throw r.error;
@@ -6715,7 +6715,7 @@ function quickDone(sh,opts,siteFailed,siteNote,priceMissed,priceNote){
   closeSheet(true,true);
   toast(msg+(priceMissed?". "+priceNote:"")+(siteFailed?". "+siteNote:""),siteFailed||!!priceMissed);
   const pb=S.pencilBack;S.pencilBack="";      // came from "Book it" in the Week Book: back there once the note is marked moved (a warning keeps him here to read it)
-  if(pb&&S.pencilMoved&&S.pencilMoved.id===pb&&!siteFailed&&!priceMissed)S.pencilMoved.p.then(function(ok){if(ok)setTimeout(function(){if(!SH)location.href="week.html";},1200);});
+  if(pb&&sh.movedNote===pb&&S.pencilMoved&&S.pencilMoved.id===pb&&!siteFailed&&!priceMissed)S.pencilMoved.p.then(function(ok){if(ok)setTimeout(function(){if(!SH)location.href="week.html";},1200);});
 }
 // A clean bar: the same Who (what was picked before a green spot set it for that spot's person). The boxes are cleared in place (not rebuilt), so the
 // client box keeps its focus and the keyboard stays up if it was.
