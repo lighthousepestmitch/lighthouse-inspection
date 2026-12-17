@@ -529,7 +529,7 @@ async function loadWeeks(force){
   S.jobs=r[0].data||[];S.pen=r[1].data||[];S.from=from;S.to=to;S.loaded=true;S.err="";X.cachedAt=0;saveCache();if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);
 }
 async function reload(force){
-  try{await loadWeeks(force);}catch(e){S.err=friendly(e);if(!S.loaded||!loadedDay(S.view==="week"?S.ws:S.day))fromCache();}
+  try{await loadWeeks(force);}catch(e){S.err=friendly(e);var shown=S.view==="week"?S.ws:S.day;if(!S.loaded||(!loadedDay(shown)&&cacheHas(shown)))fromCache();}
   render();
 }
 
@@ -970,6 +970,7 @@ function serviceText(j){
 
 /* ----- the copy kept on the phone, for no signal ----- */
 function saveCache(){if(!(loadedDay(today())&&loadedDay(addDays(today(),6))))return;try{localStorage.setItem(LS_CACHE,JSON.stringify({at:Date.now(),me:S.me,staff:S.staff,types:S.types,plan:S.plan,jobs:S.jobs,pen:S.pen,props:X.props,sn:S.sn,off:S.off,from:S.from,to:S.to}));}catch(e){}}
+function cacheHas(d){try{var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");return !!(c&&c.from<=d&&d<=c.to);}catch(e){return false;}}
 function fromCache(){
   try{
     var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");if(!c||!c.jobs||!c.me)return false;
@@ -1185,7 +1186,7 @@ function goTo(d,id){
 var CLF=["name","ask","phone","email","codes","notes"];
 function clValues(){var v={};CLF.forEach(function(k){v[k]=trim(val("cl-"+k));});v.address=trim(val("f-address"));return v;}
 function readClDraft(id){try{var d=JSON.parse(localStorage.getItem(LS_CL)||"null");return d&&d.id===id&&d.b&&d.v&&Date.now()-d.at<3*864e5?d:null;}catch(e){return null;}}
-function saveClDraft(){if(!SH||!SH.cl)return;try{localStorage.setItem(LS_CL,JSON.stringify({id:SH.jobId,v:clValues(),b:SH.base,at:Date.now()}));}catch(e){}}
+function saveClDraft(){if(!SH||!SH.cl)return;try{localStorage.setItem(LS_CL,JSON.stringify({id:SH.jobId,v:clValues(),b:SH.base,f:!!SH.failed,at:Date.now()}));}catch(e){}}
 function clearClDraft(){try{localStorage.removeItem(LS_CL);}catch(e){}}
 function openClient(id){
   var j=jobById(id);if(!j||isTodo(j))return;
@@ -1205,6 +1206,7 @@ function openClient(id){
     '<div class="fld"><label for="cl-notes">Job notes</label><textarea class="xi" id="cl-notes" rows="3" autocapitalize="sentences"></textarea></div>'+
     box("ask","Ask for (only if it\'s a company)","text",'autocapitalize="words"')+
     '<div id="msg" role="alert"></div><div class="btns stick"><button type="button" class="btn" data-a="close">Close</button><button type="button" class="btn pri" data-a="clsave">Save</button></div>');
+  if(typed&&kept.f)SH.failed=true;      // (it never got saved: a look and Close must not throw it away)
   CLF.forEach(function(k){setVal("cl-"+k,now[k]||"");});setVal("f-address",now.address||"");
   if(stale)msg("Some details changed since you last typed here, so those boxes show the new ones.",true);
   else if(typed)msg("What you typed last time is still here. Tap Save to keep it.",true);
@@ -1279,7 +1281,10 @@ async function saveClient(){
       }
     }else if(f.name){
       var client=(sh.made&&sh.made.name===f.name)?sh.made:null;      // (a second tap after a dropped signal uses the one just made)
-      if(!client){
+      if(client){
+        var fix={contact_name:nn(f.ask),phone:nn(f.phone),email:nn(f.email)};
+        var mu=await S.sb.from("clients").update(fix).eq("id",client.id).select("id");if(mu.error)throw mu.error;Object.assign(client,fix);
+      }else{
       var found=await S.sb.from("clients").select("id,name,phone,email,notes,contact_name,street,suburb,state,postcode").ilike("name",escLike(f.name)).limit(3);
       if(found.error)throw found.error;
       var old=(found.data||[])[0];
@@ -1301,6 +1306,7 @@ async function saveClient(){
     // those are saved now, so another tap (if the codes don't save) only sends what is still waiting
     if(ch("address"))sh.moved=true;
     ["name","ask","phone","email","address","notes"].forEach(function(k){base[k]=f[k];});
+    if(diff.address){var nj=jobById(j.id);base.codes=nj?trim(accessFor(nj)):"";}
     if(ch("codes")){
       var addr=nn(f.address)||"";
       if(!cid||!siteKey(addr))throw oops("Saved the rest. Codes need a name and a street number, so put it in Job notes for now.");
@@ -1520,7 +1526,7 @@ async function doPencil(){
   try{
     var r=await S.sb.from("pencilled").insert(p).select("*").single();if(r.error)throw r.error;
     S.pen.push(r.data);var when=dayLbl(p.job_date)+(sh.start!=null?" "+fmtT(sh.start):"");
-    if(SH===sh||!SH)clearDraft();if(SH===sh)closeSheet();render();toast("Pencilled in: "+(p.name||noteLine(p.raw).slice(0,28))+", "+when);
+    saveCache();if(SH===sh||!SH)clearDraft();if(SH===sh)closeSheet();render();toast("Pencilled in: "+(p.name||noteLine(p.raw).slice(0,28))+", "+when);
   }catch(e){
     if(SH===sh){lock(false);msg("Not saved: "+friendly(e)+" What you typed is kept. Tap Pencil in again.");}
     else{readDraft();render();toast("Not saved: "+friendly(e)+" What you typed is kept.");}
@@ -1534,7 +1540,7 @@ async function doTodo(){
   try{
     var row={job_date:p.job_date,start_time:p.start_time,duration_min:p.duration_min,staff_id:p.staff_id,service_type:"To do",services:[{type:"To do",description:""}],notes:p.raw,status:"booked"};
     var r=await S.sb.from("jobs").insert(row).select(JOB_COLS).single();if(r.error)throw r.error;
-    S.jobs.push(r.data);if(SH===sh||!SH)clearDraft();if(SH===sh)closeSheet();render();toast("To do added: "+noteLine(p.raw).slice(0,30)+", "+dayLbl(p.job_date));
+    S.jobs.push(r.data);saveCache();if(SH===sh||!SH)clearDraft();if(SH===sh)closeSheet();render();toast("To do added: "+noteLine(p.raw).slice(0,30)+", "+dayLbl(p.job_date));
   }catch(e){
     if(SH===sh){lock(false);msg("Not saved: "+friendly(e)+" What you typed is kept. Tap To do again.");}
     else{readDraft();render();toast("Not saved: "+friendly(e)+" What you typed is kept.");}
@@ -1545,7 +1551,7 @@ async function doSave(){
   lock(true);msg("Saving...",true);
   try{
     var r=await S.sb.from("pencilled").update(p).eq("id",sh.id).select("*").single();if(r.error)throw r.error;
-    S.pen=S.pen.map(function(x){return x.id===sh.id?r.data:x;});if(SH===sh)closeSheet();render();toast("Saved");
+    S.pen=S.pen.map(function(x){return x.id===sh.id?r.data:x;});saveCache();if(SH===sh)closeSheet();render();toast("Saved");
   }catch(e){if(SH===sh){lock(false);msg("Not saved: "+friendly(e)+" Tap Save again.");}else toast("Not saved: "+friendly(e));}
 }
 // Transfer: the note is saved first (so nothing is lost if the next page doesn't open), then the Job Calendar opens with it filled in (calendar.html, ?pencil=<id>)
@@ -1567,7 +1573,7 @@ async function doDrop(){
   lock(true);msg("Dropping...",true);
   try{
     var r=await S.sb.from("pencilled").update({status:"dropped"}).eq("id",id).select("id");if(r.error)throw r.error;
-    S.pen=S.pen.filter(function(x){return x.id!==id;});if(SH===sh)closeSheet();render();
+    S.pen=S.pen.filter(function(x){return x.id!==id;});saveCache();if(SH===sh)closeSheet();render();
     toast("Dropped",async function(){try{var u=await S.sb.from("pencilled").update({status:"open"}).eq("id",id).select("*").single();if(u.error)throw u.error;S.pen.push(u.data);render();toast("Back on the week");}catch(e){toast("Couldn't undo: "+friendly(e));}});
   }catch(e){if(SH===sh){lock(false);msg("Not dropped: "+friendly(e));}else toast("Not dropped: "+friendly(e));}
 }
@@ -1692,7 +1698,7 @@ document.addEventListener("click",function(ev){
   else if(k==="job")openJob(a.getAttribute("data-id"));
   else if(k==="qflag")doQuoteFlag(v);
   else if(k==="qphoto"){var qj=jvJob(JV);if(qj&&window.LPCJob)window.LPCJob.photoPop(S.sb,qj);}
-  else if(k==="close"){if(SH&&SH.cl&&!SH.failed)clearClDraft();closeSheet();}      // (Close means leave it; a stray tap outside, or a save that failed, keeps the typing)
+  else if(k==="close"){if(SH&&SH.cl&&!SH.failed&&!SH.busy&&readClDraft(SH.jobId))clearClDraft();closeSheet();}      // (Close means leave it; a stray tap outside, or a save that failed, keeps the typing)
   else if(k==="acpick")acPick(+a.getAttribute("data-i"));
   else if(k==="chg"){var mo=$("more");if(mo){mo.hidden=!mo.hidden;a.setAttribute("aria-expanded",mo.hidden?"false":"true");a.textContent=mo.hidden?"Change":"Done";}}
   else if(k==="pencil")doPencil();else if(k==="todo")doTodo();else if(k==="save")doSave();else if(k==="drop")doDrop();else if(k==="transfer")doTransfer();
