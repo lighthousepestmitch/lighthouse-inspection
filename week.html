@@ -181,6 +181,49 @@ textarea.xi{min-height:72px;resize:vertical}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;display:none;font-size:.95rem}
 #toast.on{display:flex;gap:10px;align-items:center}#toast span{flex:1}
 #toast button{color:#fff;font-weight:700;text-decoration:underline;min-height:36px}
+/* one screen (Mitch, 2026-12-18): the day as a list of jobs, and the buttons at the bottom where the thumb is */
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:1fr 1fr 1fr 1.35fr;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
+.bar button{min-height:54px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700}
+.bar button[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:#fff}
+.bar button.add{background:var(--ok);border-color:var(--ok);color:#fff;font-size:1.05rem}
+#toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+.cd{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--sc,#7E8D88);border-radius:12px;overflow:hidden}
+.cd.live{border:2px solid var(--deep);border-left:6px solid var(--sc,#7E8D88)}
+.cd.pen{border-style:dashed}
+.cd.done .hd{opacity:.55}
+.cd.quote{border-color:#C62828;border-left-color:var(--sc,#7E8D88)}
+.cd.quote .hd{background:#FBDAD7}
+.cd.rem{background:#FF7A00;border:3px solid #9A3A00}
+.hd{display:flex;width:100%;align-items:center;gap:10px;min-height:58px;padding:8px 10px;text-align:left}
+.hd .w,.frow .w{flex:none;width:44px;text-align:right;line-height:1.1}
+.w b{display:block;font-size:.95rem}.w small{display:block;font-size:.68rem;color:var(--ink2)}
+.hd .tx{flex:1;min-width:0}
+.hd .tx b,.hd .tx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd .tx small{color:var(--ink2);font-size:.82rem}
+.tg{flex:none;font-style:normal;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--deep);color:#fff}
+.bd{padding:0 10px 10px}
+.bd .qt{margin:0 0 8px;font-size:.9rem}
+.acts{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;margin-top:8px}
+.acts.two{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.acts a,.acts button,.acts span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--deep);font-weight:700;font-size:.92rem;text-decoration:none;line-height:1.15}
+.acts .pri{background:var(--deep);border-color:var(--deep);color:#fff}
+.acts span{color:var(--ink3);background:#F1F4F1;font-weight:600}
+.ja{display:block;margin-top:4px;color:var(--deep);font-weight:600;text-decoration:none;word-break:break-word}
+.sub{margin-top:2px;font-size:.88rem;color:var(--ink2);word-break:break-word}
+.nbox{margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFF3C2;color:#5E4400;border:1px solid #E2C35B;font-size:.92rem;white-space:pre-wrap;word-break:break-word}
+.nbox b{display:block;font-size:.72rem;text-transform:uppercase}
+.nbox.plain{background:#F1F4F1;color:var(--ink2);border-color:var(--line)}
+.nbox a.tel{color:inherit;font-weight:900;display:inline-block;padding:8px 0;margin:-8px 0}
+.frow{display:flex;width:100%;align-items:center;gap:10px;min-height:48px;margin-top:8px;padding:6px 12px 6px 14px;border-radius:12px;background:var(--okBg);border:1px solid rgba(39,107,89,.35);color:var(--ok);font-weight:700;text-align:left}
+.frow .w small{color:var(--ok)}.frow .tx{flex:1}.frow i{font-style:normal;font-size:1.4rem}
+.sncell.wide{margin-top:8px}
+.lk{display:block;width:100%;min-height:44px;margin-top:12px;color:var(--deep);font-weight:600;text-decoration:underline}
+.fld{margin-top:10px}.fld label{display:block;margin-bottom:2px;font-size:.8rem;font-weight:700;color:var(--ink2)}
+.fld .xi{min-height:46px;border-width:1.5px;border-color:var(--line)}
+.res{display:block;width:100%;min-height:56px;margin-top:8px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;text-align:left}
+.res b{display:block}.res small{display:block;color:var(--ink2)}
+.btns.stick{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin-bottom:-16px;padding:10px 0 calc(16px + env(safe-area-inset-bottom));background:var(--surface)}
 /* login */
 .lg{max-width:420px;margin:40px auto;padding:0 16px}
 .lg h1{margin:0 0 6px;font-size:1.3rem}.lg p{color:var(--ink2);margin:0 0 14px}
@@ -199,20 +242,21 @@ textarea.xi{min-height:72px;resize:vertical}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-11a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-18a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
 var PPM_DAY=1.3, MIN_BLOCK=24;      // Day view: 1.3 pixels a minute (78px an hour, so each half hour is a finger wide); a very short job is still drawn 24 minutes tall so it can be read
 var SS_BACK="lpc_week_back";      // the day being looked at, kept while a report is open so Back comes back to it
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-var LS_WHO="lpc_week_who",LS_DRAFT="lpc_week_draft";
+var LS_WHO="lpc_week_who",LS_DRAFT="lpc_week_draft",LS_GRID="lpc_week_grid",LS_CACHE="lpc_week_cache",LS_CL="lpc_week_client_draft";
 var FIELDS=["name","phone","email","job","address","notes"];
-var JOB_COLS="*, client:clients(name)";      // (every column, so the quote note comes along once the 55 database update is in)
+var JOB_COLS="*, client:clients(id,name,phone,email,notes,contact_name,street,suburb,state,postcode)";      // (every column, so the quote note comes along once the 55 database update is in)
 function quoteOf(j){return window.LPCJob?window.LPCJob.quoteText(j):"";}
 var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],off:null,ws:"",who:"both",view:"day",day:"",jump:true,keep:null,from:"",to:"",loaded:false,err:"",starting:false,draft:null};
 var LS_VIEW="lpc_week_view",PPM=0.85;      // PPM: pixels a minute in the Week view (0.85 = 51px an hour, 7am to 5pm is 510px: tall enough for a suburb to read down a block)
-var SH=null,toastT=0,lastVis=0,JV=null;      // JV: the booked job the sheet is showing (its quote note and bait boxes save themselves)
+var SH=null,toastT=0,lastVis=0,JV=null;
+var X={props:[],open:{},grid:false,pick:null,focus:null,keepY:null,cachedAt:0};      // the one screen: saved addresses (for codes), which jobs are open, the old hour grid, "find a spot"      // JV: the booked job the sheet is showing (its quote note and bait boxes save themselves)
 
 /* ---------- small helpers ---------- */
 function $(id){return document.getElementById(id);}
@@ -467,10 +511,13 @@ async function loadWeeks(force){
     soft(function(){return S.sb.from("staff_day_notes").select("note_date,staff_id,body,seen_at").gte("note_date",from).lte("note_date",to);}),
     soft(function(){return S.sb.from("time_off").select("staff_id,kind,date_from,date_to,start_time,end_time,status").gte("date_to",from).lte("date_from",to).neq("status","declined");})]);
   S.sn=ex[0];S.off=ex[1];
-  S.jobs=r[0].data||[];S.pen=r[1].data||[];S.from=from;S.to=to;S.loaded=true;S.err="";if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);
+  var ids=[];(r[0].data||[]).forEach(function(j){if(j.client_id&&ids.indexOf(j.client_id)<0)ids.push(j.client_id);});
+  var props=await soft(function(){return ids.length?S.sb.from("client_properties").select("*").in("client_id",ids).limit(2000):Promise.resolve({data:[]});});
+  if(props)X.props=props;
+  S.jobs=r[0].data||[];S.pen=r[1].data||[];S.from=from;S.to=to;S.loaded=true;S.err="";X.cachedAt=0;saveCache();if(window.LPCJob&&window.LPCJob.flushPhotos)window.LPCJob.flushPhotos(S.sb);
 }
 async function reload(force){
-  try{await loadWeeks(force);}catch(e){S.err=friendly(e);}
+  try{await loadWeeks(force);}catch(e){S.err=friendly(e);if(!S.loaded)fromCache();}
   render();
 }
 
@@ -501,16 +548,18 @@ async function onSession(session){
     await loadStatic();
     var w="";try{w=localStorage.getItem(LS_WHO)||"";}catch(e){}
     S.who=(w==="both"||staffById(w))?w:"both";
-    try{S.view=localStorage.getItem(LS_VIEW)==="week"?"week":"day";}catch(e){}
-    S.day=today();S.jump=true;      // opens on today, at the time it is now
+    try{X.grid=localStorage.getItem(LS_GRID)==="1";}catch(e){}
+    S.view="day";S.day=today();S.jump=true;      // always opens on today (Mitch, 2026-12-18), at the time it is now
     try{var bk=JSON.parse(sessionStorage.getItem(SS_BACK)||"null");sessionStorage.removeItem(SS_BACK);      // (except coming Back from a report: the day that was being looked at)
-      if(bk&&bk.d&&Date.now()-bk.at<30*60000){S.day=bk.d;S.view=bk.v==="week"?"week":"day";S.keep=bk.m;S.jump=bk.m==null;}}catch(e){}
+      if(bk&&bk.d&&Date.now()-bk.at<30*60000){S.day=bk.d;S.view=bk.v==="week"?"week":"day";S.keep=bk.m;X.keepY=bk.y==null?null:bk.y;X.open=bk.open||{};S.jump=false;}}catch(e){}
     S.ws=mondayOf(S.day);
     try{var d=JSON.parse(localStorage.getItem(LS_DRAFT)||"null");if(d&&d.raw&&Date.now()-d.at<3*864e5)S.draft=d;}catch(e){}
     await reload(true);
     goLive();
   }catch(e){
-    $("app").innerHTML='<div class="lg"><h1>Week Book</h1><p>'+esc(friendly(e))+' Can\'t open the week right now.</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';
+    S.err=friendly(e);
+    if(fromCache()){S.day=today();S.ws=mondayOf(S.day);S.view="day";S.jump=true;render();goLive();}
+    else $("app").innerHTML='<div class="lg"><h1>Week Book</h1><p>'+esc(friendly(e))+' Can\'t open the week right now.</p><button class="btn pri" data-a="retry" style="width:100%">Try again</button></div>';
   }
   S.starting=false;
 }
@@ -694,7 +743,7 @@ function topMin(){var g=document.querySelector(".dvg");if(!g)return null;var y=s
 function scrollToMin(m){var g=document.querySelector(".dvg");if(!g)return;window.scrollTo(0,Math.max(0,Math.round(g.getBoundingClientRect().top+window.pageYOffset+(m-(+g.getAttribute("data-ds")))*PPM_DAY-stickyH())));}
 function stepDay(dir){
   var d=addDays(S.day,dir);if(parseYmd(d).getDay()===0&&!hasAny(d))d=addDays(d,dir);      // (an empty Sunday is skipped)
-  S.keep=topMin();S.day=d;S.ws=mondayOf(d);reload(false);
+  S.keep=topMin();S.day=d;S.ws=mondayOf(d);if(!X.grid)window.scrollTo(0,0);reload(false);
 }
 function weekRange(){var a=parseYmd(S.ws),b=parseYmd(addDays(S.ws,6));return DOW[a.getDay()]+" "+a.getDate()+(a.getMonth()!==b.getMonth()?" "+MON[a.getMonth()]:"")+" to "+DOW[b.getDay()]+" "+b.getDate()+" "+MON[b.getMonth()];}
 /* ---------- the Week view: the whole week on one screen. Days across, 7am to 5pm down. A lane is one person's day: green = free, a solid block = booked, a dashed block = pencilled.
@@ -792,7 +841,7 @@ function weekGridHtml(ppl,nowMin){
     });
     h+='</div>';
   });
-  h+='</div>'+days.map(function(d){return offLinesHtml(d,true);}).join("")+'<p class="wleg"><b style="color:var(--ok)">Green</b> = free. Tap a spot to zoom into that day, then tap the time. Solid = booked, dashed = pencilled.'+(ppl.length>1?' Left lane '+esc(firstWord(ppl[0].name))+', right lane '+esc(firstWord(ppl[1].name))+'.':'')+(ppl.some(function(p){return p.role==="master";})?' Colour stripe = your weekly plan.':'')+'</p></div>';
+  h+='</div>'+days.map(function(d){return offLinesHtml(d,true);}).join("")+'<p class="wleg"><b style="color:var(--ok)">Green</b> = free. Tap a spot to open that day. Solid = booked, dashed = pencilled.'+(ppl.length>1?' Left lane '+esc(firstWord(ppl[0].name))+', right lane '+esc(firstWord(ppl[1].name))+'.':'')+(ppl.some(function(p){return p.role==="master";})?' Colour stripe = your weekly plan.':'')+'</p></div>';
   return h;
 }
 // a tap on a spot in the Week view opens that day at that time; the time is then tapped on the day itself, where the hour blocks are big enough for a finger (Mitch, 2026-11-19)
@@ -803,32 +852,410 @@ function zoomDay(d,m){
 function wlTap(a,ev){
   var d=a.getAttribute("data-d");if(!d)return;
   var m=(ev&&ev.clientY)?DAY_START+(ev.clientY-a.getBoundingClientRect().top)/PPM:null;
+  if(X.pick){      // picking a spot for a note that is already typed: one tap and it is back in the box with that day and time
+    if(d<today()){toast("That day has gone.");return;}
+    openHeld(d,a.getAttribute("data-s"),m==null?null:Math.floor(m/30)*30,null);return;
+  }
   zoomDay(d,m==null?null:Math.floor(m/60)*60);
+}
+/* ---------- one screen (Mitch, 2026-12-18): the day as a list with Directions, Ring and the reports on each job, client details on the job,
+   Find, and Day / Week / Find / Add along the bottom. The hour grid is still there ("Hour grid" under the list). Nothing is sent from here. ---------- */
+function mapsUrl(a){return "https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(a);}
+function phoneNum(p){var n=String(p||"").replace(/[^\d+]/g,"");return n.replace(/\D/g,"").length>=3?n:"";}
+function composeAddr(street,suburb,state,pc){var tail=[suburb,state,pc].map(trim).filter(Boolean).join(" ");return [trim(street),tail].filter(Boolean).join(", ");}
+function siteLine(r){return composeAddr(r.address,r.suburb,r.state,r.postcode);}
+// these five match calendar.html, so a client or an address made here is made the same way
+function splitAddr(line){
+  var a=trim(line),m=/^(.+),\s*([^,\d]+?)(?:\s+(NSW|VIC|QLD|SA|WA|TAS|NT|ACT))?(?:\s+(\d{4}))?$/i.exec(a);
+  if(m&&(m[3]||m[4]))return {street:trim(m[1]),suburb:trim(m[2]),state:m[3]?m[3].toUpperCase():"",postcode:m[4]||""};
+  return {street:a,suburb:"",state:"",postcode:""};
+}
+function hasStreetNumber(street){var x=trim(street).replace(/\b(?:NSW|VIC|QLD|SA|WA|TAS|NT|ACT)\b/gi," ").replace(/\s\d{4}\s*$/,"");return /\d/.test(x);}
+function siteSlug(a){return String(a).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,24)||"site";}
+function slugify(name){var x=String(name).toLowerCase();try{x=x.normalize("NFKD").replace(/[̀-ͯ]/g,"");}catch(e){}x=x.replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60).replace(/-+$/,"");return x||"client";}
+function looksEmail(v){return /^[^\s@?&#,;]+@[^\s@?&#,;]+\.[^\s@?&#,;]+$/.test(trim(v));}
+function escLike(v){return String(v).replace(/[\\%_]/g,"\\$&");}
+/* SITE-MATCH-START (a copy of the block in calendar.html, index.html and day.html: change all four together)
+   Matching a job's address to a saved address, for the access notes. Strict on purpose: a code shown on the wrong property is worse than no code. The same place written
+   two ways ("3 Sample Street, Exampleton NSW 2000" and "3 sample st") matches; a different number, unit, street name, street type or suburb does not. */
+const STREET_WORDS={street:"st",st:"st",road:"rd",rd:"rd",drive:"dr",drv:"dr",dr:"dr",avenue:"av",ave:"av",av:"av",court:"ct",crt:"ct",ct:"ct",close:"cl",cl:"cl",place:"pl",pl:"pl",lane:"ln",ln:"ln",
+  crescent:"cres",cres:"cres",cr:"cres",parade:"pde",pde:"pde",terrace:"tce",tce:"tce",highway:"hwy",hwy:"hwy",circuit:"cct",cct:"cct",circle:"cir",cir:"cir",boulevard:"bvd",blvd:"bvd",bvd:"bvd",
+  esplanade:"esp",esp:"esp",grove:"gr",gr:"gr",way:"way"};
+// {street, suburb} in one spelling, or null when the line has no number in it (so it isn't one property)
+function siteKey(line){
+  let t=String(line==null?"":line).toLowerCase().replace(/[.'’]/g,"").replace(/\s+/g," ").trim();
+  if(!t||/^\(.*\)$/.test(t))return null;
+  t=t.replace(/[ ,]+australia$/,"").replace(/[ ,]+(?:nsw|qld|vic|sa|wa|tas|nt|act)(?: \d{4})?$/,"").replace(/[ ,]+\d{4}$/,"").replace(/[ ,]+$/,"");
+  const parts=t.split(",").map(function(p){return p.trim();}).filter(function(p,i,a){return p&&p!==a[i-1];});
+  let suburb="";
+  if(parts.length>1){const last=parts[parts.length-1],w=last.split(" ");if(!/\d/.test(last)&&!STREET_WORDS[w[w.length-1]])suburb=parts.pop();}
+  let street=parts.join(" ").replace(/^(?:unit|u|apartment|apt|flat|villa|townhouse) ?(\d+[a-z]?)(?: ?\/ ?| )(?=\d)/,"$1/").replace(/ ?([\/-]) ?/g,"$1");
+  const w=street.split(" ");
+  for(let i=w.length-1;i>=2;i--){      // the street's type word, written one way. With no comma, what follows it is the suburb ("9 sample drive exampleton")
+    if(!Object.prototype.hasOwnProperty.call(STREET_WORDS,w[i]))continue;
+    w[i]=STREET_WORDS[w[i]];
+    if(!suburb&&i<w.length-1){suburb=w.slice(i+1).join(" ");w.length=i+1;}
+    break;
+  }
+  street=w.join(" ");
+  return /\d/.test(street)?{street:street,suburb:suburb}:null;
+}
+// the same property: the same street, and the suburbs don't disagree (either one blank, or the same)
+function sameKey(a,b){return !!(a&&b&&a.street===b.street&&(!a.suburb||!b.suburb||a.suburb===b.suburb));}
+// The saved addresses (client_properties rows of ONE client) that are this address, closest first. [] = none. null = can't tell: no suburb given, and that street is saved in two.
+function sitesAt(addr,rows){
+  const k=siteKey(addr);if(!k)return [];
+  const line=String(addr).toLowerCase().replace(/\s+/g," ").trim(),hit=[],subs={};
+  (rows||[]).forEach(function(r,i){
+    const x=siteKey(siteLine(r));if(!sameKey(k,x))return;
+    if(x.suburb)subs[x.suburb]=1;
+    hit.push({row:r,i:i,rank:String(siteLine(r)).toLowerCase().replace(/\s+/g," ").trim()===line?0:x.suburb===k.suburb?1:2});
+  });
+  if(!k.suburb&&Object.keys(subs).length>1)return null;
+  return hit.sort(function(a,b){return a.rank-b.rank||a.i-b.i;}).map(function(h){return h.row;});
+}
+function accessText(rows){
+  const out=[];(rows||[]).forEach(function(r){const t=String(r.access_notes||"").trim();if(t&&out.indexOf(t)<0)out.push(t);});
+  return out.join("\n");
+}
+/* SITE-MATCH-END */
+function jobById(id){return S.jobs.filter(function(j){return j.id===id;})[0]||null;}
+function accessFor(j){
+  if(!j.client_id||!trim(j.address))return "";
+  var hit=sitesAt(j.address,X.props.filter(function(p){return p.client_id===j.client_id;}));
+  return hit&&hit.length?accessText(hit):"";
+}
+function serviceText(j){
+  var names=[];
+  if(Array.isArray(j.services)&&j.services.length)j.services.forEach(function(e){if(!e||!trim(e.type))return;var d=trim(e.description);names.push(e.type==="Other"&&d?"Other: "+d:e.type);});
+  else if(trim(j.service_type))names=trim(j.service_type).split(/\s*\+\s*/);
+  return names.filter(function(n,i,a){return a.indexOf(n)===i;}).join(" + ");
+}
+
+/* ----- the copy kept on the phone, for no signal ----- */
+function saveCache(){try{localStorage.setItem(LS_CACHE,JSON.stringify({at:Date.now(),me:S.me,staff:S.staff,types:S.types,plan:S.plan,jobs:S.jobs,pen:S.pen,props:X.props,sn:S.sn,off:S.off,from:S.from,to:S.to}));}catch(e){}}
+function fromCache(){
+  try{
+    var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");if(!c||!c.jobs||!c.me)return false;
+    S.me=c.me;S.staff=c.staff||[];S.types=c.types||[];S.plan=c.plan||[];S.jobs=c.jobs;S.pen=c.pen||[];X.props=c.props||[];S.sn=c.sn||null;S.off=c.off||null;S.from=c.from||"";S.to=c.to||"";
+    S.loaded=true;X.cachedAt=c.at||0;return true;
+  }catch(e){return false;}
+}
+function loadedDay(d){return !!(S.from&&d>=S.from&&d<=S.to);}
+
+/* ----- the list ----- */
+function dayEntries(d,ids){
+  var out=[];
+  function mine(x){return !x.staff_id||ids.indexOf(x.staff_id)>=0;}
+  S.jobs.forEach(function(j){if(j.job_date!==d||!mine(j))return;var s=tm(j.start_time);out.push({id:j.id,s:s,e:s==null?null:s+(+j.duration_min||60),job:j,staff:j.staff_id});});
+  S.pen.forEach(function(r){if(r.job_date!==d||!mine(r))return;var s=tm(r.start_time);out.push({id:r.id,s:s,e:s==null?null:s+(+r.duration_min||60),pen:r,staff:r.staff_id});});
+  return out;
+}
+// NOW and NEXT, today only, for the person being looked at (Both: whoever is logged in). Done jobs, To dos and reminders aren't somewhere to drive to.
+function nowNext(d){
+  var out={};if(d!==today())return out;
+  var who=S.who==="both"?S.me.id:S.who,n=nowMins();
+  var list=dayEntries(d,[who]).filter(function(e){return e.staff===who&&e.s!=null&&!(e.job&&(isTodo(e.job)||e.job.status==="done"))&&!(e.pen&&isRem(e.pen));}).sort(function(a,b){return a.s-b.s;});
+  var cur=list.filter(function(e){return e.s<=n&&n<e.e;}).pop(),nxt=list.filter(function(e){return e.s>n;})[0];
+  if(cur)out[cur.id]="NOW";if(nxt)out[nxt.id]="NEXT";
+  return out;
+}
+function contactBtns(num,addr,ct,jobId){
+  var add=function(what){return jobId?'<button type="button" data-a="client" data-id="'+esc(jobId)+'">+ Add '+what+'</button>':'<span>No '+what+'</span>';};
+  var who=ct?" "+esc(firstWord(ct)):"";
+  return '<div class="acts">'+(addr?'<a class="pri" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">Directions</a>':add("address"))+
+    (num?'<a href="tel:'+esc(num)+'">Ring'+who+'</a><a href="sms:'+esc(num)+'">Text'+who+'</a>':add("phone")+'<span>No text</span>')+'</div>';
+}
+function reportBtns(j){
+  if(isTodo(j)||!window.LPCJob)return "";
+  var cap=window.LPCJob.captureHref(j,"week");
+  var h='<div class="acts two">'+(cap?'<a class="pri" data-keep="1" href="'+esc(cap)+'">Start inspection report</a>':"")+'<a data-keep="1" href="'+esc(window.LPCJob.recordsHref(j,"week"))+'">Service record</a></div>';
+  if(/bait station check/i.test(String(j.service_type||"")))h+='<div class="acts two">'+["plan","access"].map(function(w){return '<a data-keep="1" href="baits.html?job='+encodeURIComponent(j.id)+'&amp;show='+w+'&amp;from=week">'+(w==="plan"?"Site plan":"Access")+'</a>';}).join("")+'</div>';
+  return h;
+}
+function jobBody(j){
+  var c=j.client||{},addr=trim(j.address),s=tm(j.start_time),ct=trim(c.contact_name),qt=quoteOf(j),h="";
+  if(qt)h+='<div class="qt">Needs quote: '+esc(qt)+'</div>';
+  if(isTodo(j))return h+'<div class="nbox plain">'+telLinks(esc(trim(j.notes)||"To do"))+'</div><div class="acts two"><button type="button" data-a="job" data-id="'+esc(j.id)+'">Move or change</button></div>';
+  h+='<div class="sub">'+(trim(c.name)?'<b>'+esc(trim(c.name))+'</b> · ':"")+(s==null?"No time set":esc(fmtRange(s,s+(+j.duration_min||60))))+(ct?" · ask for "+esc(ct):"")+(j.status==="done"?" · done":"")+'</div>';
+  if(addr)h+='<a class="ja" href="'+esc(mapsUrl(addr))+'" target="_blank" rel="noopener">'+esc(addr)+'</a>';
+  var sv=serviceText(j);if(sv)h+='<div class="sub">'+esc(sv)+'</div>';
+  var acc=accessFor(j);if(acc)h+='<div class="nbox"><b>Access at this address</b>'+esc(acc)+'</div>';
+  if(trim(j.notes))h+='<div class="nbox plain"><b>Job notes</b>'+telLinks(esc(trim(j.notes)))+'</div>';
+  if(trim(c.notes))h+='<div class="nbox plain"><b>Client note</b>'+telLinks(esc(trim(c.notes)))+'</div>';
+  h+=contactBtns(phoneNum(c.phone),addr,ct,j.id)+reportBtns(j);
+  return h+'<div class="acts two"><button type="button" data-a="client" data-id="'+esc(j.id)+'">Client details</button><button type="button" data-a="job" data-id="'+esc(j.id)+'">Quote, boxes, move</button></div>';
+}
+// a pencilled note: its number and address are picked out of the words, so it can be rung or driven to before it is booked
+function penBody(r){
+  var p=readNote(r.raw||"",S.types),num=phoneNum(r.phone||p.phone),addr=trim(r.address||p.address);
+  var h='<div class="nbox plain">'+telLinks(esc(r.raw||r.name||""))+'</div>';
+  if(addr)h+='<div class="sub">Directions go to: '+esc(addr)+'</div>';
+  h+=contactBtns(num,addr,"",null);
+  return h+'<div class="acts two"><a class="pri" data-keep="1" href="calendar.html?pencil='+encodeURIComponent(r.id)+'&amp;back=week">Book it</a><button type="button" data-a="pen" data-id="'+esc(r.id)+'">Change</button></div>';
+}
+function rowHtml(e,tag,open,both){
+  var j=e.job,r=e.pen,st=staffById(e.staff),col=safeColour(st&&st.colour),l1,l2,cls="cd"+(tag?" live":"");
+  if(j){
+    if(isTodo(j)){l1=noteLine(j.notes)||"To do";l2="To do";}
+    else{var sub=briefAddr(j.address),nm=(j.client&&j.client.name)||"";l1=[sub||nm||"No client",sub?nm:""].filter(Boolean).join(" · ");l2=shortSvc(serviceText(j));}
+    if(quoteOf(j))cls+=" quote";
+    if(j.status==="done")cls+=" done";
+  }else{cls+=" pen"+(isRem(r)?" rem":"");l1=r.name||noteLine(r.raw)||"Pencilled";l2="Pencilled in"+(r.job?" · "+r.job:"");}
+  if(!e.staff)l2="Nobody yet"+(l2?" · "+l2:"");
+  else if(both&&st)l2=firstWord(st.name)+(l2?" · "+l2:"");
+  var h='<article class="'+cls+'" style="--sc:'+col+'" data-row="'+esc(e.id)+'"'+(tag?' data-live="1"':"")+'>'+
+    '<button type="button" class="hd" data-a="tog" data-id="'+esc(e.id)+'" data-o="'+(open?1:0)+'" aria-expanded="'+(open?"true":"false")+'">'+
+    '<span class="w"><b>'+(e.s==null?"No":hm(e.s))+'</b><small>'+(e.s==null?"time":suf(e.s))+'</small></span>'+
+    '<span class="tx"><b>'+esc(l1)+'</b><small>'+esc(l2)+'</small></span>'+(tag?'<i class="tg">'+tag+'</i>':"")+'</button>';
+  if(open)h+='<div class="bd">'+(j?jobBody(j):penBody(r))+'</div>';
+  return h+'</article>';
+}
+function listViewHtml(d,ppl,nowMin){
+  var wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,both=ppl.length>1,h="",have=loadedDay(d);
+  ppl.forEach(function(p){
+    var n=snFor(d,p.id);if(!n)return;var own=p.role==="master",who=firstWord(p.name);
+    h+='<div class="sncell wide'+(own?" own":"")+'"><b>'+(own?"Reminders":"Note for "+esc(who))+'</b> '+telLinks(esc(n.body))+(own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
+  });
+  h+=offLinesHtml(d,false);
+  if(!have)return h+'<p class="emp">This day hasn\'t loaded. Get some signal, then tap Day.</p>';
+  var list=dayEntries(d,ppl.map(function(p){return p.id;})),tags=nowNext(d);
+  if(!list.length)h+='<p class="emp">'+(weekend?"Weekend. Nothing on.":"Nothing booked.")+'</p>';
+  ppl.forEach(function(p){freeChunks(p,d,busyFor(p,d),nowMin).forEach(function(c){list.push({s:c[0],e:c[1],free:p,chunk:c});});});
+  list.sort(function(a,b){var x=a.s==null?-1:a.s,y=b.s==null?-1:b.s;return x-y||(a.free?1:0)-(b.free?1:0);});
+  list.forEach(function(e){
+    if(e.free){
+      h+='<button type="button" class="frow" data-a="free" data-d="'+esc(d)+'" data-s="'+esc(e.free.id)+'" data-x="'+e.chunk[0]+'" data-y="'+e.chunk[1]+'" data-at="'+e.s+'"><span class="w"><b>'+hm(e.s)+'</b><small>'+suf(e.s)+'</small></span><span class="tx">'+(both?esc(firstWord(e.free.name))+" free":"Free")+" till "+fmtT(e.e)+'</span><i>+</i></button>';
+      return;
+    }
+    var tag=tags[e.id]||"";
+    h+=rowHtml(e,tag,X.open[e.id]!==undefined?X.open[e.id]:!!tag,both);
+  });
+  if(ppl.some(function(p){return p.role==="master";})){var pl=planLine(d);if(pl)h+='<p class="plan">Your plan: '+esc(pl)+'</p>';}
+  return h+'<button type="button" class="lk" data-a="grid">Hour grid</button>';
+}
+function barHtml(){
+  function v(k,label){return '<button type="button" data-a="view" data-v="'+k+'" aria-pressed="'+(S.view===k?"true":"false")+'">'+label+'</button>';}
+  return '<nav class="bar" aria-label="Main">'+v("day","Day")+v("week","Week")+'<button type="button" data-a="find">Find</button><button type="button" class="add" data-a="addnew">+ Add</button></nav>';
 }
 function render(){
   if(!S.me)return;
-  var y=window.pageYOffset,ppl=peopleShown(),now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
-  var h='<div class="top"><div class="in"><div class="r1"><a href="home.html" aria-label="Back to Home"><img src="logo/lpc-badge.png" alt="LPC"></a><div class="seg" role="group" aria-label="View"><button type="button" data-a="view" data-v="day" aria-pressed="'+(S.view==="day"?"true":"false")+'">Day</button><button type="button" data-a="view" data-v="week" aria-pressed="'+(S.view==="week"?"true":"false")+'">Week</button></div><span class="sp1"></span><div class="seg" role="group" aria-label="Whose time">';
+  var y=window.pageYOffset,ppl=peopleShown(),nowMin=nowMins(),isToday=S.day===today(),week=S.view==="week";
+  var h='<div class="top"><div class="in"><div class="r1"><a href="home.html" aria-label="Back to Home"><img src="logo/lpc-badge.png" alt="LPC"></a><span class="sp1"></span><div class="seg" role="group" aria-label="Whose time">';
   activeStaff().forEach(function(s){h+='<button type="button" data-a="who" data-v="'+esc(s.id)+'" aria-pressed="'+(S.who===s.id?"true":"false")+'">'+esc(firstWord(s.name))+'</button>';});
   h+='<button type="button" data-a="who" data-v="both" aria-pressed="'+(S.who==="both"?"true":"false")+'">Both</button></div></div>'+
-    '<div class="r2"><button type="button" class="nv" data-a="prev" aria-label="Previous '+(S.view==="week"?"week":"day")+'">‹</button><div class="rng">'+esc(S.view==="week"?weekRange():dayLbl(S.day)+(S.day===today()?" · today":""))+'</div><button type="button" class="tdy" data-a="today">Today</button><button type="button" class="nv" data-a="next" aria-label="Next '+(S.view==="week"?"week":"day")+'">›</button></div></div></div>';
+    '<div class="r2"><button type="button" class="nv" data-a="prev" aria-label="Previous '+(week?"week":"day")+'">‹</button><div class="rng">'+esc(week?weekRange():dayLbl(S.day)+(isToday?" · "+fmtT(nowMin):""))+'</div><button type="button" class="tdy" data-a="today">Today</button><button type="button" class="nv" data-a="next" aria-label="Next '+(week?"week":"day")+'">›</button></div></div></div>';
   h+='<div class="wrap" id="wk">';
-  if(S.err)h+='<div class="bn bad">'+esc(S.err)+' <button type="button" data-a="retry">Try again</button></div>';
-  if(S.draft)h+='<div class="bn">Unsaved note from '+esc(fmtT((new Date(S.draft.at)).getHours()*60+(new Date(S.draft.at)).getMinutes()))+': '+esc(noteLine(S.draft.raw).slice(0,40))+' <button type="button" data-a="draftopen">Open</button><button type="button" data-a="draftbin">Bin it</button></div>';
-  if(S.view==="week")h+=weekGridHtml(ppl,nowMin);
-  else h+=dayViewHtml(S.day,ppl,nowMin);
-  h+='<p class="foot">Build '+esc(BUILD)+' · <button type="button" data-a="logout">Log out</button></p></div>';
+  if(S.err)h+='<div class="bn bad">'+esc(S.err)+(X.cachedAt?" Showing what was saved at "+esc(fmtT(new Date(X.cachedAt).getHours()*60+new Date(X.cachedAt).getMinutes()))+" "+esc(dayLbl(ymd(new Date(X.cachedAt))))+".":"")+' <button type="button" data-a="retry">Try again</button></div>';
+  if(X.pick)h+='<div class="bn">Tap a green spot for: <b>'+esc(noteLine(X.pick.raw).slice(0,40)||"your new job")+'</b> <button type="button" data-a="unspot">Cancel</button></div>';
+  else if(S.draft)h+='<div class="bn">Unsaved note from '+esc(fmtT((new Date(S.draft.at)).getHours()*60+(new Date(S.draft.at)).getMinutes()))+': '+esc(noteLine(S.draft.raw).slice(0,40))+' <button type="button" data-a="draftopen">Open</button><button type="button" data-a="draftbin">Bin it</button></div>';
+  if(week){
+    if(!loadedDay(S.ws))h+='<div class="bn bad">This week hasn\'t loaded, so green doesn\'t mean free.</div>';
+    h+=weekGridHtml(ppl,nowMin);
+  }else if(X.grid)h+=dayViewHtml(S.day,ppl,nowMin)+'<button type="button" class="lk" data-a="grid">Back to the list</button>';
+  else h+=listViewHtml(S.day,ppl,nowMin);
+  h+='<p class="foot">Build '+esc(BUILD)+' · <button type="button" data-a="logout">Log out</button></p></div>'+barHtml();
   $("app").innerHTML=h;
   var tb=document.querySelector(".top");if(tb)document.documentElement.style.setProperty("--toph",tb.offsetHeight+"px");      // the names stick just under the top bar
   window.scrollTo(0,y);
-  if(S.view!=="day")return;
-  if(S.jump&&S.loaded){S.jump=false;S.keep=null;if(S.day===today())scrollToMin(nowMin-60);else window.scrollTo(0,0);}      // (an hour of what has just been stays in view above the line)
-  else if(S.keep!=null){scrollToMin(S.keep);S.keep=null;}
+  if(week)return;
+  function show(el){window.scrollTo(0,Math.max(0,Math.round(el.getBoundingClientRect().top+window.pageYOffset-stickyH()-8)));}
+  if(X.focus){var f=null;Array.prototype.forEach.call(document.querySelectorAll("[data-row]"),function(el){if(el.getAttribute("data-row")===X.focus)f=el;});if(f){X.focus=null;S.jump=false;show(f);}return;}
+  if(X.keepY!=null&&!X.grid){window.scrollTo(0,X.keepY);X.keepY=null;S.jump=false;return;}
+  if(X.grid){
+    if(S.jump&&S.loaded){S.jump=false;S.keep=null;if(isToday)scrollToMin(nowMin-60);else window.scrollTo(0,0);}      // (an hour of what has just been stays in view above the line)
+    else if(S.keep!=null){scrollToMin(S.keep);S.keep=null;}
+  }else if(S.jump&&S.loaded){      // the list: top of the day, unless where you are up to would be off the screen
+    S.jump=false;S.keep=null;window.scrollTo(0,0);
+    var lv=document.querySelector("[data-live]");if(lv&&lv.getBoundingClientRect().top>window.innerHeight*.5)show(lv);
+  }
+}
+
+/* ----- Add, Find a spot ----- */
+function addDate(){var t=today();if(S.view==="week")return (S.ws>t)?S.ws:t;return S.day<t?t:S.day;}
+function openHeld(date,staff,start,chunk){
+  var p=X.pick;if(!p)return;X.pick=null;render();
+  openNew({date:date,staff:staff,start:start,chunk:chunk,raw:p.raw,len:p.lenTouched?p.len:null});
+}
+function findSpot(){
+  if(!SH||!SH.pencil)return;
+  var held={raw:val("raw"),len:SH.len,lenTouched:SH.lenTouched,staff:SH.staff,date:SH.date};
+  closeSheet();S.draft=null;X.pick=held;
+  S.view="week";S.ws=mondayOf(held.date&&held.date>=today()?held.date:today());window.scrollTo(0,0);reload(false);
+}
+
+/* ----- Find: a name, suburb, street or number, over every job ----- */
+function openFind(){
+  SH={find:true,rows:null,busy:false,touched:{}};
+  openSheet('<div class="sh-h"><b>Find</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>'+
+    '<label class="vh" for="q">Name, suburb or number</label><input id="q" class="xi" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Name, suburb or number"><div id="q-res"><p class="emp">Getting your jobs...</p></div>');
+  try{$("q").focus();}catch(e){}
+  loadFind();
+}
+function digits(v){return String(v||"").replace(/\D/g,"").replace(/^61/,"0");}
+async function loadFind(){
+  var sh=SH;
+  try{
+    var t=today(),cols="id,job_date,start_time,staff_id,status,service_type,address,notes,client:clients(name,phone,contact_name)";
+    var r=await Promise.all([
+      S.sb.from("jobs").select(cols).gte("job_date",t).neq("status","cancelled").order("job_date").limit(1000),
+      S.sb.from("jobs").select(cols).lt("job_date",t).neq("status","cancelled").order("job_date",{ascending:false}).limit(1000),
+      S.sb.from("pencilled").select("id,raw,name,phone,address,job_date,start_time,staff_id").eq("status","open").order("job_date")]);
+    r.forEach(function(x){if(x.error)throw x.error;});
+    var job=function(j){var c=j.client||{},nm=c.name||"",ad=trim(j.address);
+      return {id:j.id,d:j.job_date,s:tm(j.start_time),staff:j.staff_id,l1:[briefAddr(ad),nm].filter(Boolean).join(" · ")||noteLine(j.notes)||"Job",l2:j.service_type||"",
+        hay:[nm,c.contact_name,ad,j.service_type,j.notes].join(" ").toLowerCase(),num:digits(c.phone)};};
+    var pen=(r[2].data||[]).map(function(p){return {id:p.id,d:p.job_date||"",s:tm(p.start_time),staff:p.staff_id,l1:p.name||noteLine(p.raw)||"Pencilled",l2:"Pencilled in",
+      hay:[p.raw,p.name,p.address].join(" ").toLowerCase(),num:digits(p.phone)||String(p.raw||"").replace(/[^\d]/g,"")};});
+    sh.rows=pen.filter(function(x){return x.d>=t;}).concat((r[0].data||[]).map(job)).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:(a.s||0)-(b.s||0);})
+      .concat((r[1].data||[]).map(job),pen.filter(function(x){return x.d<t;}));
+  }catch(e){if(SH===sh&&$("q-res"))$("q-res").innerHTML='<p class="emp">'+esc(friendly(e))+' Find needs signal.</p>';return;}
+  if(SH===sh)runFind();
+}
+function runFind(){
+  if(!SH||!SH.find||!SH.rows)return;
+  var q=trim(val("q")).toLowerCase(),box=$("q-res");if(!box)return;
+  if(q.length<2){box.innerHTML='<p class="emp">Type a name, suburb, street or phone number.</p>';return;}
+  var words=q.split(/\s+/),isNum=/^[\d\s()+\-]+$/.test(q)&&q.replace(/\D/g,"").length>=4,dg=digits(q);
+  var hits=SH.rows.filter(function(x){return isNum?x.num.indexOf(dg)>=0:words.every(function(w){return x.hay.indexOf(w)>=0;});}).slice(0,30);
+  box.innerHTML=hits.length?hits.map(function(x){
+    var st=staffById(x.staff),when=(x.d?dayLbl(x.d)+(x.d.slice(0,4)!==today().slice(0,4)?" "+x.d.slice(0,4):""):"No day")+(x.s==null?"":", "+fmtT(x.s))+(st?" · "+firstWord(st.name):"");
+    return '<button type="button" class="res" data-a="goto" data-d="'+esc(x.d)+'" data-id="'+esc(x.id)+'"><b>'+esc(when)+'</b><small>'+esc(x.l1)+(x.l2?" · "+esc(x.l2):"")+'</small></button>';
+  }).join(""):'<p class="emp">Nothing found for that.</p>';
+}
+function goTo(d,id){
+  closeSheet();if(!d){toast("That note has no day on it.");return;}
+  X.pick=null;X.grid=false;X.open={};X.open[id]=true;X.focus=id;S.who="both";S.view="day";S.day=d;S.ws=mondayOf(d);S.jump=false;window.scrollTo(0,0);reload(false);
+}
+
+/* ----- client details, on the job: name, phone, email, job address, codes for that address, job notes ----- */
+var CLF=["name","ask","phone","email","codes","notes"];
+function clValues(){var v={};CLF.forEach(function(k){v[k]=trim(val("cl-"+k));});v.address=trim(val("f-address"));return v;}
+function readClDraft(id){try{var d=JSON.parse(localStorage.getItem(LS_CL)||"null");return d&&d.id===id&&Date.now()-d.at<3*864e5?d.v:null;}catch(e){return null;}}
+function saveClDraft(){if(!SH||!SH.cl)return;try{localStorage.setItem(LS_CL,JSON.stringify({id:SH.jobId,v:clValues(),at:Date.now()}));}catch(e){}}
+function clearClDraft(){try{localStorage.removeItem(LS_CL);}catch(e){}}
+function openClient(id){
+  var j=jobById(id);if(!j||isTodo(j))return;
+  var c=j.client||{},base={name:trim(c.name),ask:trim(c.contact_name),phone:trim(c.phone),email:trim(c.email),address:trim(j.address),codes:trim(accessFor(j)),notes:trim(j.notes)};
+  flushJVNote(JV);JV=null;
+  SH={cl:true,id:null,jobId:id,base:base,touched:{},busy:false};
+  var kept=readClDraft(id),now=kept||base;
+  function box(k,label,type,extra){return '<div class="fld"><label for="cl-'+k+'">'+label+'</label><input class="xi" id="cl-'+k+'" type="'+type+'" autocomplete="off" '+(extra||"")+'></div>';}
+  openSheet('<div class="sh-h"><b>Client details</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div>'+
+    box("name","Name","text",'autocapitalize="words"')+box("phone","Phone","tel",'inputmode="tel"')+box("email","Email","email",'autocapitalize="none" inputmode="email"')+
+    '<div class="fld"><label for="f-address">Job address</label><input class="xi" id="f-address" data-f="address" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"><div class="aclist" id="ac-addr" hidden></div></div>'+
+    '<div class="fld"><label for="cl-codes">Codes for this address (gate, lockbox, dog)</label><textarea class="xi" id="cl-codes" rows="2"></textarea></div>'+
+    '<div class="fld"><label for="cl-notes">Job notes</label><textarea class="xi" id="cl-notes" rows="3" autocapitalize="sentences"></textarea></div>'+
+    box("ask","Ask for (only if it\'s a company)","text",'autocapitalize="words"')+
+    '<div id="msg" role="alert"></div><div class="btns stick"><button type="button" class="btn" data-a="close">Close</button><button type="button" class="btn pri" data-a="clsave">Save</button></div>');
+  CLF.forEach(function(k){setVal("cl-"+k,now[k]||"");});setVal("f-address",now.address||"");
+  if(kept)msg("What you typed last time is still here. Tap Save to keep it.",true);
+}
+function oops(m){var e=new Error(m);e.plain=true;return e;}
+async function saveCodes(clientId,addr,text,base){
+  var res=await S.sb.from("client_properties").select("*").eq("client_id",clientId).limit(1000);if(res.error)throw res.error;
+  var all=res.data||[],rows=sitesAt(addr,all);
+  if(rows===null)throw oops("That street is on file in two suburbs. Add the suburb to the address.");
+  var now=accessText(rows);
+  if(now!==text){
+    if(now!==trim(base)&&!confirm("The codes for "+addr+" already say:\n\n"+(now||"(blank)")+"\n\nReplace that with what you typed?"))throw oops("Codes left as they were.");
+    if(!rows.length){
+      var p=splitAddr(addr),row={id:clientId+"::"+siteSlug(p.street)+"-"+Date.now().toString(36),client_id:clientId,address:p.street,suburb:nn(p.suburb),state:nn(p.state),postcode:nn(p.postcode),source:"calendar"};
+      var ins=await S.sb.from("client_properties").insert(row);if(ins.error)throw ins.error;
+      all.push(row);rows=[row];
+    }
+    var home=rows.filter(function(x){return trim(x.access_notes);})[0]||rows[0];
+    var writes=[home].concat(rows.filter(function(x){return x!==home&&trim(x.access_notes);}));
+    for(var i=0;i<writes.length;i++){
+      var v=writes[i]===home?(text||null):null;
+      var u=await S.sb.from("client_properties").update({access_notes:v}).eq("id",writes[i].id).select("id");
+      if(u.error)throw u.error;if(!u.data||!u.data.length)throw oops("The codes didn't save.");
+      writes[i].access_notes=v;
+    }
+  }
+  X.props=X.props.filter(function(x){return x.client_id!==clientId;}).concat(all);
+}
+async function makeClient(f){
+  var base=slugify(f.name),r=await S.sb.from("clients").select("id").or("id.eq."+base+",id.like."+base+"-*");if(r.error)throw r.error;
+  var taken={};(r.data||[]).forEach(function(x){taken[x.id]=1;});
+  var n=1,id=base,p=splitAddr(f.address),street=hasStreetNumber(p.street);
+  for(var t=0;t<6;t++){
+    while(taken[id]){n++;id=base+"-"+n;}
+    var row={id:id,name:f.name,contact_name:nn(f.ask),phone:nn(f.phone),email:nn(f.email),street:street?nn(p.street):null,suburb:street?nn(p.suburb):null,state:street?nn(p.state):null,postcode:street?nn(p.postcode):null,source:"calendar"};
+    var ins=await S.sb.from("clients").insert(row);
+    if(!ins.error)return row;
+    if(ins.error.code==="23505"){taken[id]=1;continue;}
+    throw ins.error;
+  }
+  throw oops("Couldn't make that new client. Try again.");
+}
+// only what was changed is written, so nothing typed somewhere else gets wiped
+async function saveClient(){
+  if(!SH||!SH.cl||SH.busy)return;
+  var sh=SH,j=jobById(sh.jobId);if(!j){msg("That job has moved. Close this and try again.");return;}
+  var f=clValues(),base=sh.base;
+  function ch(k){return f[k]!==base[k];}
+  if(ch("email")&&f.email&&!looksEmail(f.email)){msg("That email doesn't look right.");return;}
+  if(j.client_id&&ch("name")){
+    if(!f.name){msg("A client needs a name.");return;}
+    if(!confirm('Change the name "'+base.name+'" to "'+f.name+'" on all their jobs?\n\nIf this is a different person, tap Cancel.'))return;
+  }
+  if(!j.client_id&&!f.name&&(f.phone||f.email||f.ask)){msg("Add their name too, so it saves under them.");return;}
+  lock(true);msg("Saving...",true);
+  var cid=j.client_id,note="";
+  try{
+    var jp={};
+    if(cid){
+      var p={},c=j.client||{};
+      if(ch("name"))p.name=f.name;
+      if(ch("ask"))p.contact_name=nn(f.ask);
+      if(ch("phone"))p.phone=nn(f.phone);
+      if(ch("email"))p.email=nn(f.email);
+      if(ch("address")&&!trim(c.street)){var a=splitAddr(f.address);if(hasStreetNumber(a.street)){p.street=a.street;p.suburb=nn(a.suburb);p.state=nn(a.state);p.postcode=nn(a.postcode);}}
+      if(Object.keys(p).length){
+        var u=await S.sb.from("clients").update(p).eq("id",cid).select("id");
+        if(u.error)throw u.error;if(!u.data||!u.data.length)throw oops("The client details didn't save.");
+        S.jobs.forEach(function(x){if(x.client_id===cid&&x.client)Object.assign(x.client,p);});
+      }
+    }else if(f.name){
+      var found=await S.sb.from("clients").select("id,name,phone,email,notes,contact_name,street,suburb,state,postcode").ilike("name",escLike(f.name)).limit(3);
+      if(found.error)throw found.error;
+      var old=(found.data||[])[0],client=null;
+      if(old&&confirm("There's already a client called "+old.name+(old.phone?" ("+old.phone+")":"")+".\n\nOK = use them for this job.\nCancel = make a new one.")){
+        client=old;
+        var fill={};if(!trim(old.phone)&&f.phone)fill.phone=f.phone;if(!trim(old.email)&&f.email)fill.email=f.email;
+        if(Object.keys(fill).length){var fu=await S.sb.from("clients").update(fill).eq("id",old.id).select("id");if(fu.error)throw fu.error;Object.assign(client,fill);}
+        if((f.phone&&trim(old.phone)&&f.phone!==trim(old.phone))||(f.email&&trim(old.email)&&f.email!==trim(old.email)))note=" Kept the phone and email already on file.";
+      }else client=await makeClient(f);
+      cid=client.id;jp.client_id=cid;
+    }
+    if(ch("address"))jp.address=nn(f.address);
+    if(ch("notes"))jp.notes=nn(f.notes);
+    if(Object.keys(jp).length){
+      var ju=await S.sb.from("jobs").update(jp).eq("id",j.id).select(JOB_COLS).single();if(ju.error)throw ju.error;
+      S.jobs=S.jobs.map(function(x){return x.id===j.id?ju.data:x;});
+    }
+    if(ch("codes")){
+      var addr=nn(f.address)||"";
+      if(!cid||!siteKey(addr))throw oops("Saved the rest. Codes need a name and a street number, so put it in Job notes for now.");
+      await saveCodes(cid,addr,f.codes,ch("address")?"":base.codes);
+    }
+    clearClDraft();saveCache();
+    if(SH===sh)closeSheet();render();toast("Saved."+note);
+  }catch(e){
+    if(SH===sh){lock(false);saveClDraft();msg(e&&e.plain?e.message:"Not saved: "+friendly(e)+" What you typed is kept. Tap Save again.");}
+    else toast("The client details didn't all save. Open the job and check.");
+    render();
+  }
 }
 
 /* ---------- sheets ---------- */
 function openSheet(html){$("sheet").innerHTML=html;$("sheet").classList.add("on");$("shade").classList.add("on");document.documentElement.style.overflow="hidden";}
-function closeSheet(){acHide();flushJVNote(JV);JV=null;SH=null;$("sheet").classList.remove("on");$("shade").classList.remove("on");$("sheet").innerHTML="";document.documentElement.style.overflow="";}
+function closeSheet(){
+  var halfTyped=!!(SH&&SH.pencil&&!SH.id&&trim(val("raw")));
+  acHide();flushJVNote(JV);JV=null;SH=null;$("sheet").classList.remove("on");$("shade").classList.remove("on");$("sheet").innerHTML="";document.documentElement.style.overflow="";
+  if(halfTyped){try{var d=JSON.parse(localStorage.getItem(LS_DRAFT)||"null");if(d&&d.raw){S.draft=d;render();}}catch(e){}}      // (shut before it was saved: the words are offered back at the top)
+}
 function toast(msg,act,label){
   var t=$("toast");clearTimeout(toastT);
   t.innerHTML='<span>'+esc(msg)+'</span>'+(act?'<button type="button" id="toast-a">'+esc(label||"Undo")+'</button>':"");
@@ -842,18 +1269,19 @@ var LAB={name:"Name",phone:"Phone",email:"Email",job:"Job",address:"Address",not
 function sheetHtml(title,editing){
   // One box (Mitch, 2026-12-03): type it quick, sort the name and address out later on the laptop. The old read-out boxes stay in the page, hidden, so a note
   // that already had a name or address keeps them when it is saved again; a new note saves only the words.
-  var h='<div class="sh-h"><b>'+esc(title)+'</b><button type="button" class="x" data-a="close" aria-label="Close">\u00d7</button></div>'+
+  var h='<div class="sh-h"><b id="sh-title">'+esc(title)+'</b><button type="button" class="x" data-a="close" aria-label="Close">\u00d7</button></div>'+
     '<label class="vh" for="raw">What is it? Just type it quick</label>'+
     '<textarea id="raw" placeholder="Just type it quick: who, where, what" autocapitalize="sentences" spellcheck="false"></textarea>'+
     '<div class="sumrow"><b id="sum"></b><button type="button" data-a="chg" id="chg" aria-expanded="false">Change</button></div>'+
-    '<div id="more" hidden><div class="lbl" id="t-lbl">Starts</div><div class="chips scr" id="c-time"></div>'+
+    (editing?"":'<div class="btns"><button type="button" class="btn" data-a="spot">Find a spot in the week</button></div>')+
+    '<div id="more" hidden><div class="tinrow"><label for="d-in">Day</label><input id="d-in" type="date"></div><div class="lbl" id="t-lbl">Starts</div><div class="chips scr" id="c-time"></div>'+
     '<div class="tinrow"><label for="t-in">Any other time</label><input id="t-in" type="time" step="300"></div><div class="lbl">Length</div><div class="chips" id="c-len"></div><div class="lbl">Who</div><div class="chips" id="c-who"></div></div>'+
     '<div hidden>';
   FIELDS.forEach(function(f){h+='<input id="f-'+f+'" data-f="'+f+'" tabindex="-1" autocomplete="off">';});
   h+='</div><div id="msg" role="alert"></div><div class="btns">';
   if(editing)h+='<button type="button" class="btn bad" data-a="drop">Drop it</button><button type="button" class="btn pri" data-a="save">Save</button>';
   else h+='<button type="button" class="btn" data-a="todo">To do</button><button type="button" class="btn pri" data-a="pencil">Pencil in</button>';
-  return h+'</div><p class="hint">On the laptop, open it in the Job Calendar to turn it into a booking.</p>';
+  return h+'</div><p class="hint">To lock it in later, tap it and choose Book it.</p>';
 }
 function renderSum(){
   var e=$("sum");if(!e||!SH)return;var st=staffById(SH.staff);
@@ -911,19 +1339,19 @@ function saveDraft(){
 }
 function clearDraft(){S.draft=null;try{localStorage.removeItem(LS_DRAFT);}catch(e){}}
 function openNew(o){
-  SH={id:null,date:o.date,staff:o.staff||"",chunk:o.chunk||null,start:o.start!=null?o.start:(o.chunk?o.chunk.a:null),len:o.len||60,touched:{},lenTouched:!!o.len,busy:false};
+  SH={pencil:true,id:null,date:o.date,staff:o.staff||"",chunk:o.chunk||null,start:o.start!=null?o.start:(o.chunk?o.chunk.a:null),len:o.len||60,touched:{},lenTouched:!!o.len,busy:false};
   var st=staffById(SH.staff);
   openSheet(sheetHtml("Pencil in · "+dayLbl(o.date)+(st?", "+firstWord(st.name):""),false));
-  renderTimes();renderLen();renderWho();
+  setVal("d-in",o.date);renderTimes();renderLen();renderWho();
   if(o.raw){setVal("raw",o.raw);onRaw();}
   try{$("raw").focus();}catch(e){}
 }
 function openEdit(id){
   var r=S.pen.filter(function(x){return x.id===id;})[0];if(!r)return;
-  SH={id:id,date:r.job_date,staff:r.staff_id||"",chunk:null,start:tm(r.start_time),len:r.duration_min||60,touched:{},lenTouched:true,busy:false};
+  SH={pencil:true,id:id,date:r.job_date,staff:r.staff_id||"",chunk:null,start:tm(r.start_time),len:r.duration_min||60,touched:{},lenTouched:true,busy:false};
   openSheet(sheetHtml("Pencilled · "+(r.job_date?dayLbl(r.job_date):"no day"),true));
   setVal("raw",r.raw||"");FIELDS.forEach(function(f){setVal("f-"+f,r[f]||"");});
-  renderTimes();renderLen();renderWho();
+  setVal("d-in",r.job_date||"");renderTimes();renderLen();renderWho();
 }
 function openJob(id){
   var j=S.jobs.filter(function(x){return x.id===id;})[0];if(!j)return;
@@ -946,6 +1374,7 @@ function openJob(id){
       '<div id="xboxes" hidden><label class="xl" for="xbox">Rodent bait boxes supplied</label><select class="xi" id="xbox"></select><p class="xs" id="xboxst" role="status"></p></div>';
   }
   links+='<div class="btns stack"><a class="btn" data-keep="1" href="calendar.html?job='+encodeURIComponent(j.id)+'&amp;back=week">Move or edit job</a></div>';
+  if(!isTodo(j)){var jc=j.client||{};links=contactBtns(phoneNum(jc.phone),trim(j.address),trim(jc.contact_name),j.id)+'<div class="acts two"><button type="button" data-a="client" data-id="'+esc(j.id)+'">Client details</button></div>'+links;}
   openSheet('<div class="sh-h"><b>Booked job</b><button type="button" class="x" data-a="close" aria-label="Close">×</button></div><div class="qt" id="xqt" hidden></div><dl class="kv">'+kv.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd'+(x[0]==="Job"?' id="xsvc"':"")+'>'+esc(x[1])+'</dd>';}).join("")+'</dl>'+links+extra+'<div class="btns"><button type="button" class="btn" data-a="close">Close</button></div>');
   JV={id:j.id,noteVal:null,noteT:0,boxQty:0,busy:false,flag:{}};
   paintQuote(j);
@@ -1143,25 +1572,41 @@ document.addEventListener("focusin",function(e){
 /* ---------- events ---------- */
 function sheetOpen(){return $("sheet").classList.contains("on");}
 document.addEventListener("click",function(ev){
-  if(ev.target.closest&&ev.target.closest("a[data-keep]")){try{sessionStorage.setItem(SS_BACK,JSON.stringify({d:S.day,v:S.view,m:topMin(),at:Date.now()}));}catch(e){}return;}
+  if(ev.target.closest&&ev.target.closest("a[data-keep]")){try{sessionStorage.setItem(SS_BACK,JSON.stringify({d:S.day,v:S.view,m:topMin(),y:window.pageYOffset,open:X.open,at:Date.now()}));}catch(e){}return;}
+  if(ev.target.closest&&ev.target.closest("a[href]"))return;      // Ring, Text, Directions: just the link
   var a=ev.target.closest&&ev.target.closest("[data-a]");if(!a)return;
   var k=a.getAttribute("data-a"),v=a.getAttribute("data-v");
   if(k==="prev"||k==="next"||k==="today"){
     if(S.view==="week"){S.ws=k==="today"?mondayOf(today()):addDays(S.ws,k==="next"?7:-7);window.scrollTo(0,0);reload(false);}
-    else if(k==="today"){S.day=today();S.ws=mondayOf(S.day);S.jump=true;reload(false);}
+    else if(k==="today"){S.day=today();S.ws=mondayOf(S.day);S.jump=true;X.open={};reload(false);}
     else stepDay(k==="next"?1:-1);
   }else if(k==="who"){S.who=v;try{localStorage.setItem(LS_WHO,v);}catch(e){}render();}
   else if(k==="view"){
     var nv=v==="week"?"week":"day";
     if(nv==="day"&&S.view==="week"){var t0=today();S.day=(t0>=S.ws&&t0<=addDays(S.ws,6))?t0:S.ws;S.jump=true;}
-    S.view=nv;try{localStorage.setItem(LS_VIEW,S.view);}catch(e){}window.scrollTo(0,0);render();}
+    else if(nv==="day"){S.day=today();S.ws=mondayOf(S.day);S.jump=true;X.open={};}      // Day while already on Day: back to today
+    S.view=nv;try{localStorage.setItem(LS_VIEW,S.view);}catch(e){}window.scrollTo(0,0);reload(false);}
+  else if(k==="tog"){var tid=a.getAttribute("data-id");X.open[tid]=a.getAttribute("data-o")!=="1";render();}
+  else if(k==="grid"){X.grid=!X.grid;try{localStorage.setItem(LS_GRID,X.grid?"1":"0");}catch(e){}S.jump=true;window.scrollTo(0,0);render();}
+  else if(k==="addnew"){
+    if(X.pick){var hp=X.pick;openHeld(addDate(),hp.staff,null,null);}
+    else openNew({date:addDate(),staff:S.who!=="both"?S.who:S.me.id});
+  }
+  else if(k==="spot")findSpot();
+  else if(k==="unspot"){var up=X.pick;if(up)openHeld(up.date||today(),up.staff,null,null);}
+  else if(k==="find")openFind();
+  else if(k==="goto")goTo(a.getAttribute("data-d"),a.getAttribute("data-id"));
+  else if(k==="client")openClient(a.getAttribute("data-id"));
+  else if(k==="clsave")saveClient();
   else if(k==="wkday")zoomDay(a.getAttribute("data-d"));
   else if(k==="wl")wlTap(a,ev);
   else if(k==="free"){
     var st=staffById(a.getAttribute("data-s"));
     var at=a.getAttribute("data-at"),at2=a.getAttribute("data-at2");
     if(at2!=null){var rc=a.getBoundingClientRect(),sp=a.getAttribute("data-split");if(ev.clientY-rc.top>(sp!=null?+sp:rc.height/2))at=at2;}      // (the bottom half of an hour block is the half past)
-    openNew({date:a.getAttribute("data-d"),staff:st?st.id:"",chunk:{a:+a.getAttribute("data-x"),b:+a.getAttribute("data-y")},start:at==null?null:+at});
+    var ck={a:+a.getAttribute("data-x"),b:+a.getAttribute("data-y")};
+    if(X.pick){openHeld(a.getAttribute("data-d"),st?st.id:"",at==null?null:+at,ck);return;}
+    openNew({date:a.getAttribute("data-d"),staff:st?st.id:"",chunk:ck,start:at==null?null:+at});
   }else if(k==="add"){
     var def=a.getAttribute("data-s")||(S.who!=="both"?S.who:(S.me?S.me.id:""));openNew({date:a.getAttribute("data-d"),staff:def});
   }else if(k==="pen")openEdit(a.getAttribute("data-id"));
@@ -1178,12 +1623,14 @@ document.addEventListener("click",function(ev){
   else if(k==="retry"){if(S.me)reload(true);else{S.starting=false;S.loaded=false;S.sb.auth.getSession().then(function(r){onSession(r.data&&r.data.session);});}}
   else if(k==="draftopen"&&S.draft){var d=S.draft;openNew({date:d.d||today(),staff:d.s||"",start:d.a,len:d.len,raw:d.raw});}
   else if(k==="draftbin"){clearDraft();render();}
-  else if(k==="logout"){S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;showLogin();});}
+  else if(k==="logout"){try{localStorage.removeItem(LS_CACHE);clearClDraft();}catch(e){}S.sb.auth.signOut({scope:"local"}).then(function(){S.me=null;S.loaded=false;showLogin();});}
 });
 document.addEventListener("input",function(ev){
   var e=ev.target;
   if(e.id==="xnote"){onJVNote(e);return;}
   if(!SH)return;
+  if(e.id==="q"){runFind();return;}
+  if(SH.cl){saveClDraft();if(e.id==="f-address")acAsk("addr");return;}
   if(e.id==="raw"){onRaw();}
   else if(e.id==="t-in"){      // any time of day: the phone's own time picker
     var tv=e.value;
@@ -1196,6 +1643,12 @@ $("shade").addEventListener("click",closeSheet);
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&(SH||JV))closeSheet();});
 document.addEventListener("change",function(ev){
   if(ev.target.id==="xbox")onJVBoxes(ev.target);
+  else if(ev.target.id==="d-in"&&SH&&SH.pencil){
+    if(!ev.target.value)return;
+    SH.date=ev.target.value;SH.chunk=null;
+    var dst=staffById(SH.staff),tt=$("sh-title");if(tt)tt.textContent=(SH.id?"Pencilled · ":"Pencil in · ")+dayLbl(SH.date)+(!SH.id&&dst?", "+firstWord(dst.name):"");
+    renderTimes();saveDraft();
+  }
   else if(ev.target.id==="xnote"){onJVNote(ev.target);flushJVNote(JV);}
 });
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")flushJVNote(JV);});
@@ -1213,7 +1666,7 @@ document.addEventListener("visibilitychange",function(){
   if(document.visibilityState!=="visible"){hiddenAt=Date.now();return;}
   if(!S.me||SH||Date.now()-lastVis<=8000)return;
   lastVis=Date.now();
-  if(hiddenAt&&Date.now()-hiddenAt>3*60000&&!sheetOpen()){S.day=today();S.ws=mondayOf(S.day);S.jump=true;}
+  if(hiddenAt&&Date.now()-hiddenAt>3*60000&&!sheetOpen()&&!X.pick){S.view="day";S.day=today();S.ws=mondayOf(S.day);S.jump=true;X.open={};}
   reload(true);
 });
 // Changes made in the Job Calendar or on another device show here by themselves (Mitch, 2026-12-09): live for booked jobs, and a look every minute for
@@ -1224,7 +1677,7 @@ function liveRefresh(delay){clearTimeout(liveT);liveT=setTimeout(async function(
   if(liveBusy||SH||sheetOpen()){liveRefresh(3000);return;}
   liveBusy=true;
   try{
-    var snap=function(){return JSON.stringify([S.jobs,S.pen,S.err]);},was=snap(),ws=S.ws;
+    var snap=function(){return JSON.stringify([S.jobs,S.pen,S.err,X.props]);},was=snap(),ws=S.ws;
     await loadWeeks(true);
     if(S.ws!==ws)await reload(true);      // (moved to another week while it was looking)
     else if(snap()!==was)render();
@@ -1236,6 +1689,8 @@ function goLive(){
   try{liveCh=S.sb.channel("lpc-week").on("postgres_changes",{event:"*",schema:"public",table:"jobs"},function(){liveRefresh();}).subscribe();}catch(e){liveCh=true;}
   setInterval(function(){liveRefresh(0);},60000);
 }
+// NOW and NEXT move on with the clock while the list is left open
+setInterval(function(){if(S.me&&S.view==="day"&&!X.grid&&S.day===today()&&!SH&&!sheetOpen()&&document.visibilityState==="visible")render();},60000);
 // the "now" line creeps down while the page is left open
 setInterval(function(){
   var g=document.querySelector(".dvg"),n=document.querySelector(".dvnow");if(!g||!n||S.day!==today())return;
