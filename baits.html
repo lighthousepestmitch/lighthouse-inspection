@@ -378,6 +378,7 @@ async function book(r){
   var name=(S.staff.find(function(p){return p.id===who;})||{}).name;
   var msg="Book "+list.length+" bait checks for "+name+" on "+fmt(d)+", "+hm(a)+" to "+hm(end)+"?";
   if([0,6].indexOf(dt(d).getDay())>=0)msg+="\n\nThat's a weekend.";
+  try{var ph=await S.sb.from("public_holidays").select("name").eq("holiday_date",d).limit(1);if(ph.data&&ph.data.length)msg+="\n\nThat's a public holiday ("+ph.data[0].name+").";}catch(e){}      // (a heads-up only)
   if(clash.length)msg+="\n\nClashes with jobs already booked:\n"+clash.map(function(j){return "  "+j.start_time.slice(0,5)+" "+(j.address||"");}).join("\n");
   if(!confirm(msg))return;
   var made=ok(await S.sb.rpc("bait_book",{p_sites:list.map(function(s){return s.id;}),p_staff:who,p_date:d,p_start:tm+":00",p_step:STEP,p_len:LEN}));

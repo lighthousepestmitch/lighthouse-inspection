@@ -235,6 +235,16 @@ body.fit{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 .wl .wpast.late{top:auto;bottom:0}
 .fit .dvsn .sncell.all{white-space:pre-wrap;overflow:visible}
 .fit .dvsn .sncell.all b,.fit .dvsn .sncell.all small{display:block}
+/* NSW public holidays (Mitch, 2026-12-21): pink hatched = blocked out. A heads-up only, taps go straight through and nothing is stopped */
+.bn.hol{font-weight:700}
+.holl{margin:6px 0 0;font-size:.85rem;font-weight:700;line-height:1.3;color:var(--over)}
+.wg .holl{margin:6px 2px 0}
+.dvc.hol,.dvc.hol .fs,.wl.hol,.frow.hol{background:repeating-linear-gradient(135deg,var(--overBg) 0 8px,#EFD3CB 8px 16px)}
+.dvc.hol .fs,.dvc.hol .fs .mid,.frow.hol{color:var(--over);border-color:rgba(162,60,41,.45)}
+.dvc.hol .fs:active{filter:brightness(.92)}
+.frow.hol .w small{color:var(--over)}
+.wgh button.hol:not(.today){background:var(--overBg);color:var(--over)}
+.wgh button small{display:block;font-size:.6rem;white-space:nowrap}
 /* login */
 .lg{max-width:420px;margin:40px auto;padding:0 16px}
 .lg h1{margin:0 0 6px;font-size:1.3rem}.lg p{color:var(--ink2);margin:0 0 14px}
@@ -253,7 +263,7 @@ body.fit{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
    Job Calendar's booking bar writes (service_type "To do", SQL 50). Master only. Never sends a message to anyone. */
 (function(){
 "use strict";
-var BUILD="2026-12-18b";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
+var BUILD="2026-12-21a";      // (shown at the bottom of the page: change it with every change, so Mitch can tell which copy his phone has)
 var MIN_CHUNK=45;                      // a free chunk shorter than this (minutes) is not shown
 var DAY_START=7*60, DAY_END=17*60;        // free time is green all day, 7am to 5pm Monday to Friday, for everyone (same hours as the Job Calendar's green spots). Mitch's weekly plan shows as tags on top of it.
 var STEP=30;
@@ -264,7 +274,7 @@ var LS_WHO="lpc_week_who",LS_DRAFT="lpc_week_draft",LS_CACHE="lpc_week_cache",LS
 var FIELDS=["name","phone","email","job","address","notes"];
 var JOB_COLS="*, client:clients(id,name,phone,email,notes,contact_name,street,suburb,state,postcode)";      // (every column, so the quote note comes along once the 55 database update is in)
 function quoteOf(j){return window.LPCJob?window.LPCJob.quoteText(j):"";}
-var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],off:null,ws:"",who:"both",view:"day",day:"",jump:true,keep:null,from:"",to:"",loaded:false,err:"",starting:false,draft:null};
+var S={sb:null,me:null,staff:[],types:[],plan:[],jobs:[],pen:[],off:null,hols:null,ws:"",who:"both",view:"day",day:"",jump:true,keep:null,from:"",to:"",loaded:false,err:"",starting:false,draft:null};
 var LS_VIEW="lpc_week_view",PPM=0.85;      // PPM: pixels a minute in the Week view (0.85 = 51px an hour, 7am to 5pm is 510px: tall enough for a suburb to read down a block)
 var SH=null,toastT=0,lastVis=0,JV=null;
 var W_LO=DAY_START,W_HI=DAY_END;      // the hours the week grid shows (stretched to take in an early or late job)
@@ -515,14 +525,16 @@ async function loadWeeks(force){
     S.sb.from("jobs").select(JOB_COLS).gte("job_date",from).lte("job_date",to).neq("status","cancelled").order("job_date").order("start_time"),
     S.sb.from("pencilled").select("*").eq("status","open").order("job_date")]);
   if(r[0].error)throw r[0].error;if(r[1].error)throw r[1].error;
-  // Two extras, asked for side by side. Either one missing or failing just shows nothing: the page carries on without it.
+  // Three extras, asked for side by side. Any one missing or failing just shows nothing: the page carries on without it.
   //  - the notes at the top of a day (59_staff_day_notes.sql): Mitch's own ("Dr 12.15") and the ones he left Andrew. Written on the Job Calendar, only shown here.
   //  - Andrew's time off (54_hours_and_time_off.sql, asked for on the Hours page): OK'd and waiting, declined left out. Same query as My Day.
   function soft(mk){try{return Promise.resolve(mk()).then(function(x){return x&&!x.error?(x.data||[]):null;},function(){return null;});}catch(e){return Promise.resolve(null);}}
   var ex=await Promise.all([
     soft(function(){return S.sb.from("staff_day_notes").select("note_date,staff_id,body,seen_at").gte("note_date",from).lte("note_date",to);}),
-    soft(function(){return S.sb.from("time_off").select("staff_id,kind,date_from,date_to,start_time,end_time,status").gte("date_to",from).lte("date_from",to).neq("status","declined");})]);
-  S.sn=ex[0];S.off=ex[1];
+    soft(function(){return S.sb.from("time_off").select("staff_id,kind,date_from,date_to,start_time,end_time,status").gte("date_to",from).lte("date_from",to).neq("status","declined");}),
+    //  - NSW public holidays: the whole list (it is short), because the pencil form can be given any day
+    soft(function(){return S.sb.from("public_holidays").select("holiday_date,name");})]);
+  S.sn=ex[0];S.off=ex[1];if(ex[2])S.hols=ex[2];      // (a holiday list already held is kept if this look fails)
   var ids=[];(r[0].data||[]).forEach(function(j){if(j.client_id&&ids.indexOf(j.client_id)<0)ids.push(j.client_id);});
   var props=await soft(function(){return ids.length?S.sb.from("client_properties").select("*").in("client_id",ids).limit(2000):Promise.resolve({data:[]});});
   if(props)X.props=props;
@@ -731,10 +743,13 @@ function offHatchHtml(p,d,lo,hi,ppm,cls,label){
     return '<i class="'+cls+(b.status==="requested"?" req":"")+'" style="top:'+Math.round((s-lo)*ppm)+'px;height:'+Math.max(10,Math.round((e-s)*ppm)-1)+'px" aria-hidden="true">'+(label?'<span>'+esc(offLabel(b))+'</span>':"")+'</i>';
   }).join("");
 }
+// NSW public holidays (Mitch, 2026-12-21): shown and blocked out on every lane, but only ever a heads-up
+function holOn(d){return (d&&S.hols&&window.LPCHours)?window.LPCHours.holidayOn({hols:S.hols},d):null;}
+function holLineHtml(d,cls,withDay){var x=holOn(d);return x?'<p class="'+cls+'">'+esc((withDay?dayLbl(d)+": ":"")+"Public holiday: "+x.name)+'</p>':"";}
 function snFor(d,id){if(!S.sn)return null;for(var i=0;i<S.sn.length;i++){var n=S.sn[i];if(String(n.note_date).slice(0,10)===d&&n.staff_id===id&&n.body)return n;}return null;}
 function dayViewHtml(d,ppl,nowMin){
-  var r=dayRange(d,ppl,nowMin),ds=r[0],de=r[1],H=Math.round((de-ds)*PPM_DAY),wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,past=d<today(),have=loadedDay(d);
-  var h=(have?"":'<div class="bn bad">This day hasn\'t loaded, so green doesn\'t mean free.</div>')+'<div class="dv" style="--n:'+ppl.length+'"><div class="dvh"><span></span>';
+  var r=dayRange(d,ppl,nowMin),ds=r[0],de=r[1],H=Math.round((de-ds)*PPM_DAY),wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,past=d<today(),have=loadedDay(d),hol=holOn(d);
+  var h=(have?"":'<div class="bn bad">This day hasn\'t loaded, so green doesn\'t mean free.</div>')+holLineHtml(d,"bn bad hol",false)+'<div class="dv" style="--n:'+ppl.length+'"><div class="dvh"><span></span>';
   ppl.forEach(function(p){
     var n=S.jobs.filter(function(j){return j.job_date===d&&j.staff_id===p.id&&!isTodo(j);}).length,who=firstWord(p.name);
     h+='<div class="dvn" style="--sc:'+safeColour(p.colour)+'"><b>'+esc(who)+'</b><small>'+(n?n+(n===1?" job":" jobs"):"")+'</small><button type="button" class="add" data-a="add" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'" aria-label="Pencil something in for '+esc(who)+' on '+esc(dayLbl(d))+'">+</button></div>';
@@ -762,7 +777,7 @@ function dayViewHtml(d,ppl,nowMin){
   ppl.forEach(function(p){
     var col=safeColour(p.colour),plan="";
     if(p.role==="master"&&!weekend&&!past)planFor(d).forEach(function(b){var a=Math.max(b.a,ds),e=Math.min(b.b,de);if(e>a)plan+='<i class="wpl" style="top:'+Math.round((a-ds)*PPM_DAY)+'px;height:'+Math.round((e-a)*PPM_DAY)+'px;background:'+b.c+'"></i>';});
-    h+='<div class="dvc'+(weekend||past||!have?"":" open")+'">'+slotsHtml(p,d,ds,have?freeChunks(p,d,busyFor(p,d),nowMin):[])+plan+(d===today()?'<i class="past" style="height:'+pastPx+'px"></i>':"")+
+    h+='<div class="dvc'+(weekend||past||!have?"":" open")+(hol?" hol":"")+'">'+slotsHtml(p,d,ds,have?freeChunks(p,d,busyFor(p,d),nowMin):[])+plan+(d===today()?'<i class="past" style="height:'+pastPx+'px"></i>':"")+
       offHatchHtml(p,d,ds,de,PPM_DAY,"dvoff",true)+sideBySide(timed(p,d)).map(function(e){return blockHtml(e,col,ds);}).join("")+'</div>';
   });
   if(d===today()&&nowMin>=ds&&nowMin<=de)h+='<div class="dvnow" style="top:'+pastPx+'px"></div>';
@@ -773,7 +788,7 @@ function stickyH(){var t=document.querySelector(".top"),n=document.querySelector
 function topMin(){var g=document.querySelector(".dvg");if(!g)return null;var y=stickyH()-g.getBoundingClientRect().top;return y>0?(+g.getAttribute("data-ds"))+y/PPM_DAY:null;}
 function scrollToMin(m){var g=document.querySelector(".dvg");if(!g)return;window.scrollTo(0,Math.max(0,Math.round(g.getBoundingClientRect().top+window.pageYOffset+(m-(+g.getAttribute("data-ds")))*PPM_DAY-stickyH())));}
 function stepDay(dir){
-  var d=addDays(S.day,dir);if(parseYmd(d).getDay()===0&&!hasAny(d))d=addDays(d,dir);      // (an empty Sunday is skipped)
+  var d=addDays(S.day,dir);if(parseYmd(d).getDay()===0&&!hasAny(d)&&!holOn(d))d=addDays(d,dir);      // (an empty Sunday is skipped, unless it is a public holiday)
   S.keep=topMin();S.day=d;S.ws=mondayOf(d);if(!X.grid)window.scrollTo(0,0);reload(false);
 }
 function weekRange(){var a=parseYmd(S.ws),b=parseYmd(addDays(S.ws,6));return DOW[a.getDay()]+" "+a.getDate()+(a.getMonth()!==b.getMonth()?" "+MON[a.getMonth()]:"")+" to "+DOW[b.getDay()]+" "+b.getDate()+" "+MON[b.getMonth()];}
@@ -851,7 +866,7 @@ function laneBlocks(p,d,narrow){
 }
 function weekGridHtml(ppl,nowMin){
   var days=[];for(var i=0;i<7;i++){var d=addDays(S.ws,i),wd=parseYmd(d).getDay();
-    if(wd===0&&!S.jobs.some(function(j){return j.job_date===d;})&&!S.pen.some(function(r){return r.job_date===d;}))continue;days.push(d);}
+    if(wd===0&&!holOn(d)&&!S.jobs.some(function(j){return j.job_date===d;})&&!S.pen.some(function(r){return r.job_date===d;}))continue;days.push(d);}
   W_LO=DAY_START;W_HI=DAY_END;
   days.forEach(function(d){ppl.forEach(function(p){timed(p,d).forEach(function(e){W_LO=Math.min(W_LO,Math.floor(e.a/60)*60);W_HI=Math.max(W_HI,Math.min(24*60,Math.ceil(e.b/60)*60));});});});
   var H=Math.round((W_HI-W_LO)*PPM),HH=60*PPM,narrow=ppl.length>1,t=today();
@@ -859,7 +874,8 @@ function weekGridHtml(ppl,nowMin){
   days.forEach(function(d){
     var dd=parseYmd(d),nn=ppl.map(function(p){var n=snFor(d,p.id);return n?firstWord(p.name)+": "+n.body:"";}).filter(Boolean);      // a yellow dot on a day with a note: tap the day to read it
     var mine=ppl.some(function(p){return p.role==="master"&&snFor(d,p.id);});      // Mitch's own reminders: a bigger orange dot (Mitch, 2026-12-10)
-    h+='<button type="button" class="'+(d===t?"today":"")+(nn.length?" hasn":"")+'" data-a="wkday" data-d="'+esc(d)+'" aria-label="Open '+esc(dayLbl(d))+(nn.length?" (has a note)":"")+'"'+(nn.length?' title="'+esc(nn.join("\n"))+'"':"")+'>'+DOW[dd.getDay()]+'<br>'+dd.getDate()+(nn.length?'<i class="snd'+(mine?" own":"")+'" aria-hidden="true"></i>':"")+'</button>';
+    var ph=holOn(d);
+    h+='<button type="button" class="'+(d===t?"today":"")+(nn.length?" hasn":"")+(ph?" hol":"")+'" data-a="wkday" data-d="'+esc(d)+'" aria-label="Open '+esc(dayLbl(d))+(ph?", public holiday: "+esc(ph.name):"")+(nn.length?" (has a note)":"")+'"'+(nn.length?' title="'+esc(nn.join("\n"))+'"':"")+'>'+DOW[dd.getDay()]+'<br>'+dd.getDate()+(ph?'<small>Pub hol</small>':"")+(nn.length?'<i class="snd'+(mine?" own":"")+'" aria-hidden="true"></i>':"")+'</button>';
   });
   h+='</div><div class="wgb"><div class="wgut">';
   for(var m=W_LO;m<W_HI;m+=60)h+='<span style="top:'+Math.round((m-W_LO)*PPM+7)+'px">'+hr12(m)+'</span>';
@@ -872,11 +888,11 @@ function weekGridHtml(ppl,nowMin){
       if(!off&&W_LO<DAY_START)past+='<i class="wpast" style="height:'+Math.round((DAY_START-W_LO)*PPM)+'px"></i>';      // (only the usual hours show green)
       if(!off&&W_HI>DAY_END)past+='<i class="wpast late" style="height:'+Math.round((W_HI-DAY_END)*PPM)+'px"></i>';
       var plan="";if(p.role==="master"&&!off)planFor(d).forEach(function(b){var a=Math.max(b.a,W_LO),e=Math.min(b.b,W_HI);if(e>a)plan+='<i class="wpl" style="top:'+Math.round((a-W_LO)*PPM)+'px;height:'+Math.round((e-a)*PPM)+'px;background:'+b.c+'"></i>';});
-      h+='<div class="wl'+(off?" off":"")+'" style="--sc:'+col+'" data-a="wl" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'">'+plan+past+offHatchHtml(p,d,W_LO,W_HI,PPM,"wlv",false)+laneBlocks(p,d,narrow)+'</div>';
+      h+='<div class="wl'+(off?" off":"")+(holOn(d)?" hol":"")+'" style="--sc:'+col+'" data-a="wl" data-d="'+esc(d)+'" data-s="'+esc(p.id)+'">'+plan+past+offHatchHtml(p,d,W_LO,W_HI,PPM,"wlv",false)+laneBlocks(p,d,narrow)+'</div>';
     });
     h+='</div>';
   });
-  h+='</div>'+days.map(function(d){return offLinesHtml(d,true);}).join("")+'<p class="wleg"><b style="color:var(--ok)">Green</b> = free. Tap a spot to open that day. Solid = booked, dashed = pencilled.'+(ppl.length>1?' Left lane '+esc(firstWord(ppl[0].name))+', right lane '+esc(firstWord(ppl[1].name))+'.':'')+(ppl.some(function(p){return p.role==="master";})?' Colour stripe = your weekly plan.':'')+'</p></div>';
+  h+='</div>'+days.map(function(d){return holLineHtml(d,"holl",true);}).join("")+days.map(function(d){return offLinesHtml(d,true);}).join("")+'<p class="wleg"><b style="color:var(--ok)">Green</b> = free. Tap a spot to open that day. Solid = booked, dashed = pencilled.'+(ppl.length>1?' Left lane '+esc(firstWord(ppl[0].name))+', right lane '+esc(firstWord(ppl[1].name))+'.':'')+(ppl.some(function(p){return p.role==="master";})?' Colour stripe = your weekly plan.':'')+'</p></div>';
   return h;
 }
 // a tap on a spot in the Week view opens that day at that time; the time is then tapped on the day itself, where the hour blocks are big enough for a finger (Mitch, 2026-11-19)
@@ -969,12 +985,12 @@ function serviceText(j){
 }
 
 /* ----- the copy kept on the phone, for no signal ----- */
-function saveCache(){if(!(loadedDay(today())&&loadedDay(addDays(today(),6))))return;try{localStorage.setItem(LS_CACHE,JSON.stringify({at:Date.now(),me:S.me,staff:S.staff,types:S.types,plan:S.plan,jobs:S.jobs,pen:S.pen,props:X.props,sn:S.sn,off:S.off,from:S.from,to:S.to}));}catch(e){}}
+function saveCache(){if(!(loadedDay(today())&&loadedDay(addDays(today(),6))))return;try{localStorage.setItem(LS_CACHE,JSON.stringify({at:Date.now(),me:S.me,staff:S.staff,types:S.types,plan:S.plan,jobs:S.jobs,pen:S.pen,props:X.props,sn:S.sn,off:S.off,hols:S.hols,from:S.from,to:S.to}));}catch(e){}}
 function cacheHas(d){try{var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");return !!(c&&c.from<=d&&d<=c.to);}catch(e){return false;}}
 function fromCache(){
   try{
     var c=JSON.parse(localStorage.getItem(LS_CACHE)||"null");if(!c||!c.jobs||!c.me)return false;
-    S.me=c.me;S.staff=c.staff||[];S.types=c.types||[];S.plan=c.plan||[];S.jobs=c.jobs;S.pen=c.pen||[];X.props=c.props||[];S.sn=c.sn||null;S.off=c.off||null;S.from=c.from||"";S.to=c.to||"";
+    S.me=c.me;S.staff=c.staff||[];S.types=c.types||[];S.plan=c.plan||[];S.jobs=c.jobs;S.pen=c.pen||[];X.props=c.props||[];S.sn=c.sn||null;S.off=c.off||null;S.hols=c.hols||null;S.from=c.from||"";S.to=c.to||"";
     S.loaded=true;X.cachedAt=c.at||0;return true;
   }catch(e){return false;}
 }
@@ -1049,7 +1065,7 @@ function rowHtml(e,tag,open,both){
   return h+'</article>';
 }
 function listViewHtml(d,ppl,nowMin){
-  var wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,both=ppl.length>1,h="",have=loadedDay(d);
+  var wd=parseYmd(d).getDay(),weekend=wd===0||wd===6,both=ppl.length>1,h=holLineHtml(d,"bn bad hol",false),have=loadedDay(d),hol=holOn(d);
   ppl.forEach(function(p){
     var n=snFor(d,p.id);if(!n)return;var own=p.role==="master",who=firstWord(p.name);
     h+='<div class="sncell wide'+(own?" own":"")+'"><b>'+(own?"Reminders":"Note for "+esc(who))+'</b> '+telLinks(esc(n.body))+(own?"":'<small class="'+(n.seen_at?"ok":"")+'">'+(n.seen_at?"&#10003; "+esc(who)+" got it":"Not read yet")+'</small>')+'</div>';
@@ -1062,7 +1078,7 @@ function listViewHtml(d,ppl,nowMin){
   list.sort(function(a,b){var x=a.s==null?-1:a.s,y=b.s==null?-1:b.s;return x-y||(a.free?1:0)-(b.free?1:0);});
   list.forEach(function(e){
     if(e.free){
-      h+='<button type="button" class="frow" data-a="free" data-d="'+esc(d)+'" data-s="'+esc(e.free.id)+'" data-x="'+e.chunk[0]+'" data-y="'+e.chunk[1]+'" data-at="'+e.s+'"><span class="w"><b>'+hm(e.s)+'</b><small>'+suf(e.s)+'</small></span><span class="tx">'+(both?esc(firstWord(e.free.name))+" free":"Free")+" till "+fmtT(e.e)+'</span><i>+</i></button>';
+      h+='<button type="button" class="frow'+(hol?" hol":"")+'" data-a="free" data-d="'+esc(d)+'" data-s="'+esc(e.free.id)+'" data-x="'+e.chunk[0]+'" data-y="'+e.chunk[1]+'" data-at="'+e.s+'"><span class="w"><b>'+hm(e.s)+'</b><small>'+suf(e.s)+'</small></span><span class="tx">'+(both?esc(firstWord(e.free.name))+" free":"Free")+" till "+fmtT(e.e)+(hol?", public holiday":"")+'</span><i>+</i></button>';
       return;
     }
     var tag=tags[e.id]||"";if(tag==="NOW"&&X.open[e.id]===undefined)X.open[e.id]=true;
@@ -1345,6 +1361,7 @@ function sheetHtml(title,editing){
     '<label class="vh" for="raw">What is it? Just type it quick</label>'+
     '<textarea id="raw" placeholder="Just type it quick: who, where, what" autocapitalize="sentences" spellcheck="false"></textarea>'+
     '<div class="sumrow"><b id="sum"></b><button type="button" data-a="chg" id="chg" aria-expanded="false">Change</button></div>'+
+    '<p class="holl" id="ph-w" role="status" hidden></p>'+      // (public holiday heads-up, outside Change so it is always seen)
     (editing?"":'<div class="btns"><button type="button" class="btn" data-a="spot">Find a spot in the week</button></div>')+
     '<div id="more" hidden><div class="tinrow"><label for="d-in">Day</label><input id="d-in" type="date"></div><div class="lbl" id="t-lbl">Starts</div><div class="chips scr" id="c-time"></div>'+
     '<div class="tinrow"><label for="t-in">Any other time</label><input id="t-in" type="time" step="300"></div><div class="lbl">Length</div><div class="chips" id="c-len"></div><div class="lbl">Who</div><div class="chips" id="c-who"></div></div>'+
@@ -1358,6 +1375,8 @@ function sheetHtml(title,editing){
 function renderSum(){
   var e=$("sum");if(!e||!SH)return;var st=staffById(SH.staff);
   e.textContent=[SH.date?dayLbl(SH.date):"No day",SH.start==null?"no time":fmtT(SH.start),fmtLen(SH.len||60),st?firstWord(st.name):"Later"].join(" \u00b7 ");
+  var w=$("ph-w"),x=holOn(SH.date);      // (a heads-up only: the save is never stopped)
+  if(w){w.textContent=x?"That's a public holiday ("+x.name+").":"";w.hidden=!x;}
 }
 function timeOptions(){
   var len=SH.len||60,o=[];
