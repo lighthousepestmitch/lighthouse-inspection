@@ -455,6 +455,7 @@ body.wkfit .gtop .mnote{max-height:45px}
 .wrap{max-width:720px;margin:0 auto;padding:0 14px 40px}
 .tcard{--sc:#0e7490;background:var(--surface);border:1px solid var(--line);border-left:7px solid var(--sc);border-radius:12px;margin-bottom:12px;box-shadow:var(--raise);overflow:hidden}
 .tmain{padding:14px 14px 10px;cursor:pointer;min-height:44px}
+.twith{font-weight:700;font-size:14px;color:var(--sc,var(--ink));margin:2px 0 2px}      /* "Mitch and Andrew on this job" */
 .ttime{font-family:"Spline Sans Mono",monospace;font-size:15px;font-weight:600;color:var(--ink2);display:flex;gap:6px;align-items:center}
 .tname{font-family:Newsreader,Georgia,serif;font-size:22px;font-weight:600;margin:2px 0}
 .taddr{font-size:16px;color:var(--ink)}
@@ -1166,6 +1167,8 @@ function activeStaff(){return S.staff.filter(function(s){return s.active;});}
    at the same times. inLane = is it in this person's lane. alsoOf = the other person's first name, for the little "+ Andrew" tag on the card. bothPair = who "Both" means (the master and the next person). */
 function inLane(j,id){return !!id&&!!j&&(j.staff_id===id||j.also_staff_id===id);}
 function alsoOf(j,laneId){const o=(laneId&&j&&j.also_staff_id&&j.staff_id)?(j.staff_id===laneId?j.also_staff_id:(j.also_staff_id===laneId?j.staff_id:"")):"";const s=o&&S.staffById[o];return s?firstWord(s.name):"";}
+// who is on the job, in words: "Mitch and Andrew" for a Both job, the one name otherwise ("" if nobody). Shown on Andrew's card and on the job sheet so he can see it is the two of them.
+function crewText(j){return [j&&j.staff_id,j&&j.also_staff_id].filter(Boolean).map(function(id){return S.staffById[id];}).filter(Boolean).map(function(x){return firstWord(x.name);}).join(" and ");}
 function bothPair(){const a=activeStaff(),m=a.filter(function(x){return x.role==="master";})[0]||a[0],o=a.filter(function(x){return m&&x.id!==m.id;})[0];return [m?m.id:"",o?o.id:""];}
 function cName(j){return (j.client&&j.client.name)?j.client.name:"No client";}
 function clientNameOf(j){return trim(j&&j.client&&j.client.name);}      // "" when the job has no client (a job can be booked with just an address)
@@ -1866,7 +1869,7 @@ function offClear(){try{localStorage.removeItem(OFFJ_KEY);}catch(e){}}
 // Only the fields listed here are kept (a list of what to keep, not of what to drop), so a price or anything added to the jobs table later can't end up in it.
 function offJob(j){
   const c=j.client;
-  return {id:j.id,job_date:j.job_date,start_time:j.start_time,duration_min:j.duration_min,staff_id:j.staff_id,status:j.status,address:j.address,notes:j.notes,
+  return {id:j.id,job_date:j.job_date,start_time:j.start_time,duration_min:j.duration_min,staff_id:j.staff_id,also_staff_id:j.also_staff_id||null,status:j.status,address:j.address,notes:j.notes,
     service_type:j.service_type,services:Array.isArray(j.services)?j.services.filter(function(e){return e&&e.type;}).map(function(e){return {type:e.type};}):[],
     proposal_barrier:!!j.proposal_barrier,proposal_baiting:!!j.proposal_baiting,
     snote:accessOf(j),cmulti:multiOf(j),      // the access notes for this job's address, already worked out, and whether the client note covers several addresses
@@ -2374,7 +2377,7 @@ function jobTip(j){
   const who=[a,c].filter(Boolean);if(!who.length)who.push(isTodo(j)&&todoTitle(j,200)?todoTitle(j,200):"No address or client name");
   const when=s==null?"No start time":fmtMin(s)+" to "+fmtMin(s+j.duration_min);
   const tf=techFlag(j);
-  return (tf?tf.long+". ":"")+who.concat([sv,when,stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).concat([priceTip(j)]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(S.isMaster&&j._inote?". Invoice note: "+oneLine(j._inote,300):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
+  return (tf?tf.long+". ":"")+who.concat([sv,when,j.also_staff_id?crewText(j)+" on this job":"",stLabel(j.status)]).concat(S.isMaster&&j.invoiced?["Invoiced"]:[]).concat([priceTip(j)]).filter(Boolean).join(". ")+(hasProp(j)?". Needs a quote: "+propText(j):"")+(S.isMaster&&j._inote?". Invoice note: "+oneLine(j._inote,300):"")+(accessOf(j)?". Access for this address: "+oneLine(accessOf(j),400):"")+(noteOf(j)?(multiOf(j)?". Client note (all their addresses): ":". Client note: ")+oneLine(noteOf(j),400):"");
 }
 // What a timed card has room for (see the .jc CSS), from its height and width in px. Week lanes on a phone are very narrow.
 function cardFit(h,w){
@@ -3020,6 +3023,7 @@ function techCard(j){
   let h='<div class="tcard st-'+esc(j.status)+hpCls(j)+tfCls(j)+'" style="--sc:'+staffColour(j.staff_id)+'">'+
     '<div class="tmain" data-job="'+esc(j.id)+'" role="button" tabindex="0">'+
     '<div class="ttime">'+(s==null?"No time set":esc(fmtMin(s)+" to "+fmtMin(s+j.duration_min)))+(j.status==="done"?" "+IC.tick:"")+'</div>'+
+    (j.also_staff_id?'<div class="twith">'+esc(crewText(j))+' on this job</div>':"")+
     (techFlag(j)?'<div class="tfbar">'+techFlag(j).long+'. Tap to see.</div>':"")+
     '<div class="tname">'+esc(main)+'</div>'+
     (second?'<div class="taddr">'+esc(second)+'</div>':"")+
@@ -4191,7 +4195,7 @@ function sheetHtml(){
     h+='<div class="g2"><div class="fld"><div class="fl">Date</div><div class="ro">'+esc(niceDate(j.job_date))+'</div></div>'+
       '<div class="fld"><div class="fl">Start time</div><div class="ro">'+(s==null?"Not set":esc(fmtMin(s)+" to "+fmtMin(s+j.duration_min)))+'</div></div></div>'+
       '<div class="g2"><div class="fld"><div class="fl">How long</div><div class="ro">'+esc(fmtDur(j.duration_min))+'</div></div>'+
-      '<div class="fld"><div class="fl">Who</div><div class="ro">'+esc(who?who.name:"Unassigned")+'</div></div></div>';
+      '<div class="fld"><div class="fl">Who</div><div class="ro">'+esc(j.also_staff_id?crewText(j):(who?who.name:"Unassigned"))+'</div></div></div>';
   }
   const tfs=techFlag(SH.job);
   if(tfs)h+='<div class="tfbar" id="tf-bar" role="note">'+tfs.long+(tfs.photo?". Photos are under More":"")+'. <button type="button" class="btn" data-sh="tfseen">Got it</button></div>';
