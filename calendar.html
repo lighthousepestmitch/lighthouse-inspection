@@ -185,6 +185,8 @@ button.mi:hover,button.mi:focus-visible{background:var(--surface2)}
 .jc.mid .ds,.jc.full .ds{display:block}
 .jc.full .ds .sep{display:none}
 .jc.full .ds .cl,.jc.full .ds .sv{display:block;overflow:hidden;text-overflow:ellipsis}
+.jc .wth{margin-left:6px;font-size:.78em;font-weight:700;opacity:.8;white-space:nowrap}      /* "+ Andrew": this job is in two lanes */
+.jc.nw .wth,.jc.xn .wth{display:none}
 .jc.tiny{display:flex;gap:5px;align-items:center;white-space:nowrap;padding-top:0;padding-bottom:0;line-height:1.1}
 .jc.tiny .l1{flex:0 0 auto}
 .jc.tiny .nm{min-width:0}
@@ -217,6 +219,9 @@ button.mi:hover,button.mi:focus-visible{background:var(--surface2)}
 /* A short job (a card under 30px) has no stretch edges on a computer either: the top and bottom strips covered the whole card, so clicking it opened nothing
    (Mitch, 2026-12-11: the yellow NOTE jobs were too small to open). Its length is set on the job sheet. */
 .jc.tiny .rz,.jc.tiny .rzt{display:none}
+/* ...but a short pencilled note keeps a thin bottom edge so it can still be stretched (Mitch, 2026-12-22): it has nothing else to open from but a tap on the rest of the card */
+.jc.pn.tiny .rz{display:block;height:6px;bottom:0}
+.jc.pn.tiny .rz:after{display:none}
 body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
 .rzlab{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
 .jc.st-done,.jm.st-done,.tcard.st-done{opacity:.6;filter:grayscale(.7)}
@@ -863,7 +868,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-18b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-22a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -1077,6 +1082,7 @@ const S={hashErr:"",screen:"boot",sb:null,user:null,userId:null,me:null,isMaster
   scrollToWork:true,dirtyRender:false,dragging:false,pressing:false,noClickUntil:0,grid:{gs:WORK_START,ge:WORK_END,ppm:1},ppm:1,winKey:"",starting:false,
   uploads:0,pendingPhotos:[],lastRenderKey:"",tbDateT:0,tbDateV:"",tbDateFocus:false,addrCache:new Map(),phoneWho:"both",gBlockUntil:0,noPlaceId:false,noNotesCol:false,noLenCol:false,noAddonCol:false,menuOpen:false,whoOpen:false,
   noAccessCol:false,siteRows:{},      // access notes per address: the column isn't in the database yet (51) / each client's saved addresses (with their access notes) for the jobs on screen
+  noAlso:false,      // the second-person column (63_second_person.sql) isn't in the database yet: nothing asks for it, the Both button stays hidden
   noPropCols:false,      // the proposal flag columns (10_proposal_flags.sql) aren't in the database: the Barrier / Baiting buttons and the Proposals to do list stay hidden
   noBillTbl:false,noPriceTbl:false,priceNoted:false,priceFailNoted:false,usualFail:false,priceChan:null,      // prices (master only): the 08 tables are missing / that was said once / a price load failed and was said / usual prices didn't load / the realtime channel for the two price tables
 
@@ -1156,6 +1162,11 @@ function sortStaff(a){return a.slice().sort(function(x,y){if(x.role!==y.role)ret
 function safeColour(c){return /^#[0-9a-fA-F]{3,8}$/.test(String(c||""))?c:UNAS;}
 function staffColour(id){const s=id&&S.staffById[id];return safeColour(s&&s.colour);}
 function activeStaff(){return S.staff.filter(function(s){return s.active;});}
+/* A job or a pencilled note can have a SECOND person (also_staff_id, 63_second_person.sql, Mitch 2026-12-22: "a big job spans across both our days"): one job, one invoice, drawn in both lanes
+   at the same times. inLane = is it in this person's lane. alsoOf = the other person's first name, for the little "+ Andrew" tag on the card. bothPair = who "Both" means (the master and the next person). */
+function inLane(j,id){return !!id&&!!j&&(j.staff_id===id||j.also_staff_id===id);}
+function alsoOf(j,laneId){const o=(laneId&&j&&j.also_staff_id&&j.staff_id)?(j.staff_id===laneId?j.also_staff_id:(j.also_staff_id===laneId?j.staff_id:"")):"";const s=o&&S.staffById[o];return s?firstWord(s.name):"";}
+function bothPair(){const a=activeStaff(),m=a.filter(function(x){return x.role==="master";})[0]||a[0],o=a.filter(function(x){return m&&x.id!==m.id;})[0];return [m?m.id:"",o?o.id:""];}
 function cName(j){return (j.client&&j.client.name)?j.client.name:"No client";}
 function clientNameOf(j){return trim(j&&j.client&&j.client.name);}      // "" when the job has no client (a job can be booked with just an address)
 function composeAddr(street,suburb,state,pc){const tail=[suburb,state,pc].map(trim).filter(Boolean).join(" ");return [trim(street),tail].filter(Boolean).join(", ");}
@@ -1724,7 +1735,7 @@ function prefillFromPencil(p){
   const date=validYmd(p.job_date)?p.job_date:todayYmd();
   const staff=(p.staff_id&&S.staffById[p.staff_id]&&S.staffById[p.staff_id].active)?p.staff_id:"";
   if(S.date!==date)gotoDate(date);
-  openQuick({date:date,time:p.start_time?String(p.start_time).slice(0,5):"",staff:staff,exact:true});
+  openQuick({date:date,time:p.start_time?String(p.start_time).slice(0,5):"",staff:staff,also:(staff&&p.also_staff_id&&S.staffById[p.also_staff_id]&&S.staffById[p.also_staff_id].active&&p.also_staff_id!==staff)?p.also_staff_id:"",exact:true});
   if(!SH||!SH.quick)return;
   SH.pencilId=p.id;
   // the services it names (the ones that exist), then the length: the services set their usual time, and a length that was written down (or picked) beats it
@@ -1824,7 +1835,7 @@ function stopApp(){
   clearTimeout(S.refetchT);clearInterval(S.pollT);S.pollT=null;clearTimeout(S.tbDateT);S.tbDateT=0;S.tbDateV="";S.tbDateFocus=false;S.lastRenderKey="";
   if(S.channel){try{S.sb.removeChannel(S.channel);}catch(e){}S.channel=null;}
   if(S.priceChan){try{S.sb.removeChannel(S.priceChan);}catch(e){}S.priceChan=null;}
-  S.noPriceTbl=false;S.priceNoted=false;S.priceFailNoted=false;S.usualFail=false;S.noPropCols=false;      // the next person to log in finds out for themselves
+  S.noPriceTbl=false;S.priceNoted=false;S.priceFailNoted=false;S.usualFail=false;S.noPropCols=false;S.noAlso=false;      // the next person to log in finds out for themselves
   S.siteRows={};S.noAccessCol=false;S.baitSites=null;S.baitLoading=false;S.baitErr="";S.baitBooked={};
   S.live="";S.jobs=[];S.byId={};S.loaded=false;S.range=null;S.starting=false;
   S.plan=null;S.notes=null;S.noPlanTbl=false;S.noNotesTbl=false;S.pen=null;S.noPenTbl=false;closeDayNote();
@@ -1934,9 +1945,10 @@ async function fetchJobs(silent){
     const r=await colRetry(function(){
       let q=S.sb.from("jobs").select(jobCols()).gte("job_date",range.from).lte("job_date",range.to)
         .order("job_date",{ascending:true}).order("start_time",{ascending:true,nullsFirst:false});
-      if(!S.isMaster)q=q.eq("staff_id",S.me.id);
+      if(!S.isMaster)q=S.noAlso?q.eq("staff_id",S.me.id):q.or("staff_id.eq."+S.me.id+",also_staff_id.eq."+S.me.id);      // (a job Mitch shares with this person shows too)
       return q;
     });
+    if(r&&r.error&&!S.noAlso&&/also_staff_id/.test(String(r.error.message||"")+" "+String(r.error.details||""))){S.noAlso=true;return fetchJobs(silent);}      // the 63 update hasn't been run: ask again the old way
     if(seq!==S.fetchSeq)return;
     if(S.pending>0){scheduleRefetch(500);return;}      // a change was sent while this was on its way: its answer may not have it yet and would put the old values back (a ticked proposal flickering off, a moved job jumping back). Ask again after.
     if(r.error)throw r.error;
@@ -2373,7 +2385,7 @@ function cardFit(h,w){
 }
 // A job on the time grid: "8:00-9:00", the address (street and suburb if they fit, just the street when tight), then the client's name and the services if there is room.
 // Master gets the stretch handle on the bottom edge. w = the card's width in px (picks how much of the address fits).
-function gridCardHtml(j,s,dur,fit,style,w){
+function gridCardHtml(j,s,dur,fit,style,w,laneId){
   const nw=/\bnw\b/.test(fit),xn=/\bxn\b/.test(fit),done=j.status==="done",tip=jobTip(j);
   w=+w||150;
   const wk=S.view==="week"&&!isNarrow()&&!nw;      // the week's tight cards (.wc): only as many lines as the card is tall
@@ -2390,9 +2402,9 @@ function gridCardHtml(j,s,dur,fit,style,w){
     wkc=" wc"+(timeLine?"":" nl")+(a2?" a2":"")+(svOn&&lines>used&&sv.length>per?" s2":"");
   }
   const pmk=tfMark(j)+priceMark(j),noTimeLine=wk&&!timeLine;      // first thing on the card (the drive tags cover the top right): on the time line, or on the address when there is no time line
-  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+tfCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(j.staff_id)+';'+style+'">'+
+  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+tfCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(laneId||j.staff_id)+';'+style+'">'+
     (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+
-    '<div class="l1">'+(noTimeLine?"":pmk)+'<span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
+    '<div class="l1">'+(noTimeLine?"":pmk)+'<span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(alsoOf(j,laneId)?'<span class="wth">+ '+esc(alsoOf(j,laneId))+'</span>':"")+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
     '<div class="nm">'+(noTimeLine?pmk:"")+esc(main)+'</div>'+
     ((clOn||svOn)&&!nw?'<div class="ds">'+(clOn?'<span class="cl">'+esc(cl)+'</span>':"")+(clOn&&svOn?'<span class="sep"> · </span>':"")+(svOn?'<span class="sv">'+esc(sv)+'</span>':"")+'</div>':"")+
     (S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
@@ -2456,21 +2468,22 @@ function nowLineHtml(d,g){
    Drag one (press and hold on a phone) to move it to another time, person or day (Mitch, 2026-12-07: applyPenDrop). Edit or drop one in Week Book. */
 function penById(id){return penOpen().filter(function(r){return r.id===id;})[0]||null;}
 function penOpen(){return (S.isMaster&&S.pen)?S.pen:[];}
+function penLen(r){const d=+r.duration_min;return d>0?d:60;}      // a pencilled note with no length is an hour (as in Week Book), not 1 minute: it drew as a 16px sliver with no stretch edge (Mitch, 2026-12-22: "i cant extend this pencil")
 function penPlaced(r){const st=r.staff_id&&S.staffById[r.staff_id];return tmToMin(r.start_time)!=null&&!!st&&!!st.active;}
-function penLane(d,sid){return penOpen().filter(function(r){return r.job_date===d&&r.staff_id===sid&&penPlaced(r);});}
-function penPlacedIn(days,staffIds){return penOpen().filter(function(r){return days[r.job_date]&&penPlaced(r)&&staffIds[r.staff_id];});}
-function penLoose(days,solo){return penOpen().filter(function(r){return days[r.job_date]&&!penPlaced(r)&&(!solo||!r.staff_id||r.staff_id===solo);});}
+function penLane(d,sid){return penOpen().filter(function(r){return r.job_date===d&&inLane(r,sid)&&penPlaced(r);});}
+function penPlacedIn(days,staffIds){return penOpen().filter(function(r){return days[r.job_date]&&penPlaced(r)&&(staffIds[r.staff_id]||(r.also_staff_id&&staffIds[r.also_staff_id]));});}
+function penLoose(days,solo){return penOpen().filter(function(r){return days[r.job_date]&&!penPlaced(r)&&(!solo||!r.staff_id||inLane(r,solo));});}
 function penRaw(r){return trim(String(r.raw||"").split(/\r?\n/)[0]);}
 function penRem(r){return /^reminder/i.test(trim(r.name)||trim(r.raw));}      // a note that starts with REMINDER is one of Mitch's call reminders: drawn bright orange (Mitch, 2026-12-10)
 function penWords(r){return [trim(r.name),trim(r.address),trim(r.job)].filter(Boolean).join(", ")||penRaw(r)||"note";}
-function penCardHtml(r,s,dur,fit,style){
+function penCardHtml(r,s,dur,fit,style,laneId){
   const nw=/\bnw\b/.test(fit),xn=/\bxn\b/.test(fit);
   const a=trim(r.address),nm=trim(r.name)||a||penRaw(r)||"Pencilled",first=nm.split(/\s+/)[0];
   const main=xn?first.slice(0,4):nw?first:nm,tip="Pencilled in: "+penWords(r)+". Tap to book it, drag to move it, drag its top or bottom edge to change the time.";
   const cl=["Pencilled",nm!==a?a:""].filter(Boolean).join(" \u00b7 "),sv=trim(r.job);
-  return '<div class="jc pn '+(penRem(r)?"rem ":"")+fit+'" data-pen="'+esc(r.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(r.staff_id)+';'+style+'">'+
+  return '<div class="jc pn '+(penRem(r)?"rem ":"")+fit+'" data-pen="'+esc(r.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(laneId||r.staff_id)+';'+style+'">'+
     (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+      // the same stretch edges as a job (Mitch, 2026-12-10: "why can't I adjust the pencilled in time")
-    '<div class="l1"><span class="tm">'+esc(cardTime(fit,s,dur))+'</span></div>'+
+    '<div class="l1"><span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(alsoOf(r,laneId)?'<span class="wth">+ '+esc(alsoOf(r,laneId))+'</span>':"")+'</div>'+
     '<div class="nm">'+esc(main)+'</div>'+
     (nw?"":'<div class="ds"><span class="cl">'+esc(cl)+'</span>'+(sv?'<span class="sep"> \u00b7 </span><span class="sv">'+esc(sv)+'</span>':"")+'</div>')+
     (S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
@@ -2486,18 +2499,18 @@ function openPencilNote(id){
   prefillFromPencil(r);
 }
 // one person's timed jobs for one day, at their start time and as tall as they are long. Jobs that overlap sit side by side. pens = that person's pencilled notes for the day (drawn the same way, dashed).
-function laneCardsHtml(list,g,laneW,pens){
+function laneCardsHtml(list,g,laneW,pens,laneId){
   const items=list.filter(isTimed).map(function(j){
     const s=tmToMin(j.start_time),d=Math.max(+j.duration_min||0,1);
     return {j:j,s:s,d:d,e:s+Math.max(d,SNAP)};
   });
-  (pens||[]).forEach(function(r){const s=tmToMin(r.start_time),d=Math.max(+r.duration_min||0,1);items.push({pen:r,s:s,d:d,e:s+Math.max(d,SNAP)});});
+  (pens||[]).forEach(function(r){const s=tmToMin(r.start_time),d=penLen(r);items.push({pen:r,s:s,d:d,e:s+Math.max(d,SNAP)});});
   lanes(items);
   return items.map(function(it){
     const top=(it.s-g.gs)*g.ppm,h=Math.max(it.d*g.ppm-2,16),w=100/it.lanes,gap=laneW/it.lanes<44?1:3;      // the tightest lanes keep every pixel
     const cw=laneW/it.lanes-gap,st="top:"+top+"px;height:"+h+"px;left:"+(it.lane*w)+"%;width:calc("+w+"% - "+gap+"px)";
-    if(it.pen)return penCardHtml(it.pen,it.s,it.d,cardFit(h,cw),st);
-    return gridCardHtml(it.j,it.s,it.d,cardFit(h,cw),st,cw);
+    if(it.pen)return penCardHtml(it.pen,it.s,it.d,cardFit(h,cw),st,laneId);
+    return gridCardHtml(it.j,it.s,it.d,cardFit(h,cw),st,cw,laneId);
   }).join("");
 }
 
@@ -2674,7 +2687,9 @@ async function loadPlanNotes(range){
   }
   if(!S.noPenTbl){      // the notes pencilled in on the Week Book page (table pencilled, 49_pencilled.sql): drawn dashed on the days, tap one to book it
     try{
-      const r=await S.sb.from("pencilled").select("id,raw,name,phone,email,address,job,notes,duration_min,job_date,start_time,staff_id,status").eq("status","open").gte("job_date",range.from).lte("job_date",range.to);
+      const penQ=function(){return S.sb.from("pencilled").select("id,raw,name,phone,email,address,job,notes,duration_min,job_date,start_time,staff_id,"+(S.noAlso?"":"also_staff_id,")+"status").eq("status","open").gte("job_date",range.from).lte("job_date",range.to);};
+      let r=await penQ();
+      if(r.error&&!S.noAlso&&/also_staff_id/.test(String(r.error.message||"")+" "+String(r.error.details||""))){S.noAlso=true;r=await penQ();}
       if(r.error){if(missingTable(r.error,"pencilled")){S.noPenTbl=true;S.pen=null;}else throw r.error;}
       else S.pen=r.data||[];
     }catch(e){console.warn("The pencilled notes didn't load.",e);}
@@ -2859,18 +2874,19 @@ function phoneFilterHtml(act,all,solo){
   let h='<div class="seg" role="group" aria-label="Who to show">'+
     '<button type="button" class="segb" data-act="pwho" data-who="both" aria-pressed="'+(!solo)+'">'+(act.length>2?"All":"Both")+'</button>';
   act.forEach(function(c){
-    const n=all.filter(function(j){return j.staff_id===c.id;}).length;
+    const n=all.filter(function(j){return inLane(j,c.id);}).length;
     h+='<button type="button" class="segb" data-act="pwho" data-who="'+esc(c.id)+'" aria-pressed="'+(solo===c.id)+'" aria-label="'+esc(c.name+(n?", "+n+(n===1?" job":" jobs"):""))+'">'+
       '<span class="dot" style="background:'+safeColour(c.colour)+'"></span><span class="nm">'+esc(c.name)+'</span>'+(n?'<span class="n">'+n+'</span>':"")+'</button>';
   });
   return h+'</div>';
 }
+function onAny(j,ids){return !!((j.staff_id&&ids[j.staff_id])||(j.also_staff_id&&ids[j.also_staff_id]));}      // on somebody's lane (not the Unassigned tray)
 function dayHtml(){
   const all=visibleJobs().filter(function(j){return j.job_date===S.date;});
   const act=activeStaff(),ids={};act.forEach(function(c){ids[c.id]=true;});
   const solo=phoneSolo(act),cols=solo?act.filter(function(c){return c.id===solo;}):act;
-  const onGrid=all.filter(function(j){return j.staff_id&&ids[j.staff_id]&&(!solo||j.staff_id===solo);});
-  const tray=all.filter(function(j){return !(j.staff_id&&ids[j.staff_id]);});      // the tray is only ever unassigned jobs, even when one person is picked
+  const onGrid=all.filter(function(j){return onAny(j,ids)&&(!solo||inLane(j,solo));});
+  const tray=all.filter(function(j){return !onAny(j,ids);});      // the tray is only ever unassigned jobs, even when one person is picked
   const dayD={};dayD[S.date]=true;const colIds={};cols.forEach(function(c){colIds[c.id]=true;});
   const g=gridSpan(onGrid.concat(penPlacedIn(dayD,colIds)));g.ppm=S.ppm;S.grid=g;
   const hpx=(g.ge-g.gs)*g.ppm,hr=60*g.ppm;
@@ -2885,12 +2901,12 @@ function dayHtml(){
     body+=planColHtml(S.date,g);
   }
   cols.forEach(function(c){
-    const mine=onGrid.filter(function(j){return j.staff_id===c.id;});
+    const mine=onGrid.filter(function(j){return inLane(j,c.id);});
     head+='<div class="ch"><span class="dot" style="background:'+safeColour(c.colour)+'"></span><span class="nm">'+esc(c.name)+'</span>'+totHtml(mine,short,c.name)+hoursChip(c,S.date)+'</div>';
     const noTime=mine.filter(function(j){return !isTimed(j);}).sort(byTime);
     nt+='<div class="ntc" data-drop="notime" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'">'+
       (noTime.length?noTime.map(function(j){return chipHtml(j,"","",fitChars(colW-12));}).join(""):'<button type="button" class="ntadd" data-act="qadd" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'">+ Add</button>')+'</div>';
-    body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(S.date,g)+leaveColHtml(S.date,c.id,g)+laneCardsHtml(mine,g,colW,penLane(S.date,c.id))+'</div>';
+    body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(S.date,g)+leaveColHtml(S.date,c.id,g)+laneCardsHtml(mine,g,colW,penLane(S.date,c.id),c.id)+'</div>';
   });
   return holBarHtml(S.date)+'<div class="dayline"><div class="gridwrap" id="gw"><div class="grid" style="--n:'+(cols.length+(plan?1:0))+'">'+
     '<div class="gtop"><div class="grow">'+head+'</div>'+(maybe?'<div class="grow dnrow"><div class="gut" title="Jobs that might happen this day. Tap to add a note.">Maybe</div><div class="wnc" style="grid-column:2/-1">'+maybeHtml(S.date)+'</div></div>':"")+snDayRows(S.date)+'<div class="grow ntrow'+(ntCount?"":" thin")+'">'+nt+'</div></div>'+
@@ -2923,8 +2939,8 @@ function weekHtml(){
   const jobs=visibleJobs().filter(function(j){return inWk[j.job_date];});
   const act=activeStaff(),ids={};act.forEach(function(c){ids[c.id]=true;});
   const solo=phoneSolo(act),people=solo?act.filter(function(c){return c.id===solo;}):act;
-  const onGrid=jobs.filter(function(j){return j.staff_id&&ids[j.staff_id]&&(!solo||j.staff_id===solo);});
-  const tray=jobs.filter(function(j){return !(j.staff_id&&ids[j.staff_id]);});
+  const onGrid=jobs.filter(function(j){return onAny(j,ids)&&(!solo||inLane(j,solo));});
+  const tray=jobs.filter(function(j){return !onAny(j,ids);});
   const colIds={};people.forEach(function(c){colIds[c.id]=true;});
   const g=gridSpan(onGrid.concat(penPlacedIn(inWk,colIds)),isNarrow()?0:7*60);g.ppm=S.ppm;S.grid=g;
   const hpx=(g.ge-g.gs)*g.ppm,hr=60*g.ppm,today=todayYmd();
@@ -2942,7 +2958,7 @@ function weekHtml(){
     // on a phone with everyone shown the lanes are too narrow for figures, so the header says it per person (a dot in their colour, then "5·7h"); CSS swaps it for the day's total
     let pt="";
     if(many)people.forEach(function(c){
-      const t=dayTot(mine.filter(function(j){return j.staff_id===c.id;}));
+      const t=dayTot(mine.filter(function(j){return inLane(j,c.id);}));
       if(t.n)pt+='<span class="pl" title="'+esc(c.name+": "+totTxt(t,false))+'"><span class="dot" style="background:'+safeColour(c.colour)+'"></span>'+esc(totTxt(t,2))+'</span>';
     });
     const hol=holOn(d),holT=hol?"Public holiday: "+hol.name:"";
@@ -2951,12 +2967,12 @@ function weekHtml(){
     strip+='<div class="wdl'+(slim[di]?" slim":"")+'">';body+='<div class="wday'+(d===today?" today":"")+'">';
     if(plan){strip+='<div class="wlh pgap" title="Your weekly plan (read only)"><div class="lt">Plan</div></div>';body+=planColHtml(d,g);}      // the plan lane sits at the left of each day (Mitch, 2026-10-30)
     people.forEach(function(c){
-      const lane=mine.filter(function(j){return j.staff_id===c.id;}),col=safeColour(c.colour);
+      const lane=mine.filter(function(j){return inLane(j,c.id);}),col=safeColour(c.colour);
       const t=dayTot(lane);
       strip+='<div class="wlh" data-drop="notime" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="--sc:'+col+'" title="'+esc(c.name+(t.n?": "+totTxt(t,false):""))+'">'+
         (many?'<div class="lt">'+esc(firstWord(c.name)+(t.n?" "+totTxt(t,true):""))+'</div>':"")+
         lane.filter(function(j){return !isTimed(j);}).sort(byTime).map(function(j){return chipHtml(j,"",laneW<90?mainTight(j,laneW<44):"",fitChars(laneW-10));}).join("")+'</div>';
-      body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(d,g)+leaveColHtml(d,c.id,g)+laneCardsHtml(lane,g,laneW,penLane(d,c.id))+'</div>';
+      body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(d,g)+leaveColHtml(d,c.id,g)+laneCardsHtml(lane,g,laneW,penLane(d,c.id),c.id)+'</div>';
     });
     strip+='</div>';body+='</div>';
   });
@@ -2985,7 +3001,7 @@ function weekTrayHtml(list,pens){
 
 /* ---------- tech view ---------- */
 function techHtml(){
-  const mine=visibleJobs().filter(function(j){return j.job_date===S.date&&j.staff_id===S.me.id;}).sort(function(a,b){return byTime(a,b)||driveOrder(a,b);});
+  const mine=visibleJobs().filter(function(j){return j.job_date===S.date&&inLane(j,S.me.id);}).sort(function(a,b){return byTime(a,b)||driveOrder(a,b);});
   let h='<div class="wrap">'+holBarHtml(S.date);
   if(snGet(S.date,S.me.id))h+='<div class="sntop">'+snCellHtml(S.date,S.me)+'</div>';      // Mitch's note for this day, above the jobs (59_staff_day_notes.sql)
   if(!mine.length)h+='<div class="empty"><h3>Nothing booked</h3><p>No jobs for '+esc(niceDate(S.date))+'.</p></div>';
@@ -3437,7 +3453,7 @@ function onDown(e){
   card.addEventListener("pointercancel",onCancel);
   if(rz){
     // Stretching: mouse and pen start straight away, a finger presses and holds the handle first (a quick swipe there still scrolls).
-    const g=S.grid,col=card.parentNode,cr=col.getBoundingClientRect(),s0=tmToMin(job.start_time),d0=Math.max(+job.duration_min||0,1);
+    const g=S.grid,col=card.parentNode,cr=col.getBoundingClientRect(),s0=tmToMin(job.start_time),d0=penId?penLen(job):Math.max(+job.duration_min||0,1);
     DR.rzS=s0;DR.rzS0=s0;DR.rzOrig=d0;DR.rzDur=d0;DR.rzTop0=parseFloat(card.style.top)||0;
     DR.rzOff=(rzu?s0:s0+d0)-(g.gs+(e.clientY-cr.top)/g.ppm);      // minutes from the finger to the edge being dragged (the end, or the start for the top edge), so that edge doesn't jump to the finger
     if(DR.touch)DR.armT=setTimeout(armResize,HOLD_MS);
@@ -3712,14 +3728,19 @@ function onCancel(e){
   if(started)S.noClickUntil=Date.now()+500;
   if(rz){S.noClickUntil=Date.now()+500;if(started)renderBody();}      // a stretch that was cut off: the card goes back to its saved length
 }
+// who a dropped card belongs to. A Both job dropped in either of its two columns keeps both people (only the day and time change); in anyone else's column it goes to them alone.
+function dropWho(j,t,p){
+  if(j.also_staff_id&&(t.staff===j.staff_id||t.staff===j.also_staff_id))return;
+  p.staff_id=t.staff;if(j.also_staff_id)p.also_staff_id=null;
+}
 function applyDrop(id,t,held){
   let j=S.byId[id];
   const carried=!j&&!!held;if(carried)j=held;      // carried over from another week: it isn't among the jobs on screen
   if(!j)return;
   const p={};
-  if(t.kind==="col"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=minToTm(t.min);}
-  else if(t.kind==="notime"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=null;}
-  else if(t.kind==="tray"){p.staff_id=null;}
+  if(t.kind==="col"){dropWho(j,t,p);p.job_date=t.date||S.date;p.start_time=minToTm(t.min);}
+  else if(t.kind==="notime"){dropWho(j,t,p);p.job_date=t.date||S.date;p.start_time=null;}
+  else if(t.kind==="tray"){p.staff_id=null;if(j.also_staff_id)p.also_staff_id=null;}
   Object.keys(p).forEach(function(k){if(p[k]===j[k]||(p[k]==null&&j[k]==null))delete p[k];});
   if(!Object.keys(p).length)return;
   if(carried){S.jobs.push(j);S.byId[id]=j;}
@@ -3731,9 +3752,9 @@ function applyPenDrop(id,t,held){
   const carried=!r&&!!held&&S.isMaster;if(carried)r=held;
   if(!r)return;
   const p={};
-  if(t.kind==="col"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=minToTm(t.min);}
-  else if(t.kind==="notime"){p.staff_id=t.staff;p.job_date=t.date||S.date;p.start_time=null;}
-  else if(t.kind==="tray"){p.staff_id=null;}
+  if(t.kind==="col"){dropWho(r,t,p);p.job_date=t.date||S.date;p.start_time=minToTm(t.min);}
+  else if(t.kind==="notime"){dropWho(r,t,p);p.job_date=t.date||S.date;p.start_time=null;}
+  else if(t.kind==="tray"){p.staff_id=null;if(r.also_staff_id)p.also_staff_id=null;}
   Object.keys(p).forEach(function(k){if(sameField(k,p[k],r[k]))delete p[k];});
   if(!Object.keys(p).length)return;
   if(carried){S.pen=(S.pen||[]).concat([r]);}
@@ -3839,7 +3860,7 @@ function openSheet(job,defaults){
     address:job?(job.address||""):"",notes:job?(job.notes||""):"",cnotes:c?(c.notes||""):"",
     date:job?job.job_date:defaults.date,
     time:job?(job.start_time?minToHM(tmToMin(job.start_time)):""):(defaults.time||""),
-    dur:job?job.duration_min:60,staff:job?(job.staff_id||""):(defaults.staff||""),
+    dur:job?job.duration_min:60,staff:job?(job.staff_id||""):(defaults.staff||""),also:job?(job.also_staff_id||""):(defaults.also||""),
     invnote:job?(job._inote||""):""
   };
   const svc=loadServices(job);
@@ -4163,6 +4184,7 @@ function sheetHtml(){
       '<div class="holwarn" id="f-hol" role="status" hidden></div>'+
       '<div class="g2"><div class="fld"><label class="fl" for="f-dur">How long</label><select class="inp" id="f-dur">'+durOptions(I.dur)+'</select></div>'+
       '<div class="fld"><label class="fl" for="f-staff">Who</label><select class="inp" id="f-staff">'+staffOptions(I.staff)+'</select></div></div>'+
+      (S.noAlso||activeStaff().length<2?'':'<div class="g2"><div class="fld"><label class="fl" for="f-also">Also with (one job, both columns)</label><select class="inp" id="f-also">'+alsoOptions(I.also,I.staff)+'</select></div></div>')+
       '<div class="hint" id="f-dur-hint" role="status"></div>';
   }else{
     const s=tmToMin(j.start_time),who=j.staff_id&&S.staffById[j.staff_id];
@@ -4407,8 +4429,8 @@ function readForm(){
     cnotes:byId("f-cnotes")?String(val("f-cnotes")||"").replace(/\r\n/g,"\n"):null,      // null = no notes box on this sheet (the booking bar, or the database has no clients.notes yet)
     access:snChanged(SH).map(function(d){return Object.assign({},d);})      // access notes typed and not yet saved, each with the client and address they belong to
   };
-  if(M){f.date=val("f-date")||"";f.time=val("f-time")||"";f.dur=parseInt(val("f-dur"),10);f.staff=val("f-staff")||"";}
-  else{f.date=I.date;f.time=I.time;f.dur=I.dur;f.staff=I.staff;}
+  if(M){f.date=val("f-date")||"";f.time=val("f-time")||"";f.dur=parseInt(val("f-dur"),10);f.staff=val("f-staff")||"";f.also=val("f-also")||"";}
+  else{f.date=I.date;f.time=I.time;f.dur=I.dur;f.staff=I.staff;f.also=I.also||"";}
   return f;
 }
 function snap(){
@@ -5549,11 +5571,14 @@ function validate(f){
   if(f.email&&!looksEmail(f.email))return "That email address doesn't look right.";
   return "";
 }
+function alsoOptions(sel,staff){return '<option value="">Nobody</option>'+activeStaff().filter(function(x){return x.id!==staff;}).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===sel?" selected":"")+'>'+esc(x.name)+'</option>';}).join("");}
 function buildJobPatch(sh,f,clientId,extra){
   const j=sh.job||{},isNew=sh.isNew,p={};
   if(S.isMaster){
     const staff=f.staff||null;
     if(isNew||staff!==(j.staff_id||null))p.staff_id=staff;
+    const also=(staff&&f.also&&f.also!==staff)?f.also:null;      // the second person (Both): only sent when there is one, or when it is being taken off, so a database without the column is not touched
+    if(isNew?!!also:also!==(j.also_staff_id||null))p.also_staff_id=also;
     if(isNew||f.date!==j.job_date)p.job_date=f.date;
     const tm=f.time?minToTm(tmToMin(f.time)):null,otm=j.start_time?minToTm(tmToMin(j.start_time)):null;
     if(isNew||tm!==otm)p.start_time=tm;
@@ -5622,7 +5647,7 @@ async function updateClientRow(sh,f,rename){
 }
 function upsertLocal(row){
   const r=currentRange();
-  const inR=row.job_date>=r.from&&row.job_date<=r.to&&(S.isMaster||row.staff_id===S.me.id);
+  const inR=row.job_date>=r.from&&row.job_date<=r.to&&(S.isMaster||inLane(row,S.me.id));
   const i=S.jobs.findIndex(function(x){return x.id===row.id;});
   if(inR){if(i>=0)S.jobs[i]=row;else S.jobs.push(row);}else if(i>=0)S.jobs.splice(i,1);
   S.byId={};S.jobs.forEach(function(x){S.byId[x.id]=x;});
@@ -6478,7 +6503,7 @@ function quickWhoDefault(){
 // the day being looked at, unless that is in the past
 function quickDayDefault(){const d=newDefaults({}).date,t=todayYmd();return d<t?t:d;}
 function quickInit(o){
-  return {name:"",phone:"",email:"",street:"",suburb:"",state:"",postcode:"",address:"",notes:"",date:o.date,time:o.time||"",dur:QUICK_DUR,staff:o.staff||""};
+  return {name:"",phone:"",email:"",street:"",suburb:"",state:"",postcode:"",address:"",notes:"",date:o.date,time:o.time||"",dur:QUICK_DUR,staff:o.staff||"",also:o.also||""};
 }
 function quickState(init,prevFocus){
   return {isNew:true,quick:true,bar:true,job:null,jobId:null,client:null,clientId:null,init:init,addrTouched:false,baseline:"",busy:false,
@@ -6528,6 +6553,7 @@ function quickHtml(){
     '<div class="qsv" id="q-svc" role="group" aria-label="Services"></div><div id="q-cb"></div><div id="q-other"></div>'+
     '<div class="barwho"><span class="lbl" id="q-wholbl">Who</span><div class="seg" id="q-who" role="group" aria-labelledby="q-wholbl">';
   activeStaff().forEach(function(s){h+='<button type="button" class="segb" data-sh="qwho" data-v="'+esc(s.id)+'" aria-pressed="false">'+esc(s.name)+'</button>';});
+  if(!S.noAlso&&activeStaff().length>1)h+='<button type="button" class="segb" data-sh="qwho" data-v="both" aria-pressed="false" title="One job for both of you: it sits in both columns at the same times.">Both</button>';
   h+='<button type="button" class="segb" data-sh="qwho" data-v="later" aria-pressed="false" title="Nobody yet. It goes in the Unassigned list.">Later</button></div>'+
     '<button type="button" class="linkbtn" id="q-svcmore" data-sh="qsvcmore" aria-expanded="false">More services</button></div>';
   // job notes sit on the front (so a note can be typed while booking); More has the client's note, the day, the time, and the full job sheet (the phone and email show straight under the name)
@@ -6544,7 +6570,7 @@ function quickHtml(){
   quickTimes().forEach(function(t){h+='<button type="button" class="chip qc" data-sh="qtime" data-v="'+esc(t.v)+'" aria-pressed="false">'+esc(t.l)+'</button>';});
   h+='</div></div><button type="button" class="linkbtn" data-sh="qmore">More details (the full job sheet)</button></div>';
   // the fields this panel has no box for
-  h+='<input type="hidden" id="f-staff" value="'+esc(I.staff)+'"><input type="hidden" id="f-time" value="'+esc(I.time)+'"><input type="hidden" id="f-dur" value="'+esc(I.dur)+'">'+
+  h+='<input type="hidden" id="f-staff" value="'+esc(I.staff)+'"><input type="hidden" id="f-also" value="'+esc(I.also||"")+'"><input type="hidden" id="f-time" value="'+esc(I.time)+'"><input type="hidden" id="f-dur" value="'+esc(I.dur)+'">'+
     '<input type="hidden" id="f-street"><input type="hidden" id="f-suburb"><input type="hidden" id="f-state"><input type="hidden" id="f-postcode">';
   return h+'</div></div><div class="barfoot"><div class="holwarn" id="q-hol" role="status" hidden></div><div id="sh-msg" role="alert"></div><div class="barstat" id="q-stat" role="status"></div>'+
     '<div class="barbtns"><button type="button" class="btn pri" id="q-book" data-sh="qbook" hidden></button>'+
@@ -6561,7 +6587,7 @@ function openQuick(o){
   const today=todayYmd();
   let date=validYmd(o.date)?o.date:quickDayDefault();
   if(!o.exact&&date<today)date=today;
-  SH=quickState(quickInit({date:date,time:o.time||"",staff:staff||""}),document.activeElement);
+  SH=quickState(quickInit({date:date,time:o.time||"",staff:staff||"",also:o.also||""}),document.activeElement);
   SH.dayHand=validYmd(o.date);
   const bar=byId("bar");bar.innerHTML=quickHtml();bar.hidden=false;
   document.documentElement.classList.add("qa-open","bar-open");
@@ -6640,7 +6666,8 @@ function quickSync(){
     }
   }
   const who=val("f-staff")||"",d=val("f-date")||"",tm=val("f-time")||"";
-  $$all('#bar [data-sh="qwho"]').forEach(function(b){const v=b.getAttribute("data-v");setPressed(b,(v==="later"?"":v)===who);});
+  const also=val("f-also")||"";
+  $$all('#bar [data-sh="qwho"]').forEach(function(b){const v=b.getAttribute("data-v");setPressed(b,v==="both"?!!also:(!also&&(v==="later"?"":v)===who));});
   $$all('#bar [data-sh="qday"]').forEach(function(b){setPressed(b,b.getAttribute("data-v")===d);});
   $$all('#bar [data-sh="qtime"]').forEach(function(b){setPressed(b,b.getAttribute("data-v")===tm);});
   const on={};SH.svc.forEach(function(e){on[e.type]=1;});
@@ -6658,7 +6685,10 @@ function quickClearMsg(){
 }
 function quickSet(k,a){
   const v=a.getAttribute("data-v");
-  if(k==="qwho"){setVal("f-staff",v==="later"?"":v);quickWhoSave(v==="later"?"later":v);}
+  if(k==="qwho"){
+    if(v==="both"){const ps=bothPair();setVal("f-staff",ps[0]);setVal("f-also",ps[1]);}      // Both = the master and the next person, one job in both columns
+    else{setVal("f-staff",v==="later"?"":v);setVal("f-also","");quickWhoSave(v==="later"?"later":v);}
+  }
   else if(k==="qday"){setVal("f-date",v);SH.dayHand=true;}
   else if(k==="qtime")setVal("f-time",v);
   quickSync();
@@ -6749,10 +6779,10 @@ function quickReset(old){
   const typedA=val("f-addr"),keepAddr=(old.saveAddr!=null&&old.addrTyped&&trim(typedA)!==old.saveAddr)?typedA:"";      // (only text that was typed or picked during the save: not whatever the page wrote in the box)
   const who=old.whoKeep!=null?old.whoKeep:(val("f-staff")||"");
   const day=barDayDefault(old);      // the same rule as the first booking: the day on screen (or today), unless a day is picked by hand
-  SH=quickState(quickInit({date:day,time:"",staff:who}),old.prevFocus);
+  SH=quickState(quickInit({date:day,time:"",staff:who,also:""}),old.prevFocus);
   SH.bmore=old.bmore;SH.dayAuto=old.dayAuto;
   ["f-name","f-contact","f-phone","f-email","f-street","f-suburb","f-state","f-postcode","f-addr","f-time","f-notes","f-cnotes","f-access"].forEach(function(id){setVal(id,"");});
-  setVal("f-staff",who);setVal("f-date",SH.init.date);setVal("f-dur",String(SH.init.dur));      // the last booking's automatic length must not carry over to the next one
+  setVal("f-staff",who);setVal("f-also","");setVal("f-date",SH.init.date);setVal("f-dur",String(SH.init.dur));      // the last booking's automatic length must not carry over to the next one
   hideNameList();hideAddrList();renderSites();
   quickRenderSvc();      // (this also clears the status line and takes the green spots off)
   const tr=byId("q-times");if(tr)tr.scrollLeft=0;
@@ -6847,6 +6877,7 @@ function busyMap(){
     if(j.status==="cancelled"||!j.staff_id)return;
     const s=tmToMin(j.start_time);if(s==null)return;
     const k=j.staff_id+"|"+j.job_date;(m[k]||(m[k]=[])).push([s,s+Math.max(+j.duration_min||0,1)]);
+    if(j.also_staff_id){const k2=j.also_staff_id+"|"+j.job_date;(m[k2]||(m[k2]=[])).push([s,s+Math.max(+j.duration_min||0,1)]);}      // a Both job keeps both people busy
   });
   return m;
 }
@@ -6902,7 +6933,8 @@ function barPaint(){
 // Books the job: who (a person, or "" = nobody), the day, and min (minutes, or null = no start time). The same save as every other quick save.
 async function barBook(staff,date,min){
   const sh=SH;if(!sh||!sh.bar||sh.busy||!barReady())return;
-  const was={staff:val("f-staff")||"",date:val("f-date"),time:val("f-time")};
+  const was={staff:val("f-staff")||"",also:val("f-also")||"",date:val("f-date"),time:val("f-time")};
+  if(was.also){if(staff===was.also)setVal("f-also",was.staff);else if(staff&&staff!==was.staff)setVal("f-also","");}      // Both: a tap in the other person's column swaps who is first, a third person's column makes it a one-person job
   sh.whoKeep=was.staff;      // Who stays as it was picked after this: a green spot in someone else's column doesn't change it
   setVal("f-staff",staff||"");setVal("f-date",date);setVal("f-time",min==null?"":minToHM(min));
   quickSync();
@@ -6911,7 +6943,7 @@ async function barBook(staff,date,min){
   // It didn't go through (no signal ...): Who, the day and the time go back to what they were before the tap, so that tapping Save (or Save with no time) next
   // doesn't book for the spot's person and day, which is out of sight on a phone. Not when the job did get booked (sh.isNew is false once the insert is in): then these
   // ARE the job's person, day and time, and putting the old ones back would make the next Save move it.
-  if(!ok&&SH===sh&&sh.isNew){setVal("f-staff",was.staff);setVal("f-date",was.date);setVal("f-time",was.time);sh.whoKeep=null;quickSync();}
+  if(!ok&&SH===sh&&sh.isNew){setVal("f-staff",was.staff);setVal("f-also",was.also);setVal("f-date",was.date);setVal("f-time",was.time);sh.whoKeep=null;quickSync();}
 }
 // A tap on a person's column (day or week) while the bar is open. raw = the minute under the finger (not snapped).
 function barGridTap(staff,date,raw){
