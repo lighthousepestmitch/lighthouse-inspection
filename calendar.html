@@ -219,9 +219,9 @@ button.mi:hover,button.mi:focus-visible{background:var(--surface2)}
 /* A short job (a card under 30px) has no stretch edges on a computer either: the top and bottom strips covered the whole card, so clicking it opened nothing
    (Mitch, 2026-12-11: the yellow NOTE jobs were too small to open). Its length is set on the job sheet. */
 .jc.tiny .rz,.jc.tiny .rzt{display:none}
-/* ...but a short pencilled note keeps a thin bottom edge so it can still be stretched (Mitch, 2026-12-22): it has nothing else to open from but a tap on the rest of the card */
-.jc.pn.tiny .rz{display:block;height:6px;bottom:0}
-.jc.pn.tiny .rz:after{display:none}
+/* ...but a short job or pencilled note keeps a thin bottom edge so it can still be stretched (Mitch, 2026-12-22: pencils first, then booked jobs): the rest of the card is still a tap to open */
+.jc.tiny .rz{display:block;height:6px;bottom:0}
+.jc.tiny .rz:after{display:none}
 body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
 /* the side strips (master only, once the 63 update is in): drag one across into the next column to make a job Both, drag it back to make it one person again */
 .rzs,.rzl{position:absolute;top:9px;bottom:9px;width:9px;cursor:ew-resize;z-index:2}
@@ -890,7 +890,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-22b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-22c";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
