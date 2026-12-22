@@ -223,6 +223,27 @@ button.mi:hover,button.mi:focus-visible{background:var(--surface2)}
 .jc.pn.tiny .rz{display:block;height:6px;bottom:0}
 .jc.pn.tiny .rz:after{display:none}
 body.isresize,body.isresize *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
+/* the side strips (master only, once the 63 update is in): drag one across into the next column to make a job Both, drag it back to make it one person again */
+.rzs,.rzl{position:absolute;top:9px;bottom:9px;width:9px;cursor:ew-resize;z-index:2}
+.rzs{right:0}
+.rzl{left:0}
+.rzs:after,.rzl:after{content:"";position:absolute;top:50%;margin-top:-9px;height:18px;width:3px;border-radius:2px;background:var(--ink2);opacity:0;transition:opacity .15s}
+.rzs:after{right:2px}
+.rzl:after{left:7px}      /* (the card's own colour edge is 5px wide) */
+@media(hover:hover){.jc:hover .rzs:after,.jc:hover .rzl:after{opacity:.6}}
+@media(pointer:coarse){
+  .rzs,.rzl{top:50%;bottom:auto;width:18px;height:min(56px,70%);margin-top:calc(min(56px,70%) / -2)}
+  .rzs:after,.rzl:after{opacity:.4;height:22px;margin-top:-11px}
+  .jc.short .rzs,.jc.short .rzl{display:none}
+}
+.jc.tiny .rzs,.jc.tiny .rzl{display:none}
+.jc.spanning{z-index:5;box-shadow:0 0 0 2px var(--deep),0 6px 18px rgba(0,0,0,.25);transition:none}
+.jc.spanning .rzs:after,.jc.spanning .rzl:after{opacity:.8}
+body.isspan,body.isspan *{cursor:ew-resize!important;-webkit-user-select:none;user-select:none}
+/* a Both job as one wide card across both columns: the left half is the first person's colour, the right half the second's */
+.jc.span{border-right-width:5px;border-right-color:var(--sc2)}
+.jc.span:not(.pn){background:linear-gradient(90deg,color-mix(in srgb,var(--sc) 13%,var(--surface)) 50%,color-mix(in srgb,var(--sc2) 13%,var(--surface)) 50%)}
+.jc.span .wth{font-size:.85em;opacity:1}
 .rzlab{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
 .jc.st-done,.jm.st-done,.tcard.st-done{opacity:.6;filter:grayscale(.7)}
 /* a To do (a note to self, 50_todo_service.sql): dashed outline on a plain card, so it can't be mistaken for a client job */
@@ -869,7 +890,7 @@ const PPM_FLOOR_BAR=0.3;                 // ...except with the booking bar open:
 const SNAP=15;               // minutes
 const MIN_DUR=15;            // shortest a job can be stretched down to
 const UNAS="#7E8D88";
-const BUILD="2026-12-22a";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
+const BUILD="2026-12-22b";      // shown quietly at the foot of the ⋯ menu, so Mitch can tell which copy a phone or iPad is running
 const CLIENT_COLS="id,name,phone,email,street,suburb,state,postcode";
 // clients.notes and service_types.default_minutes come from 06_lengths_notes.sql, service_types.addon_minutes from 07_addon_minutes.sql. If the database doesn't
 // have them yet, the first answer that says so switches them off for the session (S.noNotesCol, S.noLenCol, S.noAddonCol), quietly: they are left out of every
@@ -1169,6 +1190,31 @@ function inLane(j,id){return !!id&&!!j&&(j.staff_id===id||j.also_staff_id===id);
 function alsoOf(j,laneId){const o=(laneId&&j&&j.also_staff_id&&j.staff_id)?(j.staff_id===laneId?j.also_staff_id:(j.also_staff_id===laneId?j.staff_id:"")):"";const s=o&&S.staffById[o];return s?firstWord(s.name):"";}
 // who is on the job, in words: "Mitch and Andrew" for a Both job, the one name otherwise ("" if nobody). Shown on Andrew's card and on the job sheet so he can see it is the two of them.
 function crewText(j){return [j&&j.staff_id,j&&j.also_staff_id].filter(Boolean).map(function(id){return S.staffById[id];}).filter(Boolean).map(function(x){return firstWord(x.name);}).join(" and ");}
+/* A Both job (or pencil) whose two people sit side by side is drawn as ONE wide card across their two columns (Mitch, 2026-12-22: "can I just drag across, looks nicer and easier to navigate").
+   buildSpan works out, for one day, which Both items can: the two columns are next to each other and nobody else (a job or a pencil) is in either column at that time.
+   Anything else keeps two cards with the "+ Andrew" tag. Result: {itemId:{left:<person on the left>,right:<person on the right>}}. */
+function buildSpan(d,cols,jobs){
+  const m={},idx={},items=[];
+  cols.forEach(function(c,i){idx[c.id]=i;});
+  function add(id,a,b,start,dur){const s=tmToMin(start);if(s==null||!a)return;items.push({id:id,a:a,b:b||"",s:s,e:s+Math.max(dur,SNAP)});}
+  jobs.forEach(function(j){if(j.job_date===d&&isTimed(j))add(j.id,j.staff_id,j.also_staff_id,j.start_time,Math.max(+j.duration_min||0,1));});
+  penOpen().forEach(function(r){if(r.job_date===d&&penPlaced(r))add(r.id,r.staff_id,r.also_staff_id,r.start_time,penLen(r));});
+  items.forEach(function(it){
+    if(!it.b||idx[it.a]==null||idx[it.b]==null||Math.abs(idx[it.a]-idx[it.b])!==1)return;
+    const clash=items.some(function(o){return o!==it&&o.s<it.e&&o.e>it.s&&(o.a===it.a||o.b===it.a||o.a===it.b||o.b===it.b);});
+    if(clash)return;
+    const lo=Math.min(idx[it.a],idx[it.b]);
+    m[it.id]={left:cols[lo].id,right:cols[lo+1].id};
+  });
+  return m;
+}
+// the grip strips on a card's sides: drag one across into the next column to make the job Both, drag it back to make it one person again (master only, once the 63 update is in)
+function sideHandles(j,span,nb){
+  if(!S.isMaster||S.noAlso)return "";
+  if(j.also_staff_id&&!span)return "";
+  nb=nb||{};
+  return (span||nb.l?'<div class="rzl" aria-hidden="true"></div>':"")+(span||nb.r?'<div class="rzs" aria-hidden="true"></div>':"");
+}
 function bothPair(){const a=activeStaff(),m=a.filter(function(x){return x.role==="master";})[0]||a[0],o=a.filter(function(x){return m&&x.id!==m.id;})[0];return [m?m.id:"",o?o.id:""];}
 function cName(j){return (j.client&&j.client.name)?j.client.name:"No client";}
 function clientNameOf(j){return trim(j&&j.client&&j.client.name);}      // "" when the job has no client (a job can be booked with just an address)
@@ -2388,7 +2434,8 @@ function cardFit(h,w){
 }
 // A job on the time grid: "8:00-9:00", the address (street and suburb if they fit, just the street when tight), then the client's name and the services if there is room.
 // Master gets the stretch handle on the bottom edge. w = the card's width in px (picks how much of the address fits).
-function gridCardHtml(j,s,dur,fit,style,w,laneId){
+function gridCardHtml(j,s,dur,fit,style,w,laneId,o){
+  o=o||{};
   const nw=/\bnw\b/.test(fit),xn=/\bxn\b/.test(fit),done=j.status==="done",tip=jobTip(j);
   w=+w||150;
   const wk=S.view==="week"&&!isNarrow()&&!nw;      // the week's tight cards (.wc): only as many lines as the card is tall
@@ -2405,12 +2452,12 @@ function gridCardHtml(j,s,dur,fit,style,w,laneId){
     wkc=" wc"+(timeLine?"":" nl")+(a2?" a2":"")+(svOn&&lines>used&&sv.length>per?" s2":"");
   }
   const pmk=tfMark(j)+priceMark(j),noTimeLine=wk&&!timeLine;      // first thing on the card (the drive tags cover the top right): on the time line, or on the address when there is no time line
-  return '<div class="jc '+fit+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+tfCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(laneId||j.staff_id)+';'+style+'">'+
+  return '<div class="jc '+fit+(o.span?" span":"")+' st-'+esc(j.status)+hpCls(j)+priceCls(j)+preconCls(j)+tfCls(j)+pc+wkc+'" data-job="'+esc(j.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(laneId||j.staff_id)+';'+(o.span?"--sc2:"+staffColour(j.also_staff_id)+";":"")+style+'">'+
     (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+
-    '<div class="l1">'+(noTimeLine?"":pmk)+'<span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(alsoOf(j,laneId)?'<span class="wth">+ '+esc(alsoOf(j,laneId))+'</span>':"")+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
+    '<div class="l1">'+(noTimeLine?"":pmk)+'<span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(o.span?'<span class="wth">'+esc(o.names||crewText(j))+'</span>':(alsoOf(j,laneId)?'<span class="wth">+ '+esc(alsoOf(j,laneId))+'</span>':""))+(done?IC.tick:"")+noteMark(j)+propMarks(j,true)+'</div>'+
     '<div class="nm">'+(noTimeLine?pmk:"")+esc(main)+'</div>'+
     ((clOn||svOn)&&!nw?'<div class="ds">'+(clOn?'<span class="cl">'+esc(cl)+'</span>':"")+(clOn&&svOn?'<span class="sep"> · </span>':"")+(svOn?'<span class="sv">'+esc(sv)+'</span>':"")+'</div>':"")+
-    (S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
+    sideHandles(j,o.span,o.nb)+(S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
 }
 // a job as a small chip (no start time yet, and the week's Unassigned row). pre = a grey bit in front (the day and time), label = instead of the job's address (or its client's name),
 // chars = about how many letters fit.
@@ -2479,17 +2526,18 @@ function penLoose(days,solo){return penOpen().filter(function(r){return days[r.j
 function penRaw(r){return trim(String(r.raw||"").split(/\r?\n/)[0]);}
 function penRem(r){return /^reminder/i.test(trim(r.name)||trim(r.raw));}      // a note that starts with REMINDER is one of Mitch's call reminders: drawn bright orange (Mitch, 2026-12-10)
 function penWords(r){return [trim(r.name),trim(r.address),trim(r.job)].filter(Boolean).join(", ")||penRaw(r)||"note";}
-function penCardHtml(r,s,dur,fit,style,laneId){
+function penCardHtml(r,s,dur,fit,style,laneId,o){
+  o=o||{};
   const nw=/\bnw\b/.test(fit),xn=/\bxn\b/.test(fit);
   const a=trim(r.address),nm=trim(r.name)||a||penRaw(r)||"Pencilled",first=nm.split(/\s+/)[0];
   const main=xn?first.slice(0,4):nw?first:nm,tip="Pencilled in: "+penWords(r)+". Tap to book it, drag to move it, drag its top or bottom edge to change the time.";
   const cl=["Pencilled",nm!==a?a:""].filter(Boolean).join(" \u00b7 "),sv=trim(r.job);
-  return '<div class="jc pn '+(penRem(r)?"rem ":"")+fit+'" data-pen="'+esc(r.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(laneId||r.staff_id)+';'+style+'">'+
+  return '<div class="jc pn '+(penRem(r)?"rem ":"")+fit+(o.span?" span":"")+'" data-pen="'+esc(r.id)+'" role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'" style="--sc:'+staffColour(laneId||r.staff_id)+';'+(o.span?"--sc2:"+staffColour(r.also_staff_id)+";":"")+style+'">'+
     (S.isMaster?'<div class="rzt" aria-hidden="true"></div>':"")+      // the same stretch edges as a job (Mitch, 2026-12-10: "why can't I adjust the pencilled in time")
-    '<div class="l1"><span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(alsoOf(r,laneId)?'<span class="wth">+ '+esc(alsoOf(r,laneId))+'</span>':"")+'</div>'+
+    '<div class="l1"><span class="tm">'+esc(cardTime(fit,s,dur))+'</span>'+(o.span?'<span class="wth">'+esc(o.names||crewText(r))+'</span>':(alsoOf(r,laneId)?'<span class="wth">+ '+esc(alsoOf(r,laneId))+'</span>':""))+'</div>'+
     '<div class="nm">'+esc(main)+'</div>'+
     (nw?"":'<div class="ds"><span class="cl">'+esc(cl)+'</span>'+(sv?'<span class="sep"> \u00b7 </span><span class="sv">'+esc(sv)+'</span>':"")+'</div>')+
-    (S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
+    sideHandles(r,o.span,o.nb)+(S.isMaster?'<div class="rz" aria-hidden="true"></div>':"")+'</div>';
 }
 function penChipHtml(r,pre){
   const tip="Pencilled in: "+penWords(r)+". Tap to book it, drag to move it.";
@@ -2502,18 +2550,21 @@ function openPencilNote(id){
   prefillFromPencil(r);
 }
 // one person's timed jobs for one day, at their start time and as tall as they are long. Jobs that overlap sit side by side. pens = that person's pencilled notes for the day (drawn the same way, dashed).
-function laneCardsHtml(list,g,laneW,pens,laneId){
-  const items=list.filter(isTimed).map(function(j){
+function laneCardsHtml(list,g,laneW,pens,laneId,nb){
+  const sp=S.span||{},skip=function(id){return !!(sp[id]&&sp[id].right===laneId);};      // the right-hand half of a wide card is drawn by the left column
+  const items=list.filter(function(j){return isTimed(j)&&!skip(j.id);}).map(function(j){
     const s=tmToMin(j.start_time),d=Math.max(+j.duration_min||0,1);
     return {j:j,s:s,d:d,e:s+Math.max(d,SNAP)};
   });
-  (pens||[]).forEach(function(r){const s=tmToMin(r.start_time),d=penLen(r);items.push({pen:r,s:s,d:d,e:s+Math.max(d,SNAP)});});
+  (pens||[]).forEach(function(r){if(skip(r.id))return;const s=tmToMin(r.start_time),d=penLen(r);items.push({pen:r,s:s,d:d,e:s+Math.max(d,SNAP)});});
   lanes(items);
   return items.map(function(it){
     const top=(it.s-g.gs)*g.ppm,h=Math.max(it.d*g.ppm-2,16),w=100/it.lanes,gap=laneW/it.lanes<44?1:3;      // the tightest lanes keep every pixel
-    const cw=laneW/it.lanes-gap,st="top:"+top+"px;height:"+h+"px;left:"+(it.lane*w)+"%;width:calc("+w+"% - "+gap+"px)";
-    if(it.pen)return penCardHtml(it.pen,it.s,it.d,cardFit(h,cw),st,laneId);
-    return gridCardHtml(it.j,it.s,it.d,cardFit(h,cw),st,cw,laneId);
+    const id=it.pen?it.pen.id:it.j.id,wide=!!(sp[id]&&sp[id].left===laneId);
+    const cw=wide?laneW*2-gap:laneW/it.lanes-gap,st="top:"+top+"px;height:"+h+"px;"+(wide?"left:0;width:calc(200% - 2px)":"left:"+(it.lane*w)+"%;width:calc("+w+"% - "+gap+"px)");
+    const o={span:wide,nb:nb,names:wide?firstWord((S.staffById[sp[id].left]||{}).name||"")+" + "+firstWord((S.staffById[sp[id].right]||{}).name||""):""};
+    if(it.pen)return penCardHtml(it.pen,it.s,it.d,cardFit(h,cw),st,laneId,o);
+    return gridCardHtml(it.j,it.s,it.d,cardFit(h,cw),st,cw,laneId,o);
   }).join("");
 }
 
@@ -2903,13 +2954,14 @@ function dayHtml(){
     nt+='<div class="ntc"></div>';
     body+=planColHtml(S.date,g);
   }
-  cols.forEach(function(c){
+  S.span=buildSpan(S.date,cols,onGrid);
+  cols.forEach(function(c,ci){
     const mine=onGrid.filter(function(j){return inLane(j,c.id);});
     head+='<div class="ch"><span class="dot" style="background:'+safeColour(c.colour)+'"></span><span class="nm">'+esc(c.name)+'</span>'+totHtml(mine,short,c.name)+hoursChip(c,S.date)+'</div>';
     const noTime=mine.filter(function(j){return !isTimed(j);}).sort(byTime);
     nt+='<div class="ntc" data-drop="notime" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'">'+
       (noTime.length?noTime.map(function(j){return chipHtml(j,"","",fitChars(colW-12));}).join(""):'<button type="button" class="ntadd" data-act="qadd" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'">+ Add</button>')+'</div>';
-    body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(S.date,g)+leaveColHtml(S.date,c.id,g)+laneCardsHtml(mine,g,colW,penLane(S.date,c.id),c.id)+'</div>';
+    body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(S.date)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(S.date,g)+leaveColHtml(S.date,c.id,g)+laneCardsHtml(mine,g,colW,penLane(S.date,c.id),c.id,{l:ci>0,r:ci<cols.length-1})+'</div>';
   });
   return holBarHtml(S.date)+'<div class="dayline"><div class="gridwrap" id="gw"><div class="grid" style="--n:'+(cols.length+(plan?1:0))+'">'+
     '<div class="gtop"><div class="grow">'+head+'</div>'+(maybe?'<div class="grow dnrow"><div class="gut" title="Jobs that might happen this day. Tap to add a note.">Maybe</div><div class="wnc" style="grid-column:2/-1">'+maybeHtml(S.date)+'</div></div>':"")+snDayRows(S.date)+'<div class="grow ntrow'+(ntCount?"":" thin")+'">'+nt+'</div></div>'+
@@ -2956,6 +3008,7 @@ function weekHtml(){
   const slimN=slim.filter(Boolean).length;
   const dayW=(gridWidth()-slimN*64)/Math.max(1,days.length-slimN),laneW=(dayW-(plan&&big?24:0))/Math.max(1,people.length+(plan&&!big?0.62:0)),many=people.length>1;
   let head='<div class="gut"></div>',strip='<div class="gut" title="Jobs with a person but no start time. Drag one onto a time to set it.">No time</div>',body="";
+  S.span={};days.forEach(function(d){Object.assign(S.span,buildSpan(d,people,onGrid));});
   days.forEach(function(d,di){
     const dd=parseYmd(d),mine=onGrid.filter(function(j){return j.job_date===d;});
     // on a phone with everyone shown the lanes are too narrow for figures, so the header says it per person (a dot in their colour, then "5·7h"); CSS swaps it for the day's total
@@ -2969,13 +3022,13 @@ function weekHtml(){
       '<b>'+DOW[dd.getDay()]+" "+dd.getDate()+'</b>'+(hol?'<span class="wdhol">'+esc(dayW<150?"Holiday":hol.name)+'</span>':"")+totHtml(mine,dayW<80?2:dayW<150?1:0,"")+(pt?'<span class="ptot">'+pt+'</span>':"")+'</button>';
     strip+='<div class="wdl'+(slim[di]?" slim":"")+'">';body+='<div class="wday'+(d===today?" today":"")+'">';
     if(plan){strip+='<div class="wlh pgap" title="Your weekly plan (read only)"><div class="lt">Plan</div></div>';body+=planColHtml(d,g);}      // the plan lane sits at the left of each day (Mitch, 2026-10-30)
-    people.forEach(function(c){
+    people.forEach(function(c,ci){
       const lane=mine.filter(function(j){return inLane(j,c.id);}),col=safeColour(c.colour);
       const t=dayTot(lane);
       strip+='<div class="wlh" data-drop="notime" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="--sc:'+col+'" title="'+esc(c.name+(t.n?": "+totTxt(t,false):""))+'">'+
         (many?'<div class="lt">'+esc(firstWord(c.name)+(t.n?" "+totTxt(t,true):""))+'</div>':"")+
         lane.filter(function(j){return !isTimed(j);}).sort(byTime).map(function(j){return chipHtml(j,"",laneW<90?mainTight(j,laneW<44):"",fitChars(laneW-10));}).join("")+'</div>';
-      body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(d,g)+leaveColHtml(d,c.id,g)+laneCardsHtml(lane,g,laneW,penLane(d,c.id),c.id)+'</div>';
+      body+='<div class="col" data-drop="col" data-staff="'+esc(c.id)+'" data-date="'+esc(d)+'" style="height:'+hpx+'px;--hr:'+hr+'px">'+nowLineHtml(d,g)+leaveColHtml(d,c.id,g)+laneCardsHtml(lane,g,laneW,penLane(d,c.id),c.id,{l:ci>0,r:ci<people.length-1})+'</div>';
     });
     strip+='</div>';body+='</div>';
   });
@@ -3421,7 +3474,7 @@ function setPhoneWho(v){v=v||"both";if(S.phoneWho===v)return;S.phoneWho=v;savePr
    ===================================================================== */
 const DR={on:false,started:false,id:null,pid:null,sx:0,sy:0,lx:0,ly:0,offX:0,offY:0,w:0,h:0,card:null,ghost:null,mark:null,over:null,raf:0,zoneT:0,pageT:0,trayT:0,touch:false,armT:0,
   job:null,navved:false,navBtn:null,navT:0,navDir:"",navDone:false,
-  mode:"move",rzS:0,rzS0:0,rzTop0:0,top:false,rzOrig:0,rzOff:0,rzDur:0,rzMoved:false,lab:null};      // mode "resize": the job's bottom edge is being stretched (see startResize); with top:true it is the TOP edge (the start moves, the finish stays)
+  sp:null,mode:"move",rzS:0,rzS0:0,rzTop0:0,top:false,rzOrig:0,rzOff:0,rzDur:0,rzMoved:false,lab:null};      // mode "resize": the job's bottom edge is being stretched (see startResize); with top:true it is the TOP edge (the start moves, the finish stays)
 const HOLD_MS=350;     // a finger has to rest on a card this long before it picks the job up; a quick swipe scrolls instead
 
 function onDown(e){
@@ -3443,7 +3496,8 @@ function onDown(e){
   const rzb=!!t.closest(".rz")&&tmToMin(job.start_time)!=null;      // the stretch handle on a timed card's bottom edge
   const rzu=!rzb&&!!t.closest(".rzt")&&tmToMin(job.start_time)!=null;      // and on its top edge (the start moves, the finish stays)
   const rz=rzb||rzu;
-  DR.job=job;DR.on=true;DR.started=false;DR.id=job.id;DR.pid=e.pointerId;DR.mode=rz?"resize":"move";DR.top=rzu;DR.pen=!!penId;
+  const spn=!rz&&S.isMaster&&!S.noAlso&&!!t.closest(".rzs,.rzl")&&tmToMin(job.start_time)!=null;      // a side strip: drag it into the next column to make the job Both
+  DR.job=job;DR.on=true;DR.started=false;DR.id=job.id;DR.pid=e.pointerId;DR.mode=rz?"resize":(spn?"span":"move");DR.top=rzu;DR.pen=!!penId;
   S.pressing=true;       // from now until release, a refetch must not rebuild the cards
   DR.sx=DR.lx=e.clientX;DR.sy=DR.ly=e.clientY;
   DR.offX=e.clientX-r.left;DR.offY=e.clientY-r.top;DR.w=r.width;DR.h=r.height;DR.card=card;
@@ -3465,7 +3519,70 @@ function onDown(e){
     if(e.cancelable&&!DR.touch)e.preventDefault();      // no text selection while dragging the edge with a mouse
     return;
   }
+  if(spn){
+    // Dragging a side strip across: the columns of this day are measured now, the card follows the pointer, and on release it is Both (or one person again).
+    const own=card.parentNode,dd=own.getAttribute("data-date")||"",cols=$$all('.col[data-drop="col"]').filter(function(c){return (c.getAttribute("data-date")||"")===dd;});
+    const ci=cols.indexOf(own);
+    if(ci<0){endDrag();return;}
+    const wide=card.classList.contains("span");
+    DR.sp={cols:cols,ids:cols.map(function(c){return c.getAttribute("data-staff");}),rects:cols.map(function(c){const q=c.getBoundingClientRect();return {left:q.left,right:q.right};}),ci:ci,side:t.closest(".rzs")?"r":"l",isSpan:wide,lo:ci};
+    if(DR.touch)DR.armT=setTimeout(armSpan,HOLD_MS);
+    else startSpan();
+    if(e.cancelable&&!DR.touch)e.preventDefault();
+    return;
+  }
   if(DR.touch)DR.armT=setTimeout(armDrag,HOLD_MS);   // touch: press and hold to pick up. Mouse and pen: move 8px.
+}
+function armSpan(){
+  DR.armT=0;
+  if(!DR.on||DR.started||DR.mode!=="span"||!DR.card||!DR.card.isConnected)return;
+  startSpan();
+  try{if(navigator.vibrate)navigator.vibrate(12);}catch(err){}
+}
+/* ----- dragging a side strip across (master): the card widens over the next column, or narrows back, as the pointer crosses it. Nothing is saved until let go. ----- */
+function startSpan(){
+  DR.started=true;S.dragging=true;S.noClickUntil=Date.now()+900;DR.zoneT=0;DR.pageT=0;DR.trayT=0;
+  DR.card.classList.add("spanning");document.body.classList.add("isspan");
+  const lab=document.createElement("div");lab.className="rzlab";lab.style.position="fixed";lab.style.zIndex="300";lab.setAttribute("aria-hidden","true");
+  document.body.appendChild(lab);DR.lab=lab;
+  updateSpan();
+  DR.raf=requestAnimationFrame(tick);
+}
+// what the card would be if let go now: {one:i} = just the person in column i, {lo,hi} = the two neighbouring columns
+function spanTarget(){
+  const sp=DR.sp,x=DR.lx;
+  let k=0;sp.rects.forEach(function(r,i){if(x>=r.left)k=i;});
+  if(sp.isSpan){
+    const lo=sp.lo;
+    if(sp.side==="r")return k<=lo?{one:lo}:{lo:lo,hi:lo+1};
+    return k>=lo+1?{one:lo+1}:{lo:lo,hi:lo+1};
+  }
+  const i=sp.ci;
+  if(sp.side==="r")return (k>=i+1&&i+1<sp.rects.length)?{lo:i,hi:i+1}:{one:i};
+  return (k<=i-1&&i-1>=0)?{lo:i-1,hi:i}:{one:i};
+}
+function updateSpan(){
+  if(!DR.card||!DR.lab||!DR.sp)return;
+  const sp=DR.sp,t=spanTarget(),one=t.one!=null,lo=one?t.one:t.lo,hi=one?t.one:t.hi,own=sp.rects[sp.ci],c=DR.card;
+  c.style.left=(sp.rects[lo].left-own.left)+"px";
+  c.style.width=Math.max(20,sp.rects[hi].right-sp.rects[lo].left-4)+"px";
+  c.classList.toggle("span",!one);
+  c.style.setProperty("--sc",staffColour(sp.ids[lo]));
+  if(!one)c.style.setProperty("--sc2",staffColour(sp.ids[hi]));
+  const a=S.staffById[sp.ids[lo]],b=S.staffById[sp.ids[hi]];
+  DR.lab.textContent=one?(a?firstWord(a.name):"")+" only":(a?firstWord(a.name):"")+" + "+(b?firstWord(b.name):"");
+  const lw=DR.lab.offsetWidth,lh=DR.lab.offsetHeight;
+  DR.lab.style.left=Math.max(4,Math.min(DR.lx+14,window.innerWidth-lw-4))+"px";DR.lab.style.top=Math.max(4,DR.ly-lh-(DR.touch?34:14))+"px";
+}
+// the change to save for a target (null when nothing changes). Whoever had the job first stays first.
+function spanPatch(j,t,sp){
+  let a,b;
+  if(t.one!=null){a=sp.ids[t.one];b=null;}
+  else{const x=sp.ids[t.lo],y=sp.ids[t.hi];a=(j.staff_id===y)?y:x;b=(a===x)?y:x;}
+  const p={};
+  if((j.staff_id||null)!==a)p.staff_id=a;
+  if((j.also_staff_id||null)!==b)p.also_staff_id=b;
+  return Object.keys(p).length?p:null;
 }
 function armResize(){
   DR.armT=0;
@@ -3527,10 +3644,10 @@ function onMove(e){
   if(!DR.started){
     if(Math.hypot(e.clientX-DR.sx,e.clientY-DR.sy)<(DR.touch?14:8))return;     // small move threshold so a tap still opens the job (a finger is allowed to wobble a bit more while it waits to pick the job up)
     if(DR.touch){endDrag();return;}                              // finger moved before the hold finished: that is a scroll, leave it to the browser
-    if(DR.mode==="resize")startResize();else startDrag();
+    if(DR.mode==="resize")startResize();else if(DR.mode==="span")startSpan();else startDrag();
   }
   DR.lx=e.clientX;DR.ly=e.clientY;
-  if(DR.mode==="resize")updateResize();else updateDrag();
+  if(DR.mode==="resize")updateResize();else if(DR.mode==="span")updateSpan();else updateDrag();
   if(e.cancelable)e.preventDefault();
 }
 function startDrag(){
@@ -3635,7 +3752,7 @@ function tick(){
         if(DR.ly>=r.top+hh&&DR.ly<r.top+hh+E)dy=-Math.min(18,Math.max(4,(r.top+hh+E-DR.ly)/3));
         else if(DR.ly>=r.top+hh&&DR.ly>r.bottom-E)dy=Math.min(18,Math.max(4,(DR.ly-(r.bottom-E))/3));
       }
-      if(DR.mode!=="resize"){      // stretching only goes up and down
+      if(DR.mode!=="resize"&&DR.mode!=="span"){      // stretching only goes up and down (and widening a card only measures the columns that are on screen)
         if(DR.lx<r.left+60+E)dx=-Math.min(18,Math.max(4,(r.left+60+E-DR.lx)/3));
         else if(DR.lx>r.right-E)dx=Math.min(18,Math.max(4,(DR.lx-(r.right-E))/3));
       }
@@ -3648,7 +3765,7 @@ function tick(){
     }else DR.zoneT=0;
   }
   // the Unassigned tray scrolls on its own too, so a card can be dragged down to the bottom of a long list
-  const tr=DR.mode==="resize"?null:$(".tray");
+  const tr=(DR.mode==="resize"||DR.mode==="span")?null:$(".tray");
   if(tr&&tr.scrollHeight>tr.clientHeight+2){
     const r=tr.getBoundingClientRect(),E=44;
     let dy=0;
@@ -3673,7 +3790,7 @@ function tick(){
     if(Date.now()-DR.pageT>300){if(pgUp)window.scrollBy(0,-12);else window.scrollBy(0,12);}
   }else DR.pageT=0;
   if(window.pageYOffset!==sy)moved=true;
-  if(moved){if(DR.mode==="resize")updateResize();else updateDrag();}
+  if(moved){if(DR.mode==="resize")updateResize();else if(DR.mode==="span")updateSpan();else updateDrag();}
   DR.raf=requestAnimationFrame(tick);
 }
 function endDrag(){
@@ -3686,14 +3803,14 @@ function endDrag(){
   cancelAnimationFrame(DR.raf);
   clearMark();DR.mark=null;
   if(DR.ghost&&DR.ghost.parentNode)DR.ghost.parentNode.removeChild(DR.ghost);
-  if(DR.card)DR.card.classList.remove("dragging","resizing");
+  if(DR.card)DR.card.classList.remove("dragging","resizing","spanning");
   if(DR.lab&&DR.lab.parentNode)DR.lab.parentNode.removeChild(DR.lab);
-  document.body.classList.remove("isdrag","isresize");
+  document.body.classList.remove("isdrag","isresize","isspan");
   if(DR.navBtn)DR.navBtn.classList.remove("dragnav");
   if(DR.navved&&DR.card&&DR.card.parentNode===document.body)document.body.removeChild(DR.card);
   $$all(".dragtab").forEach(function(n){n.parentNode.removeChild(n);});
   DR.job=null;DR.navved=false;DR.navBtn=null;DR.navT=0;DR.navDir="";DR.navDone=false;
-  DR.ghost=null;DR.card=null;DR.lab=null;DR.on=false;DR.started=false;DR.touch=false;DR.mode="move";DR.top=false;DR.rzMoved=false;DR.pen=false;
+  DR.ghost=null;DR.card=null;DR.lab=null;DR.on=false;DR.started=false;DR.touch=false;DR.mode="move";DR.sp=null;DR.top=false;DR.rzMoved=false;DR.pen=false;
   S.dragging=false;S.pressing=false;
   if(D.dirty)driveSoon();      // a drive-time answer (or a redraw of the labels) came in while the card was held: put it in now
   if(S.dirtyRender){
@@ -3706,6 +3823,17 @@ function endDrag(){
 function onUp(e){
   if(!DR.on||e.pointerId!==DR.pid)return;
   const started=DR.started,id=DR.id,pen=DR.pen;
+  if(DR.mode==="span"){
+    let t=null;const sp=DR.sp;
+    if(started){DR.lx=e.clientX;DR.ly=e.clientY;t=spanTarget();}
+    endDrag();
+    S.noClickUntil=Date.now()+500;
+    const j=pen?penById(id):S.byId[id];
+    const patch=(started&&j&&t)?spanPatch(j,t,sp):null;
+    if(patch){if(pen)movePen(j,patch);else moveJob(j,patch);}
+    else if(started)renderBody();      // nothing changed: the card goes back to how it was drawn
+    return;
+  }
   if(DR.mode==="resize"){
     // a tap on the handle never opens the job; a stretch saves the new length (if it changed)
     let d=DR.rzOrig;const orig=DR.rzOrig,top=DR.top,s0=DR.rzS0;
@@ -3727,7 +3855,7 @@ function onUp(e){
 }
 function onCancel(e){
   if(!DR.on||e.pointerId!==DR.pid)return;
-  const started=DR.started,rz=DR.mode==="resize";
+  const started=DR.started,rz=DR.mode==="resize"||DR.mode==="span";
   endDrag();
   if(started)S.noClickUntil=Date.now()+500;
   if(rz){S.noClickUntil=Date.now()+500;if(started)renderBody();}      // a stretch that was cut off: the card goes back to its saved length
@@ -3799,6 +3927,7 @@ function isLenOnly(patch){const k=Object.keys(patch);return k.length===1&&k[0]==
 function moveLabel(patch,j){
   if(isLenOnly(patch)){const s=j&&tmToMin(j.start_time);return "Now "+fmtDur(patch.duration_min)+(s!=null?", "+fmtMin(s)+" to "+fmtMin(s+patch.duration_min):"");}
   if(Object.keys(patch).length===2&&patch.start_time&&patch.duration_min){const s=tmToMin(patch.start_time);return "Now "+fmtMin(s)+" to "+fmtMin(s+patch.duration_min)+" ("+fmtDur(patch.duration_min)+")";}      // top edge stretched
+  if("also_staff_id" in patch&&!("start_time" in patch)&&!("job_date" in patch)&&!("duration_min" in patch)){const n=crewText(j);return n?(patch.also_staff_id?"Now "+n+" on it":"Now "+n+" only"):"Saved";}      // dragged across to Both, or back to one person
   const parts=[];
   if("start_time" in patch)parts.push(patch.start_time==null?"no start time":fmtMin(tmToMin(patch.start_time)));
   if("job_date" in patch)parts.push(dayShort(patch.job_date));
@@ -7238,7 +7367,7 @@ function onClick(e){
   const act=t.closest("[data-act]");
   if(act){handleAct(act.getAttribute("data-act"),act);return;}
   if(t.closest("a"))return;
-  if(t.closest(".rz"))return;      // the stretch handle never opens the job
+  if(t.closest(".rz,.rzs,.rzl"))return;      // the stretch handles never open the job
   const pn=t.closest("[data-pen]");
   if(pn&&!(SH&&SH.bar)){if(Date.now()>=S.noClickUntil)openPencilNote(pn.getAttribute("data-pen"));return;}      // a pencilled note: the booking bar, filled in from it
   const card=t.closest("[data-job]");
