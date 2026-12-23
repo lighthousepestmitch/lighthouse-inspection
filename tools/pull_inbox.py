@@ -483,7 +483,7 @@ class Run:
         packet = data["packet"]
         cleared = bool((data.get("summary") or {}).get("photosCleared"))
         refs = []
-        walk(packet, lambda s: (refs.append(s) if s.startswith(REF) and s not in refs else None) or s)
+        walk(packet, lambda s: (refs.append(s) if s.startswith(REF) and s != REF + "undefined" and s not in refs else None) or s)
         got = {}
         if not cleared:
             for ref in refs:
