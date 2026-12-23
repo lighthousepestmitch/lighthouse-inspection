@@ -72,7 +72,7 @@ textarea.in1{padding:10px 12px;min-height:70px}
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true"></div><div id="toast" role="status"></div>
 <script src="lpc-config.js?v=2"></script>
 <script src="lpc-sw-banner.js?v=1" defer></script>
-<script src="lpc-hours.js?v=4"></script>
+<script src="lpc-hours.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script>
 /* Hours (Mitch, 2026-12-03). Start, finish and break for each day, the week against 38 hours, the running time in lieu total, and time off requests.
@@ -80,7 +80,7 @@ textarea.in1{padding:10px 12px;min-height:70px}
    Tables: timesheets, time_off, public_holidays (SQL 54). Nothing here sends a message to anyone. */
 (function(){
 "use strict";
-var H=window.LPCHours,BUILD="2026-12-10a";
+var H=window.LPCHours,BUILD="2026-12-24a";
 var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var S={sb:null,me:null,staff:[],who:"",sheets:[],off:[],hols:[],pending:[],week:"",loaded:false,starting:false,err:"",needSql:false};
 var SH=null,toastT=0;
@@ -180,7 +180,7 @@ function render(){
   }
   // full days off, added up (Mitch, 2026-12-08)
   var od=H.daysOff(data(),who,t),op=H.KIND_ORDER.filter(function(k){return od.by[k];}).map(function(k){return od.by[k]+' '+kindLabel(k).toLowerCase();});
-  h+='<div class="card" style="margin-top:10px"><b>Full days off</b><div class="big">'+od.days+'</div><div class="sub">'+esc(op.length?op.join(' · '):'None taken yet')+(od.ahead?esc(' · '+od.ahead+' booked ahead'):'')+'. Half days and short days come out of time in lieu unless another reason is picked.</div></div>';
+  h+='<div class="card" style="margin-top:10px"><b>Full days off</b><div class="big">'+od.days+'</div><div class="sub">'+esc(op.length?op.join(' · '):'None taken yet')+(od.ahead?esc(' · '+od.ahead+' booked ahead'):'')+'. Half days and short days count under whatever reason is picked.</div></div>';
   // waiting requests (Mitch)
   if(isMaster()){
     var wait=S.off.filter(function(o){return o.status==="requested";}).sort(function(a,b){return String(a.date_from).localeCompare(String(b.date_from));});
@@ -287,17 +287,17 @@ async function startNow(){
 function bookHtml(){
   var d=today(),kinds=H.KIND_ORDER;
   return '<div class="sh-h"><b>'+(isMaster()?'Add time off':'Book time off')+'</b><button type="button" class="x" data-a="close" aria-label="Close">&times;</button></div>'+
-    '<div class="lbl">What for</div><div class="chips" id="b-k">'+kinds.map(function(k){return '<button type="button" class="chip" data-a="bk" data-v="'+k+'" aria-pressed="'+(SH.kind2===k?"true":"false")+'">'+esc(kindLabel(k))+'</button>';}).join("")+'</div>'+
+    '<div class="lbl">What for</div><div class="chips" id="b-k">'+kinds.map(function(k){return '<button type="button" class="chip" data-a="bk" data-v="'+k+'" aria-pressed="'+(SH.kind2===k?"true":"false")+'">'+esc(H.KINDS[k].pick||kindLabel(k))+'</button>';}).join("")+'</div>'+
     '<div class="lbl">From</div><input class="in1" id="b-f" type="date" value="'+d+'"><div class="lbl">To (same day for part of a day)</div><input class="in1" id="b-t" type="date" value="'+d+'">'+
     '<div class="lbl">How much of the day</div><div class="chips" id="b-p">'+[["all","All day"],["am","Morning"],["pm","Afternoon"],["hrs","Some hours"]].map(function(x){return '<button type="button" class="chip" data-a="bp" data-v="'+x[0]+'" aria-pressed="'+(SH.part===x[0]?"true":"false")+'">'+x[1]+'</button>';}).join("")+'</div>'+
-    '<div id="b-times" hidden><div class="lbl">Off from</div><input class="in1" id="b-s" type="time" step="300" value="07:00"><div class="lbl">Back at</div><input class="in1" id="b-e" type="time" step="300" value="11:00"></div>'+
+    '<div id="b-times" hidden><div class="lbl">Off from</div><input class="in1" id="b-s" type="time" step="60" value="08:00"><div class="lbl">Back at</div><input class="in1" id="b-e" type="time" step="60" value="11:48"></div>'+
     '<div class="lbl">Note (optional)</div><textarea class="in1" id="b-n" placeholder="e.g. dentist, family trip"></textarea><div id="b-bal" aria-live="polite"></div><div id="msg" role="alert"></div>'+
     '<div class="btns"><button type="button" class="btn pri" data-a="submitoff">'+(isMaster()?'Add (approved)':'Ask Mitch')+'</button></div>';
 }
-function openBook(){SH={kind:"book",kind2:"holiday",part:"all",busy:false};openSheet(bookHtml());bookBalance();}
+function openBook(){SH={kind:"book",kind2:"",part:"all",busy:false};openSheet(bookHtml());bookBalance();}
 // the time off being booked, as a row (null while the days or times don't make sense)
 function pretendOff(){
-  var f=$("b-f")&&$("b-f").value,t=$("b-t")&&$("b-t").value;if(!f||!t||t<f)return null;
+  var f=$("b-f")&&$("b-f").value,t=$("b-t")&&$("b-t").value;if(!SH.kind2||!f||!t||t<f)return null;
   var row={staff_id:S.who,kind:SH.kind2,date_from:f,date_to:t,start_time:null,end_time:null,status:"approved"};
   if(SH.part!=="all"){var a=$("b-s").value,b=$("b-e").value;if(!a||!b||H.tm(b)<=H.tm(a)||f!==t)return null;row.start_time=a;row.end_time=b;}
   return row;
@@ -312,14 +312,14 @@ function bookBalance(){
 function setPart(v){
   SH.part=v;var tb=$("b-times"),s=$("b-s"),e=$("b-e");
   tb.hidden=v==="all";
-  if(!SH.kindPicked){SH.kind2=v==="all"?"holiday":"lieu";Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===SH.kind2?"true":"false");});}      // part of a day is time in lieu unless a reason has been tapped
-  if(v==="am"){s.value="07:00";e.value="11:00";}else if(v==="pm"){s.value="11:30";e.value="15:30";}
+  if(v==="am"){s.value="08:00";e.value="11:48";}else if(v==="pm"){s.value="12:18";e.value="16:06";}      // half of his 7.6 hour day, 8:00 to 4:06
   if(v!=="all")$("b-t").value=$("b-f").value;
   Array.prototype.forEach.call($("b-p").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});
 }
 async function submitOff(){
   if(!SH||SH.busy)return;
   var f=$("b-f").value,t=$("b-t").value;
+  if(!SH.kind2){msg("Tap what it is for first (under What for).");return;}
   if(!f||!t){msg("Pick the days.");return;}
   if(t<f){msg("The last day can't be before the first day.");return;}
   var row={staff_id:S.who,kind:SH.kind2,date_from:f,date_to:t,start_time:null,end_time:null,note:trim($("b-n").value)||null,status:isMaster()?"approved":"requested"};
@@ -361,7 +361,7 @@ document.addEventListener("click",function(ev){
   else if(k==="savesheet")saveSheet();
   else if(k==="delsheet")delSheet();
   else if(k==="book")openBook();
-  else if(k==="bk"&&SH){SH.kind2=v;SH.kindPicked=true;Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});bookBalance();}
+  else if(k==="bk"&&SH){SH.kind2=v;Array.prototype.forEach.call($("b-k").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-v")===v?"true":"false");});bookBalance();}
   else if(k==="bp"&&SH){setPart(v);bookBalance();}
   else if(k==="submitoff")submitOff();
   else if(k==="approve")decide(a.getAttribute("data-id"),"approved");

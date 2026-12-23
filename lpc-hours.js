@@ -26,7 +26,7 @@
 var WEEK_H=38,DAY_H=7.6;
 var BANK_START="2026-11-30";      // the Monday Andrew started filling in his hours (Mitch, 2026-12-07)
 var LEAVE_YEAR_H=WEEK_H*4;      // 4 weeks of annual leave a year = 152 hours, built up day by day from the start date
-var KINDS={holiday:{label:"Annual leave",paid:true},lieu:{label:"Time in lieu",paid:false,bank:true},sick:{label:"Sick",paid:true},rain:{label:"Rain",paid:true},other:{label:"Other (unpaid)",paid:false,unpaid:true}};
+var KINDS={holiday:{label:"Holiday pay",pick:"Annual leave (holiday pay)",paid:true},lieu:{label:"Time in lieu",paid:false,bank:true},sick:{label:"Sick",paid:true},rain:{label:"Rain",paid:true},other:{label:"No pay",pick:"No pay (doesn't use holidays)",paid:false,unpaid:true}};
 var KIND_ORDER=["holiday","lieu","sick","rain","other"];
 
 function pad(n){return (n<10?"0":"")+n;}
